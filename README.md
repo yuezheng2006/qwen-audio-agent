@@ -58,7 +58,7 @@ https://github.com/user-attachments/assets/ab570531-8da9-4af4-93fa-244bb6614c05
 - Create multiple independent tasks executed asynchronously by the backend Agent, with continuous status tracking
 - Task results automatically return to the current conversation, supporting follow-up questions and modifications
 - WebUI, terminal TUI, and desktop floating orb (macOS / Windows / Linux)
-- Per-user long-term personalization and cross-session memory
+- Long-term per-user personalization and memory, with an optional VoiceMem connector
 
 ## Architecture
 
@@ -86,6 +86,7 @@ For the full design and module breakdown, see the [architecture document](docs/a
 | OpenCode | Native ACP | One-click install + Bailian config | ★★★★★ |
 | OpenClaw | Built-in ACP bridge | One-click install + Bailian config | ★★★★★ |
 | Qoder | Native ACP | One-click install, user config required | ★★★★★ |
+| MiniMax Code | Native ACP | One-click install, user config required | ★★★★☆ |
 | Kimi Code | Native ACP | One-click install, user config required | ★★★★★ |
 | Hermes | Native ACP | One-click install, user config required | ★★★★☆ |
 | CodeBuddy | Native ACP | One-click install, user config required | ★★★★☆ |
@@ -130,7 +131,18 @@ AGENT_PROTOCOL=openclaw
 QWEN_AUDIO_AGENT_BACKEND_MODEL=qwen3.7-max
 ```
 
-> Uses DashScope realtime voice frontend by default; alternatively, switch to a local [speech-to-speech frontend](docs/voice-frontends/speech-to-speech.md), no cloud API Key needed.
+Before starting, create a key from the [Bailian API Key page](https://bailian.console.aliyun.com/?tab=model#/api-key).
+Eligible new users can review the [new-user free quota](https://help.aliyun.com/zh/model-studio/new-free-quota)
+and check remaining usage on the [model usage page](https://help.aliyun.com/zh/model-studio/model-usage-statistics).
+Quota and billing rules are subject to the current official Bailian documentation.
+
+> Uses DashScope realtime voice by default. Alternatives include
+> [Speech-to-Speech](docs/voice-frontends/speech-to-speech.md) and
+> [ModelBest MiniCPM-o 4.5](docs/voice-frontends/minicpm-o.md), with local or hosted endpoints
+> selected through their service URL.
+
+With a visual-capable Realtime frontend, WebUI can explicitly stream bounded
+camera frames alongside live audio. See [Realtime frontend configuration](docs/configuration/frontend.md).
 
 2. Start the Gateway, then open another terminal to start the TUI (or use `qwenaudio webui` for the browser UI):
 
@@ -139,9 +151,9 @@ qwenaudio        # Terminal 1: Gateway
 qwenaudio tui    # Terminal 2: TUI
 ```
 
-For full configuration options, speech-to-speech frontend setup, and TUI
-platform notes, see [quick start](docs/getting-started/quickstart.md),
-[voice frontends](docs/voice-frontends/speech-to-speech.md), and
+For full configuration options, local voice frontend setup, and TUI platform
+notes, see [quick start](docs/getting-started/quickstart.md),
+[voice frontends](docs/configuration/frontend.md), and
 [TUI notes](docs/getting-started/tui.md).
 
 ## Desktop App
@@ -174,6 +186,9 @@ chat naturally and get real work done.
 | --- | --- | --- | --- |
 | Desktop | Voice chat, progress follow-up, tools, and background tasks. | [Docs][desktop-docs] | Available |
 | Smart cockpit | Vehicle control, navigation, music, weather, and services. | [Example][smart-cockpit-example] | Available |
+| AI Passport | Qwen Voice Bean on a hardware card; voice conversation and backend tasks through a LAN relay. Currently half-duplex only. | [Example][ai-passport-example] | Experimental |
+| VoiceMem | Optional semantic memory with transcript or native-audio input. | [Setup example][voicemem-example] | Available |
+| LightRAG | Replaceable knowledge base with semantic retrieval, document indexing, and management. | [Integration example][lightrag-example] | Available |
 | Customer support | Issue clarification, order lookup, tickets, and human handoff. | TBD | Planned |
 | Embodied intelligence | Voice commands, action execution, inspection, and exception feedback. | TBD | Planned |
 | Livestream assistant | Audience interaction, product explanation, coupons, and risk reminders. | TBD | Exploratory |
@@ -190,8 +205,21 @@ npm run example:smart-cockpit          # service + agent + gateway + client
 
 See [examples/smart-cockpit](https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/smart-cockpit) for details.
 
+The [VoiceMem setup example](https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/voicemem)
+shows how to install VoiceMem outside the framework, configure the connector, and switch between
+Realtime transcripts and VoiceMem-native audio. Lightweight Markdown memory remains the default;
+the core npm package contains no VoiceMem Python code or dependencies.
+
+The [LightRAG integration example](https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/lightrag)
+connects an independently deployed knowledge base through the generic `KnowledgeProvider`.
+LightRAG keeps control of its LLM, embeddings, documents, and indexes; the core npm package does
+not include LightRAG or Python dependencies.
+
 [desktop-docs]: docs/desktop/overview.md
 [smart-cockpit-example]: examples/smart-cockpit
+[ai-passport-example]: examples/ai-passport
+[voicemem-example]: https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/voicemem
+[lightrag-example]: https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/lightrag
 
 ## Community
 

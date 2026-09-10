@@ -51,7 +51,7 @@ https://github.com/user-attachments/assets/ab570531-8da9-4af4-93fa-244bb6614c05
 - 支持创建多个独立任务，由后台 Agent 异步执行，并持续追踪任务状态
 - 任务结果自动回到当前对话，支持继续追问和修改
 - 支持 WebUI、终端 TUI 和桌面悬浮球（macOS / Windows / Linux）
-- 支持当前用户的长期个性化覆盖与跨会话记忆
+- 支持当前用户的长期个性化覆盖与跨会话记忆，可选接入 VoiceMem
 
 ## 参考架构
 
@@ -79,6 +79,7 @@ https://github.com/user-attachments/assets/ab570531-8da9-4af4-93fa-244bb6614c05
 | OpenCode | 原生 ACP | 支持一键安装和百炼配置 | ★★★★★ |
 | OpenClaw | 内置 ACP 桥接 | 支持一键安装和百炼配置 | ★★★★★ |
 | Qoder | 原生 ACP | 支持一键安装，需用户配置 | ★★★★★ |
+| MiniMax Code | 原生 ACP | 支持一键安装，需用户配置 | ★★★★☆ |
 | Kimi Code | 原生 ACP | 支持一键安装，需用户配置 | ★★★★★ |
 | Hermes | 原生 ACP | 支持一键安装，需用户配置 | ★★★★☆ |
 | CodeBuddy | 原生 ACP | 支持一键安装，需用户配置 | ★★★★☆ |
@@ -121,8 +122,17 @@ AGENT_PROTOCOL=openclaw
 QWEN_AUDIO_AGENT_BACKEND_MODEL=qwen3.7-max
 ```
 
-> 默认使用 DashScope 实时语音前台；也可切换为本地 [speech-to-speech 前台](docs/voice-frontends/speech-to-speech.zh.md)，无需云端 API Key。
+开始前请先在[百炼 API Key 页面](https://bailian.console.aliyun.com/?tab=model#/api-key)
+创建 Key；符合条件的新用户可在[新人免费额度说明](https://help.aliyun.com/zh/model-studio/new-free-quota)
+中查看额度规则，并在[模型用量页面](https://help.aliyun.com/zh/model-studio/model-usage-statistics)
+查看剩余额度。额度和计费规则以百炼官方页面为准。
 
+> 默认使用 DashScope 实时语音前台。本地方案可选择
+> [Hugging Face Speech-to-Speech](docs/voice-frontends/speech-to-speech.zh.md) 或
+> [MiniCPM-o 4.5](docs/voice-frontends/minicpm-o.zh.md)，均无需云端 API Key。
+
+使用支持视觉的 Realtime 前台时，WebUI 可由用户显式开启相机，将有界画面帧与实时
+音频一同发送。详见[语音前台配置](docs/configuration/frontend.zh.md)。
 
 2. 启动 Gateway，另开终端启动 TUI（也可用 `qwenaudio webui` 启动浏览器界面）：
 
@@ -131,9 +141,9 @@ qwenaudio        # 终端 1：Gateway
 qwenaudio tui    # 终端 2：TUI
 ```
 
-完整配置项、speech-to-speech 前台接入和 TUI 平台注意事项见
+完整配置项、本地语音前台接入和 TUI 平台注意事项见
 [快速开始](docs/getting-started/quickstart.zh.md)、
-[语音前台](docs/voice-frontends/speech-to-speech.zh.md)与
+[语音前台](docs/configuration/frontend.zh.md)与
 [TUI 注意](docs/getting-started/tui.zh.md)。
 
 ## 桌面版
@@ -160,6 +170,9 @@ npm run desktop:build:linux      # Linux（AppImage + deb，无需签名）
 | --- | --- | --- | --- |
 | 桌面办公 | 实时语音交流、进度追问、工具调用和后台任务执行。 | [文档][desktop-docs-zh] | 已提供 |
 | 智能座舱 | 车控、导航、音乐、天气和生活服务。 | [示例][smart-cockpit-example] | 已提供 |
+| AI Passport | 在硬件卡片上运行千问语音豆，经局域网转发器进行语音对话与后台任务交互；目前仅开放半双工。 | [示例][ai-passport-example] | 实验性 |
+| VoiceMem | 可选语义记忆，支持转写文本或原生音频输入。 | [配置示例][voicemem-example] | 已提供 |
+| LightRAG | 可替换知识库，支持语义检索、文档索引和管理。 | [接入示例][lightrag-example] | 已提供 |
 | 客服助手 | 问题澄清、订单查询、工单处理和人工转接。 | 待补充 | 规划中 |
 | 具身智能 | 语音指令、动作执行、巡检和异常反馈。 | 待补充 | 规划中 |
 | 直播助手 | 弹幕互动、商品讲解、优惠发放和风险提醒。 | 待补充 | 探索中 |
@@ -175,8 +188,20 @@ npm run example:smart-cockpit          # 同时启动 service、agent、gateway 
 
 详细说明见 [examples/smart-cockpit](https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/smart-cockpit)。
 
+[VoiceMem 配置示例](https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/voicemem)
+展示了如何在框架外安装 VoiceMem、配置连接器，并在 Realtime 转写文本与 VoiceMem
+原生音频处理之间切换。默认仍使用轻量 Markdown 记忆；核心 npm 包不包含 VoiceMem
+Python 代码或依赖。
+
+[LightRAG 接入示例](https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/lightrag)
+展示了如何通过通用 `KnowledgeProvider` 连接用户独立部署的知识库。LightRAG 继续管理
+自己的 LLM、Embedding、文档和索引，核心 npm 包不包含 LightRAG 或 Python 依赖。
+
 [desktop-docs-zh]: docs/desktop/overview.zh.md
 [smart-cockpit-example]: examples/smart-cockpit
+[ai-passport-example]: examples/ai-passport/README_ZH.md
+[voicemem-example]: https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/voicemem
+[lightrag-example]: https://github.com/QwenAudio/qwen-audio-agent/tree/main/examples/lightrag
 
 ## 交流与分享
 

@@ -5,8 +5,8 @@ import { loadRuntimeEnvironment } from '../../shared/runtime-environment.mjs'
 import { expandProcessPath } from '../../shared/process-path.mjs'
 import { ensureBackendSkills } from '../../shared/skill-library.mjs'
 import { createLogger } from '../../shared/logger.mjs'
-import { acquireGatewayLease } from '../../shared/gateway-instance-lock.mjs'
-import { assertGatewaySetup } from '../../shared/gateway-setup.mjs'
+import { acquireGatewayLease } from '../../shared/gateway/lease.mjs'
+import { assertGatewaySetup } from '../../shared/gateway/setup.mjs'
 import { startManagedBackend } from './process/managed-backend.mjs'
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -27,6 +27,7 @@ let stopPromise
 let exitTimer
 let gatewayLease
 let gatewayHeartbeat
+let closeGatewayApplication
 
 function stop(signal = 'SIGTERM') {
   if (stopPromise) return stopPromise
@@ -34,6 +35,7 @@ function stop(signal = 'SIGTERM') {
   stopPromise = Promise.all([
     backendRuntime?.stop(signal),
     agentClient?.close(),
+    closeGatewayApplication?.(),
   ]).catch(error => {
     logger.error('backend.stop_failed', { error })
   }).finally(() => logger.flush())
@@ -52,7 +54,7 @@ try {
   // Gateway that listens but cannot connect its voice is harder to diagnose
   // than a refusal the user can act on.
   assertGatewaySetup()
-  gatewayLease = acquireGatewayLease(runtimeEnvironment.configDirectory, {
+  gatewayLease = acquireGatewayLease(runtimeEnvironment.stateDirectory, {
     owner: process.env.QWEN_AUDIO_GATEWAY_OWNER
       || (process.env.QWEN_AUDIO_AGENT_DESKTOP === '1' ? 'desktop' : 'cli'),
   })
@@ -87,10 +89,7 @@ try {
     if (stopPromise) return
     const reason = signal || code || 'unknown'
     logger.error('backend.exited', { code, signal, reason })
-    stopPromise = Promise.resolve(agentClient?.close()).catch(error => {
-      logger.error('backend.stop_failed', { error })
-    })
-    stopPromise.finally(() => process.exit(1))
+    stop('SIGTERM').finally(() => process.exit(1))
   }
   if (managedBackend?.exitCode != null || managedBackend?.signalCode != null) {
     onManagedBackendExit(
@@ -100,7 +99,7 @@ try {
   } else {
     managedBackend?.once('exit', onManagedBackendExit)
   }
-  const agentModule = await import('./agent/agent-client.mjs')
+  const agentModule = await import('./backend/adapters/agent-client.mjs')
   agentClient = agentModule.agent
   process.once('SIGINT', () => {
     stopAndExit('SIGINT')
@@ -119,13 +118,20 @@ try {
     agentClient?.close()
     gatewayLease?.release()
   })
-  const { server } = await import('./app/bootstrap.mjs')
+  const gatewayApplication = await import('./app/bootstrap.mjs')
+  const { server } = gatewayApplication
+  closeGatewayApplication = gatewayApplication.close
   if (!server.listening) await once(server, 'listening')
   const address = server.address()
   const port = address && typeof address === 'object'
     ? address.port
     : Number(process.env.PORT || 3101)
-  const host = process.env.HOST || '127.0.0.1'
+  const configuredHost = process.env.HOST || '127.0.0.1'
+  // The lease is a local control-plane address. A wildcard listener is not a
+  // client destination, so keep local process discovery on loopback.
+  const host = ['0.0.0.0', '::', '[::]'].includes(configuredHost)
+    ? '127.0.0.1'
+    : configuredHost
   gatewayLease.update({
     state: 'ready',
     origin: `http://${host}:${port}`,
