@@ -30,7 +30,7 @@ export {
   frontendToolRegistry,
   frontendTools,
   buildFrontendInstructions,
-} from '../frontend/frontend-tools.mjs'
+} from './frontend-tools.mjs'
 
 // Re-export registry symbols for backward compatibility.
 export {
