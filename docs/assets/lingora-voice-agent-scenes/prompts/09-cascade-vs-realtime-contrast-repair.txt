@@ -1,0 +1,39 @@
+先读取并严格遵守 Character Lock / 2D Flat Lock / Limbs Lock。对照已附加的小石头设定图。已附加一张旧图只借构图，禁止抄旧图里的错误角色。
+
+用户返修：形象不对。旧图小石头漂成圆胖豆豆 + 过大眼珠，不像设定图。本张必须把角色锁回设定图身份，物件现场可以沿用。
+
+Character Lock（必须像设定图同一个人）：
+- 名称：小石头 / Little Stone
+- 形体：flat 2D 圆角竖胶囊，宽:高 ≈ 1:1.3–1.6（偏高的胶囊，不是圆球、不是矮胖豆、不是横椭圆）
+- 填色：实心均匀 #f39800，无渐变、无高光、无体积阴影、无黏土/盲盒/Pixar
+- 眼睛：两只平面白圆，直径约为体宽的 12–18%，间距约 1.2–1.8 眼径；可选 tiny 黑瞳点。禁止过大 googly 眼、禁止反光 3D 眼球
+- 无嘴、无牙、无唇线；情绪靠抽管动作，最多 0–1 汗滴
+- 细黑线 2 臂 2 腿：臂从体侧上 1/3，腿从底缘向下；末端小掌 + 2–3 短指，不要白手套、不要写实五指
+- 胶囊必须有连续可见细黑边
+- 气质：认真、靠谱、略笨、有点倔；正在抽换中间那节管
+- 身上禁止 Logo / 品牌名 / Lingora / 聆界
+
+[Match the attached Little Stone character sheet]
+Little Stone identity: SAME as the character sheet — tall rounded vertical capsule, not a round blob. Solid flat #f39800. Two modest flat white circle eyes. NO mouth. Thin black limbs from correct anchors. Do NOT copy the sample waving/hand-on-hip pose. Do NOT copy the wrong round mascot from the attached old scene image.
+
+2D Flat Lock: sticker / paper cutout. Body one uniform orange. No lighting on the capsule even if metal pipes have studio light.
+
+Limbs Lock: 2 arms + 2 legs. Pose Budget: 1 verb = 抽换; ≤1 gripped pipe segment.
+
+模式：实物图 16:9。纯白 #FFFFFF 摄影棚。金属管有真实光影；小石头保持 flat 2D。
+
+===== 本张任务 =====
+保存为：09-cascade-vs-realtime-contrast.png
+
+构图沿用旧图（只借空间，不借错误角色）：
+- 左右两半，中间极淡虚线
+- 左：一根整段焊死金属直管，红带「焊死」，左声波进、右喇叭出；黄纸条「实时直通」
+- 右：三节卡扣短管「听写 / 推理 / 发声」；小石头只出现在右边，双手把中间「推理」那节抽出一半；地上一节替换件；蓝纸条「可拆换」；黄纸条「级联」
+
+3秒读懂：左边拧不开，右边能换件。
+
+短标签最多 7：实时直通；焊死；级联；可拆换；听写；推理；发声。
+
+QA 硬门：角色必须一眼就是设定图那个竖胶囊小石头。圆胖豆、大眼珠、有嘴、3D 渐变、多手 → 作废重生成。物件和标签正确但角色不像，也算失败。
+
+用 Codex 原生 imagen 生成 1 张。通过后再保存。

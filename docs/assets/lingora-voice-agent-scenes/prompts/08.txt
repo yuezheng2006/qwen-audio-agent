@@ -1,0 +1,1 @@
+手绘图 16:9 · 方法分层。三层楼：客户端 / 本机网关（Voice 前台 + 控制平面）/ Local AI Agent。小石头在中层右门递「任务」。红字：不是第三条 Agent。保存 08-layered-architecture.png。

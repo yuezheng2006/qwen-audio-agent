@@ -1,0 +1,5 @@
+已用原生 imagen 生成并保存：[03-listen-think-speak.png](/Users/vincentyangmbp/.codex/skills/xiaoshitou-scenes/output/physical-batch/03-listen-think-speak/03-listen-think-speak.png)。
+
+QA：无嘴、两臂两腿、平面角色、五托盘及八标签通过视觉检查；精确色值未保证。
+
+指定的 Documents 目录超出本会话写入权限，需父会话复制到目标目录。

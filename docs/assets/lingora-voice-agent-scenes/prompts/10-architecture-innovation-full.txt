@@ -1,0 +1,59 @@
+先读取并严格遵守 Character Lock / 2D Flat Lock / Limbs Lock。对照已附加的小石头设定图。不要复刻设定图的挥手/叉腰姿势。
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+Little Stone color lock:
+- Body fill = solid uniform #f39800 only
+- Limbs stay thin black lines; capsule keeps a continuous visible thin black outline
+- Eyes stay flat white circles
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张小石头手绘图。只生成这一张。保存为：
+
+10-architecture-innovation.png
+
+模式：手绘图 16:9
+结构类型：方法分层 + 系统局部（一座三层楼，中层必须画出创新机关，不是空房间）
+一张图只讲一个核心结构：听说话留在前台，干活从门交下去，对话不停。网关不是第三条 Agent。
+
+3秒读懂：小石头一边让楼上继续说话，一边把任务丢给楼下干活的。
+
+必须画出来的三个创新机关（用物件，不要写成说明书）：
+1. Voice 前台左侧一个真实机械拨杆。拨杆指向两根短管之一。两管标签必须写成汉字「级联」和「实时」（禁止英文、禁止「级连」）。两管汇入同一个「Voice 前台」盒子（XOR：同时只开一条，另一条用阀门关上）。
+2. Voice 前台盒子内部有一个橙色小闭环箭头，标签「立刻答」。这条环只在前台盒子里转，不进门、不下楼、不穿墙。
+3. 中层顶部一条连续橙色横线贯穿整层，标签「对话继续」。横线不断开。小石头在右门把一张卡片「任务」从门洞垂直向下丢到楼下「Local AI Agent」。橙色任务箭头只能朝下，禁止朝上、禁止绕回前台。
+
+构图：
+- 纯白 #FFFFFF，黑色手绘细线，大量留白。中央三层圆角楼约占画面 50%。
+- 顶层薄：客户端 + 小窗。
+- 中层最高：本机网关。从左到右：拨杆+两管 → Voice 前台（内含立刻答环）→ 小房「不走 LLM」→ 右门小石头撑门丢任务。红色手写「不是第三条 Agent」指着网关门，不是指小石头身体。
+- 底层：Local AI Agent + 小盒「工具」。任务卡片落入工具盒。
+- 橙色只用于：立刻答环、对话继续横线、任务向下箭头。不要满屏箭头。
+
+汉字标签必须逐字正确，最多 8 个，只准用下面这些：
+客户端
+Voice 前台
+级联
+实时
+立刻答
+不走 LLM
+对话继续
+不是第三条 Agent
+Local AI Agent
+
+「级联」= 级 + 联。禁止写成级连、级联错字、级联拼音。
+「实时」= 实 + 时。禁止写成实时错字。
+
+禁止：
+- 空荡荡的三层空房间（附加的旧图太浅，必须更深，不要照抄那张）
+- 左上角类型标题、PPT、C4、泳道、网格
+- Logo、Lingora / 聆界印在小石头身上
+- 3D 小石头、有嘴、多手、两个复制粘贴的小石头
+- 任务箭头朝上或反向
+- 在图上新造第 9 个标签
+
+完成后把 PNG 写到指定 output-dir，文件名必须是 10-architecture-innovation.png。
+如果汉字写错或任务箭头朝上，这张作废，重新生成直到汉字正确且箭头只朝下。

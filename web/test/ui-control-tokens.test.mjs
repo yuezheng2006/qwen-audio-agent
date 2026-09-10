@@ -1,0 +1,31 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const tokens = read('../../tokens.css')
+const controls = read('../src/ui-controls.css')
+
+test('locked UI control tokens keep one scale and consume only defined design tokens', () => {
+  for (const [name, value] of Object.entries({ '--control-height-sm': '32px', '--control-height-md': '36px', '--control-height-primary': '44px', '--radius-md': '8px', '--control-radius': 'var(--radius-md)' })) assert.ok(tokens.includes(`${name}: ${value};`), name)
+  const declared = new Set([...tokens.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]))
+  for (const [, name] of controls.matchAll(/var\((--[\w-]+)/g)) assert.ok(declared.has(name), `Undefined control token ${name}`)
+  assert.doesNotMatch(controls, /!important/)
+  const composerSelector = ':is(#root, [role="dialog"], [role="alertdialog"]) .composer-row textarea, :is(#root, [role="dialog"], [role="alertdialog"]) textarea.ui-control--composer'
+  for (const [, selector, declarations] of controls.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const [declaration] of declarations.matchAll(/(?:height|border-radius|font-size)\s*:\s*\d[^;]*;/g)) {
+      assert.equal(selector.trim().replace(/\s+/g, ' '), composerSelector, `Unexpected literal dimension in ${selector.trim()}`)
+      assert.equal(declaration, 'border-radius: 0;', 'Only the composer inner surface may remove its own radius')
+    }
+  }
+  assert.doesNotMatch(controls, /(?:color|background|font-family)\s*:\s*(?:#[\da-f]|rgba?\(|["'])/i)
+})
+
+test('control final layer includes portals all interaction states and explicit structural exclusions', () => {
+  const main = read('../src/main.jsx')
+  const stylesheets = [...main.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map(match => match[1])
+  assert.equal(stylesheets.at(-1), './ui-controls.css')
+  assert.match(read('../src/styles.css'), /@import ['"]\.\.\/\.\.\/tokens\.css['"]/)
+  for (const selector of ['[role="dialog"]', '[data-radix-popper-content-wrapper]', '.ui-structural-button', '.header-mic', '.conversation-settings-trigger', ':hover', ':focus-visible', ':active', ':disabled', '[aria-busy="true"]', '[aria-invalid="true"]', '[data-state="success"]', '[type="checkbox"]', '[type="range"]', '[type="file"]']) assert.ok(controls.includes(selector), selector)
+  assert.match(controls, /prefers-reduced-motion/)
+  assert.match(controls, /textarea:not\(\.ui-control--composer\)\s*\{\s*height:\s*auto/)
+})

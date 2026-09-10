@@ -1,0 +1,144 @@
+/** Settings information architecture. Pane 2 is grouped; pane 3 swaps by id. */
+
+export const DEFAULT_SETTINGS_PAGE = 'appearance'
+
+export const SETTINGS_GROUPS = [
+  {
+    id: 'general',
+    label: '一般',
+    items: [
+      {
+        id: 'appearance',
+        label: '外观',
+        icon: 'palette',
+        keywords: ['主题', '语言', '字体', '密度', '深色', '浅色', '简体中文', 'theme', 'language'],
+      },
+    ],
+  },
+  {
+    id: 'voice',
+    label: '语音和引擎',
+    items: [
+      {
+        id: 'voices',
+        label: '默认对话音色',
+        icon: 'audio',
+        keywords: ['音色', '声音库', 'voice'],
+      },
+      {
+        id: 'connection',
+        label: '模型与连接',
+        icon: 'layers',
+        keywords: ['级联', '实时', 'cascade', 'realtime', '前台', '歌曲', '字幕'],
+      },
+      {
+        id: 'audio',
+        label: '音频设备',
+        icon: 'headphones',
+        keywords: ['麦克风', '扬声器', '输入', '输出', '设备'],
+      },
+      {
+        id: 'agent',
+        label: '本地 Agent',
+        icon: 'bot',
+        keywords: ['claude', 'codex', '工作目录', '执行端', '技能', '记忆'],
+      },
+      {
+        id: 'keys',
+        label: '账号与密钥',
+        icon: 'key',
+        keywords: ['api', '密钥', '百炼', 'dashscope', '账号'],
+      },
+    ],
+  },
+  {
+    id: 'system',
+    label: '系统',
+    items: [
+      {
+        id: 'resources',
+        label: '本机资源',
+        icon: 'storage',
+        keywords: ['文件', '目录', '文件夹', '授权', '只读', '撤销'],
+      },
+      {
+        id: 'permissions',
+        label: '权限',
+        icon: 'shield',
+        keywords: ['麦克风', '隐私', '系统设置'],
+      },
+      {
+        id: 'storage',
+        label: '存储',
+        icon: 'storage',
+        keywords: ['配置目录', 'qwaudio', '数据'],
+      },
+      {
+        id: 'network',
+        label: '网络',
+        icon: 'network',
+        keywords: ['gateway', '本机服务', '端口'],
+      },
+    ],
+  },
+  {
+    id: 'application',
+    label: '应用程序',
+    items: [
+      {
+        id: 'updates',
+        label: '更新',
+        icon: 'refresh',
+        keywords: ['版本', '检查更新', 'updater'],
+      },
+      {
+        id: 'privacy',
+        label: '隐私',
+        icon: 'lock',
+        keywords: ['遥测', '数据', '密钥'],
+      },
+      {
+        id: 'logs',
+        label: '日志',
+        icon: 'scroll',
+        keywords: ['gateway.log', '诊断'],
+      },
+      {
+        id: 'about',
+        label: '关于',
+        icon: 'info',
+        keywords: ['lingora', '聆界', '版本', 'client_info'],
+      },
+    ],
+  },
+]
+
+export function flattenSettingsItems(groups = SETTINGS_GROUPS) {
+  return groups.flatMap(group => group.items)
+}
+
+export function filterSettingsGroups(query, groups = SETTINGS_GROUPS) {
+  const needle = String(query || '').trim().toLowerCase()
+  if (!needle) return groups
+  return groups
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => {
+        const haystack = [group.label, item.label, ...(item.keywords || [])].join(' ').toLowerCase()
+        return haystack.includes(needle)
+      }),
+    }))
+    .filter(group => group.items.length)
+}
+
+export function adjacentSettingsId(items, currentId, delta) {
+  if (!Array.isArray(items) || !items.length) return currentId
+  const index = items.findIndex(item => item.id === currentId)
+  if (index < 0) return items[0].id
+  const next = Math.min(items.length - 1, Math.max(0, index + delta))
+  return items[next].id
+}
+
+export function settingsSearchShortcut(platform = globalThis.navigator?.platform) {
+  return /Mac|iPhone|iPad/i.test(String(platform || '')) ? '⌘K' : 'Ctrl+K'
+}

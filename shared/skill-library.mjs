@@ -135,6 +135,7 @@ export function ensureBackendSkills({
   homeDirectory = homedir(),
   spawn,
   packageSpec,
+  allowInstall = true,
 } = {}) {
   const installer = backendSkillsSpec(protocol)?.installer
   if (!installer) return { refreshed: false, reason: 'no-installer' }
@@ -145,6 +146,12 @@ export function ensureBackendSkills({
     !existsSync(resolve(homeDirectory, directory, name, 'SKILL.md'))
   ))
   if (!missing.length) return { refreshed: false, reason: 'up-to-date' }
+  if (!allowInstall) return {
+    refreshed: false,
+    reason: 'installation-deferred',
+    installer,
+    missing: missing.map(([name]) => name),
+  }
   // 按来源仓库分组，一组一条命令。
   const bySource = new Map()
   for (const [name, entry] of missing) {
@@ -186,6 +193,16 @@ export function ensureBackendSkills({
     installed,
     failures,
   }
+}
+
+// Desktop startup must remain available offline. Explicit skill commands keep
+// their existing installation behavior; startup only inspects local metadata.
+export function ensureGatewayBackendSkills({ env = process.env, ...options } = {}) {
+  return ensureBackendSkills({
+    ...options,
+    protocol: env.AGENT_PROTOCOL,
+    allowInstall: env.QWEN_AUDIO_AGENT_DESKTOP !== '1',
+  })
 }
 
 // 供 launcher 拼“本地实际存在的后台 ∪ 当前配置后台”名单：避免为用户

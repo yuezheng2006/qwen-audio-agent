@@ -229,3 +229,19 @@ test('two consecutive turns keep separate item ids and both respond', async () =
   assert.notEqual(started[0].item_id, started[1].item_id)
   assert.equal(ws.eventsOfType('response.created').length, 2)
 })
+
+test('cascade diagnostics report physical speech end before ASR completion and response-scoped synthesis readiness', async () => {
+  const { ws, session } = makeSession({ finalText: '测试文字不应进入计时事件' })
+  speak(ws)
+  await settle()
+  const timing = ws.eventsOfType('cascade.timing')
+  const names = timing.map(event => event.name)
+  assert.ok(names.indexOf('speech_end_detected') < names.indexOf('asr_finalized'))
+  assert.ok(names.includes('llm_first_token'))
+  assert.ok(names.includes('tts_connection_ready'))
+  const responseId = ws.eventsOfType('response.created')[0].response.id
+  assert.equal(timing.find(event => event.name === 'tts_connection_ready').response_id, responseId)
+  assert.ok(timing.every(event => Number.isFinite(event.ms) && event.ms >= 0))
+  assert.ok(!JSON.stringify(timing).includes('测试文字'))
+  session.dispose()
+})

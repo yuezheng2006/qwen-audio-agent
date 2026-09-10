@@ -1,0 +1,1 @@
+<img path="@./docs/assets/lingora-architecture-2026-09/interrupt-state.png" caption="打断是状态机：停播、清队列、打墓碑、拒迟到。打断播报不等于取消后台任务。"/>

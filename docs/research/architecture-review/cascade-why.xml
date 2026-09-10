@@ -1,0 +1,52 @@
+<h3>既然实时更好，为什么还要级联</h3>
+<p>「更好」只覆盖连续对话这一件事：音频进、音频出，首音通常更短。实时引擎把听、想、说焊成一根管子，所以换方言识别、换自建音色、无密钥本机件、看转写排障、朗读和多角色，都做不到。级联把三段拆开，用流式把延迟补回来。名字不保证全双工，也测不出延迟。</p>
+<img path="@./docs/assets/lingora-architecture-2026-09/cascade-vs-realtime-why.png" caption="实时赢在连续对话；级联赢在可拆、可检、可本机。同一前台，同时只开一条。"/>
+<table>
+<colgroup><col width="140"/><col width="230"/><col width="230"/><col width="220"/></colgroup>
+<thead>
+<tr>
+<th background-color="light-gray" vertical-align="top"><p>维度</p></th>
+<th background-color="light-gray" vertical-align="top"><p>实时</p></th>
+<th background-color="light-gray" vertical-align="top"><p>级联</p></th>
+<th background-color="light-gray" vertical-align="top"><p>聆界怎么选</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td vertical-align="top"><p>连续对话</p></td>
+<td vertical-align="top"><p>音频进、音频出，中间不必出字。首音通常更短。</p></td>
+<td vertical-align="top"><p>听写 → 推理 → 发声。必须增量识别和增量合成，才接近实时体感。</p></td>
+<td vertical-align="top"><p>连续对话默认实时。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>打断 / 双工</p></td>
+<td vertical-align="top"><p>名称不等于全双工。要看引擎是否边听边说、能否截断自己。</p></td>
+<td vertical-align="top"><p>VAD + 按轮取消可做半双工打断。整句再播做不到真打断。</p></td>
+<td vertical-align="top"><p>打断要实测，不凭名字。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>可替换</p></td>
+<td vertical-align="top"><p>焊死。Qwen Audio Realtime Plus 不能拆 ASR / TTS。</p></td>
+<td vertical-align="top"><p>ASR、文本模型、TTS 各换。方言、自建声、本机件走这里。</p></td>
+<td vertical-align="top"><p>要换件就级联。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>可观测 / 工具</p></td>
+<td vertical-align="top"><p>中间文本弱或没有。工具调用通常不如文本模型。</p></td>
+<td vertical-align="top"><p>转写、token、合成都可看。文本模型原生 function call。</p></td>
+<td vertical-align="top"><p>排障和干活走级联；长任务再交后台。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>本机 / 成本 / 降级</p></td>
+<td vertical-align="top"><p>多半上云，配额或断网即停。实时模型更贵。</p></td>
+<td vertical-align="top"><p>faster-whisper、macOS 中文音色可兜底。Flash 件更便宜。</p></td>
+<td vertical-align="top"><p>无密钥和实时挂了切级联。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>长内容 / 工作室</p></td>
+<td vertical-align="top"><p>不适合有声书、多角色、声音设计与克隆。</p></td>
+<td vertical-align="top"><p>朗读、故事、克隆都是文本进、音频出的级联活。</p></td>
+<td vertical-align="top"><p>声音资产走级联，不走实时对话管。</p></td>
+</tr>
+</tbody>
+</table>

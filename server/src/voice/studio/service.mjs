@@ -206,6 +206,48 @@ export function createVoiceStudioService({
     clone,
     importVoice,
 
+    async design(ownerId, input = {}) {
+      const provider = providerFrom(providers, input.provider || 'dashscope')
+      if (!provider?.capabilities?.().canDesign || typeof provider.design !== 'function') return failure('design_unsupported', '当前供应商尚未接入声音设计。')
+      const label = String(input.label || '').trim()
+      const description = String(input.description || '').trim()
+      const previewText = String(input.preview_text || '').trim()
+      if (!label || label.length > 80 || !description || description.length > 500 || previewText.length < 15 || previewText.length > 200) return failure('design_invalid', '请填写名称（1–80字）、声音描述（1–500字）和试听文稿（15–200字）。')
+      try {
+        const result = await provider.design({ label, description, previewText })
+        if (!hasRemoteId(result?.remoteId)) return failure('missing_remote_id', '供应商没有返回有效音色。')
+        let profile
+        try {
+          profile = store.upsert(ownerId, { label, source: 'design', provider: input.provider || 'dashscope', remoteId: result.remoteId, targetModel: result.targetModel, providerPayload: result.providerPayload, status: 'draft', tags: ['声音设计'] })
+        } catch {
+          return { ...failure('local_persist_failed', '远端音色已创建，但本机保存失败。请保留音色 ID，在恢复磁盘权限后导入，勿重复创建。'), remote_voice_id: result.remoteId, target_model: result.targetModel }
+        }
+        // Persist before checking review status: a transient query failure must
+        // never lose a successfully created (potentially billed) remote voice.
+        return { status: 'ok', profile: serializeProfile(profile), preview_audio: result.previewAudio || null }
+      } catch (error) {
+        const issue = normalizeProviderError(error, { errorCode: 'design_failed', userMessage: '声音设计请求失败，请检查服务后重试。', retryable: true })
+        return failure(issue.error_code, issue.user_message, issue.retryable)
+      }
+    },
+
+    async refreshDesign(ownerId, profileId) {
+      const profile = store.list(ownerId).find(item => item.id === profileId)
+      if (!profile || profile.source !== 'design') return failure('profile_not_found', '未找到设计音色。')
+      const provider = providerFrom(providers, profile.provider)
+      if (!provider?.designStatus) return failure('design_unsupported', '当前供应商不支持状态检查。')
+      try {
+        const state = await provider.designStatus(profile.remoteId)
+        const current = store.get(ownerId, profile.id)
+        if (!current) return failure('profile_not_found', '该音色已被删除。')
+        const next = store.updateStatus(ownerId, profile.id, { status: state === 'OK' ? (current.status === 'confirmed' ? 'confirmed' : 'ready') : state === 'UNDEPLOYED' ? 'failed' : 'draft', error: state === 'UNDEPLOYED' ? { user_message: '音色审核未通过。' } : null })
+        return { status: 'ok', profile: serializeProfile(next) }
+      } catch (error) {
+        const issue = normalizeProviderError(error, { errorCode: 'design_status_failed', userMessage: '音色状态检查失败，已保存的音色仍会保留。', retryable: true })
+        return failure(issue.error_code, issue.user_message, issue.retryable)
+      }
+    },
+
     async transcribe(ownerId, input = {}) {
       return asr.transcribe({
         ownerId,
@@ -249,7 +291,7 @@ export function createVoiceStudioService({
             ? DEFAULT_CASCADE_MODELS[provider]
             : undefined
         )
-        await persistCascadeTts({
+        const applied = await persistCascadeTts({
           provider,
           ...(model ? { model } : {}),
           voice: remoteId,
@@ -271,6 +313,7 @@ export function createVoiceStudioService({
         return {
           status: 'ok',
           switching: shouldRestart,
+          ...(applied?.applied_to ? applied : {}),
           profile: serializeProfile(updated),
           provider,
           remote_voice_id: remoteId,
@@ -331,6 +374,9 @@ export function createVoiceStudioService({
         return {
           id: String(id),
           can_enroll: Boolean(caps.canEnroll),
+          can_design: Boolean(caps.canDesign),
+          design_configured: Boolean(caps.designConfigured),
+          design_model: caps.designModel || null,
           can_import_id: Boolean(caps.canImportId),
           can_preview: canPreview,
           needs_public_url: Boolean(caps.needsPublicUrl),

@@ -1,0 +1,174 @@
+[
+  {
+    "id": "studio.workbench",
+    "unit": [
+      {
+        "file": "server/test/voice-narrate.test.mjs",
+        "test": "splitNarrationText splits on sentence endings"
+      },
+      {
+        "file": "server/test/voice-narrate.test.mjs",
+        "test": "synthesizeNarration builds monotonic alignment with join pauses"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-integration.test.mjs",
+        "test": "workbench HTTP narrates persisted voice into aligned WAV and recovers after provider failure"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "native workbench switches real decoded results through one playback channel"
+      }
+    ],
+    "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+    "status": "passed",
+    "label": "工作台配音"
+  },
+  {
+    "id": "studio.library",
+    "unit": [
+      {
+        "file": "server/test/voice-profile-gallery.test.mjs",
+        "test": "store defaults favorite/tags and patch persists without status change"
+      },
+      {
+        "file": "server/test/voice-profile-gallery.test.mjs",
+        "test": "list and gallery helpers filter favorite tag and q"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-integration.test.mjs",
+        "test": "library HTTP edits persist across store reload and remain owner isolated"
+      }
+    ],
+    "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+    "status": "passed",
+    "label": "声音库收藏、标签、试听与下载"
+  },
+  {
+    "id": "studio.design",
+    "unit": [
+      {
+        "file": "server/test/voice-design.test.mjs",
+        "test": "design uses verified CosyVoice model and stores a pending voice before review"
+      },
+      {
+        "file": "server/test/voice-design.test.mjs",
+        "test": "malformed or denied provider responses never create a usable voice"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-integration.test.mjs",
+        "test": "design HTTP preserves pending identity through review failure then enables narration"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "design can preview an existing approved voice and retry a failed preview"
+      }
+    ],
+    "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+    "status": "passed",
+    "label": "声音设计与审核"
+  },
+  {
+    "id": "studio.clone",
+    "unit": [
+      {
+        "file": "server/test/voice-studio-service.test.mjs",
+        "test": "clone preset with mock provider then confirm persists voice"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-integration.test.mjs",
+        "test": "clone HTTP publishes sample to provider then selects voice and rejects invalid samples"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "clone recorder stops a late microphone grant after leaving the tab"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "clone upload rejects empty audio before it becomes an applicable sample"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "native clone sample decodes locally and stops Web Audio when leaving clone"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "native preview decodes a real PCM WAV with browser Web Audio"
+      }
+    ],
+    "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+    "status": "passed",
+    "label": "声音克隆与切换"
+  },
+  {
+    "id": "studio.story",
+    "unit": [
+      {
+        "file": "server/test/voice-story.test.mjs",
+        "test": "mergeStoryNarrations creates one timeline with speaker labels"
+      },
+      {
+        "file": "server/test/voice-story.test.mjs",
+        "test": "synthesizeStory rejects incomplete segments"
+      },
+      {
+        "file": "web/test/story-project.test.mjs",
+        "test": "story project round trip preserves ordered incomplete drafts without leaking unrelated data"
+      },
+      {
+        "file": "web/test/story-project.test.mjs",
+        "test": "story project rejects unsupported or malformed imports before replacing an existing draft"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-integration.test.mjs",
+        "test": "story HTTP resolves speakers before synthesis and merges real narration timelines"
+      },
+      {
+        "file": "web/integration/studio-workflows.test.mjs",
+        "test": "studio workflows: multi-role story submission preserves ordered voices and recovers failure without losing drafts"
+      },
+      {
+        "file": "web/integration/studio-workflows.test.mjs",
+        "test": "studio story projects: export retains role voice links and import requires confirmation without generating audio"
+      }
+    ],
+    "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+    "status": "passed",
+    "label": "多角色故事"
+  },
+  {
+    "id": "studio.reading",
+    "unit": [
+      {
+        "file": "server/test/content-ingest.test.mjs",
+        "test": "split chapters on Chinese and markdown headings"
+      },
+      {
+        "file": "server/test/reader-progress.test.mjs",
+        "test": "reader progress persists per owner and content"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-integration.test.mjs",
+        "test": "reading HTTP imports chapters speaks stored text and persists owner scoped progress"
+      },
+      {
+        "file": "web/integration/reading.test.mjs",
+        "test": "studio reading: native playback selects Web Audio and stops without completing the chapter"
+      }
+    ],
+    "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+    "status": "passed",
+    "label": "读物导入、朗读与进度"
+  }
+]

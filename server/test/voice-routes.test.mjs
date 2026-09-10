@@ -560,3 +560,26 @@ test('POST /api/voice/story resolves each profile and returns merged audio', asy
     assert.ok(body.audio_base64)
   })
 })
+
+test('studio synthesis isolates its credentials from conversation providers and missing keys fail before synthesis', async () => {
+  let configured = true
+  const calls = []
+  await withServer(app => registerVoiceRoutes(app, {
+    voiceStudioService: mockService(),
+    getCascadeTts: () => ({ provider: 'fish', apiKey: 'other-service-secret', model: 'fish-model' }),
+    getStudioTts: () => ({ apiKey: configured ? 'studio-secret' : '', model: 'studio-model' }),
+    synthesizeNarrationFn: async input => { calls.push(input); return { wav: Buffer.from('wav'), report: {} } },
+    synthesizeStoryFn: async input => { calls.push(input); return { wav: Buffer.from('wav'), report: {}, segments: [] } },
+  }), async base => {
+    for (const [path, body] of [['narrate', { text: '原创说明', profile_id: 'p1' }], ['story', { segments: [{ text: '原创台词', profile_id: 'p1' }] }]]) {
+      const response = await fetch(`${base}/api/voice/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+      assert.equal(response.status, 200)
+    }
+    assert.ok(calls.every(input => input.apiKey === 'studio-secret'))
+    configured = false
+    const response = await fetch(`${base}/api/voice/narrate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '原创说明', profile_id: 'p1' }) })
+    assert.equal(response.status, 503)
+    assert.equal((await response.json()).error_code, 'studio_tts_unconfigured')
+    assert.equal(calls.length, 2)
+  })
+})

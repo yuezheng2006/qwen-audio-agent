@@ -1,0 +1,156 @@
+/* Lingora product tokens.
+ * Layers: primitive (brand refs) → semantic (role) → chat aliases.
+ * Dark is the shipped theme. Light exists as a structured mapping, not an invert.
+ * Neutral work surfaces; brand rose is reserved for small selection accents.
+ * Primary actions use ivory; status colors retain distinct meaning.
+ */
+
+:root {
+  /* Primitive — Chinese traditional names stay metadata; tokens are semantic. */
+  --color-ref-xuan: #0f0e12;        /* 玄黑 canvas */
+  --color-ref-qihei: #17151c;       /* raised night surface */
+  --color-ref-muyeshan: #6e4d7e;    /* 暮山紫 */
+  --color-ref-dai: #5d3a6f;         /* 黛紫 */
+  --color-ref-ouhe: #b5a0c2;        /* 藕荷色 */
+  --color-ref-ouhe-ink: #16121a;
+  --color-ref-yuebai: #eef1f4;      /* 月白 — light canvas only */
+  --color-ref-zhuhong: #d98980;     /* muted 朱红 for danger */
+  --color-ref-qiuxiang: #c9a66b;    /* 秋香 warning */
+  --color-ref-zhulv: #8fb39a;       /* 竹绿 success */
+  --color-ref-yuehui: #8aa4b8;      /* 月灰蓝 info */
+
+  /* Semantic — dark (default) */
+  --color-bg-canvas: #101112;
+  --color-bg-surface: #191b1d;
+  --color-bg-raised: #232629;
+  --color-bg-overlay: rgb(8 9 10 / 0.62);
+  --color-border: #303437;
+  --color-border-strong: #464c50;
+  --color-text-primary: #eceeed;
+  --color-text-secondary: #b2b8b7;
+  --color-text-tertiary: #929a98;
+  --color-accent: #c99aa8;
+  --color-accent-ink: #24191d;
+  --color-accent-muted: rgb(201 154 168 / 0.12);
+  --color-success: var(--color-ref-zhulv);
+  --color-warning: var(--color-ref-qiuxiang);
+  --color-danger: var(--color-ref-zhuhong);
+  --color-info: var(--color-ref-yuehui);
+  --color-focus-ring: #adbfcc;
+  --color-voice-in: #9bb7a8;
+  --color-voice-out: #c4a57a;
+  --color-mic-listening: var(--color-success);
+  --color-mic-speaking: var(--color-voice-out);
+
+  /* Typography — CJK + Latin system pairing; tabular figures for IDs/timers */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Menlo", "PingFang SC", monospace;
+  --font-size-caption: 11px;
+  --font-size-secondary: 12px;
+  --font-size-body: 13px;
+  --font-size-ui: 15px;
+  --font-size-title: 22px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 510;
+  --font-weight-semibold: 600;
+  --line-tight: 1.35;
+  --line-body: 1.5;
+  --line-relaxed: 1.6;
+  --letter-ui: 0;
+  --letter-kicker: 0.06em;
+  --font-size-avatar-mark: var(--font-size-secondary);
+  --font-size-avatar-mark-compact: 10px;
+  --letter-avatar: 0;
+  --letter-avatar-compact: -0.08em;
+
+  /* Spacing — 4/8pt grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radius, elevation, motion */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --shadow-raise: 0 8px 28px rgb(0 0 0 / 0.32);
+  --shadow-inset: inset 0 1px rgb(255 255 255 / 0.04);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Density / controls / layers */
+  --control-height-sm: 32px;
+  --control-height-md: 36px;
+  --control-height-lg: 40px;
+  --control-height-primary: 44px;
+  --control-radius: var(--radius-md);
+  --control-padding-inline: var(--space-3);
+  --control-font-size: var(--font-size-body);
+  --control-line-height: 20px;
+  --control-border-width: 1px;
+  --control-focus-width: 2px;
+  --control-focus-offset: 2px;
+  --control-disabled-opacity: 0.45;
+  --control-textarea-min-height: 96px;
+  --control-editor-min-height: 240px;
+  --studio-voice-row-min-height: 64px;
+  --studio-editor-min-height: 320px;
+  --studio-voice-list-max-height: 232px;
+  --control-composer-min-height: 44px;
+  --control-composer-max-height: 140px;
+  --color-control-hover: color-mix(in srgb, var(--color-bg-raised), var(--color-text-primary) 8%);
+  --color-control-active: color-mix(in srgb, var(--color-bg-raised), var(--color-text-primary) 12%);
+  --color-primary: #e4e8e5;
+  --color-primary-ink: #171b19;
+  --color-primary-hover: #f4f6f4;
+  --color-danger-muted: color-mix(in srgb, var(--color-bg-raised), var(--color-danger) 14%);
+  --icon-size-sm: 16px;
+  --icon-size-md: 18px;
+  --icon-size-lg: 20px;
+  --z-base: 0;
+  --z-rail: 20;
+  --z-sticky: 30;
+  --z-overlay: 350;
+  --z-dialog: 351;
+  --z-tooltip: 400;
+
+  /* Component aliases — existing conversation CSS consumes these names. */
+  --color-chat-page: var(--color-bg-canvas);
+  --color-chat-panel: var(--color-bg-surface);
+  --color-chat-raised: var(--color-bg-raised);
+  --color-chat-ink: var(--color-text-primary);
+  --color-chat-muted: var(--color-text-secondary);
+  --color-chat-rule: var(--color-border);
+  --color-chat-accent: var(--color-accent);
+  --color-chat-accent-ink: var(--color-accent-ink);
+  --color-chat-error: var(--color-danger);
+  --font-chat-body: var(--font-sans);
+}
+
+[data-theme="light"] {
+  --color-bg-canvas: var(--color-ref-yuebai);
+  --color-bg-surface: #ffffff;
+  --color-bg-raised: #f0f2f1;
+  --color-bg-overlay: rgb(18 16 22 / 0.45);
+  --color-border: #d6dbd8;
+  --color-border-strong: #bac2be;
+  --color-text-primary: #1b201e;
+  --color-text-secondary: #515d57;
+  --color-text-tertiary: #637069;
+  --color-accent: #855063;
+  --color-primary: #28342e;
+  --color-primary-ink: #f4f6f4;
+  --color-primary-hover: #3a4b42;
+  --color-accent-ink: #f7f2fa;
+  --color-accent-muted: rgb(133 80 99 / 0.1);
+  --color-focus-ring: #466b85;
+  --color-voice-in: #3e6b58;
+  --color-voice-out: #8a6a32;
+  --shadow-raise: 0 8px 24px rgb(28 24 34 / 0.12);
+  --shadow-inset: inset 0 1px rgb(255 255 255 / 0.8);
+}

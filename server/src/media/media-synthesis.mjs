@@ -34,11 +34,11 @@ export function createSegmentSynthesisAdapter({
       const outputs = []
       for (const [index, segment] of source.entries()) {
         const result = await synthesize({
+          ...options,
           segment: { ...segment },
           text: clean(segment?.targetText, segment?.text),
           voiceProfileId: profile,
           outputRef: `${String(outputDir).replace(/\/+$/, '')}/synth-${index + 1}.wav`,
-          ...options,
         })
         const audioRef = typeof result === 'string' ? result : result?.audioRef
         outputs.push(normalizeAudioSegment(segment, audioRef, index))

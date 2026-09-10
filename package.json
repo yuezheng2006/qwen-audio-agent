@@ -227,6 +227,8 @@
     "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev --workspace server\" \"npm run dev --workspace web\"",
     "dev:web": "npm run dev --workspace web",
     "build": "npm run build --workspace web --no-global",
+    "package:lingora-icons": "node scripts/package-lingora-icons.mjs",
+    "package:lingora-demos": "node scripts/package-lingora-demo.mjs",
     "package:lingora-runtime": "node scripts/package-lingora-runtime.mjs",
     "prepare": "node scripts/prepare-build.mjs",
     "install:global": "node scripts/install-global.mjs",
@@ -276,7 +278,11 @@
     "version:patch": "node scripts/set-version.mjs patch",
     "version:minor": "node scripts/set-version.mjs minor",
     "version:major": "node scripts/set-version.mjs major",
-    "release:check": "./scripts/release-check"
+    "release:check": "./scripts/release-check",
+    "test:lingora:unit": "node scripts/test-lingora.mjs unit",
+    "test:lingora:integration": "node scripts/test-lingora.mjs integration",
+    "test:lingora": "node scripts/test-lingora.mjs all",
+    "auk:check": "node scripts/check-auk.mjs"
   },
   "dependencies": {
     "@a2a-js/sdk": "1.0.1",
@@ -298,6 +304,7 @@
     "eslint": "10.8.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.9.0",
+    "playwright": "1.63.0",
     "vitepress": "^1.6.4"
   },
   "overrides": {

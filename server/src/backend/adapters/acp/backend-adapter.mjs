@@ -877,8 +877,15 @@ export class AcpBackendAdapter {
     }
   }
 
+  setLocalResources(resources) { this.localResources = resources; return Boolean(this.profile.externalMcp) }
+
   toolContext(run) {
     return {
+      ...(this.localResources ? {
+        listResources: () => ({ resources: this.localResources.list(run.ownerId) }),
+        listResourceEntries: input => this.localResources.entries(run.ownerId, input),
+        readResource: input => this.localResources.read(run.ownerId, input),
+      } : {}),
       listSessions: input => this.listProjectSessions(input),
       startSession: input => this.startProjectSession(run, input),
       sendSession: input => this.continueProjectSession(run, input),

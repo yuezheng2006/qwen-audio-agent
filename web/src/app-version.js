@@ -1,0 +1,1 @@
+export const WEB_APP_VERSION = '1.11.0'

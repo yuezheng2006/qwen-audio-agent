@@ -489,5 +489,6 @@ test('content books import speak and support session', async () => {
     })
     assert.equal(escalated.status, 201)
     assert.match(escalated.payload.task.objective, /客服升级/)
+    assert.equal(escalated.payload.task.ownerId, 'support::owner-a')
   })
 })

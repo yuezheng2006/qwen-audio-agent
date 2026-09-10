@@ -1,5 +1,6 @@
 /** Curated celebrity clones (denoise finals). Non-denoise variants are drafts. */
 import { apiUrl } from './app-paths.js'
+import { nativeGatewayOrigin } from './desktop-bridge.js'
 
 export const CURATED_CELEB_NAMES = [
   '刘震云',
@@ -53,12 +54,20 @@ export function rankVoiceProfile(profile) {
   return score
 }
 
+/** Truncate transport IDs for chrome; keep the full value in title / 详情. */
+export function shortTechnicalId(id, { head = 10, tail = 6 } = {}) {
+  const text = String(id || '').trim()
+  if (!text) return ''
+  if (text.length <= head + tail + 1) return text
+  return `${text.slice(0, head)}…${text.slice(-tail)}`
+}
+
 /** Short display name: 郭德纲·划船·降噪 → 郭德纲 */
 export function friendlyVoiceName(profile) {
   const label = String(profile?.label || '').trim()
   const celeb = celebNameFromLabel(label)
   if (celeb) return celeb
-  if (label.includes('·')) return label.split('·')[0] || label
+  if (label.includes('·')) return label.split('·')[0].trim() || label
   return label
     || String(profile?.remote_voice_id || '').trim()
     || '未命名音色'
@@ -80,16 +89,22 @@ export function previewDownloadFilename(profile) {
 export function previewDownloadHref(profile) {
   const url = previewUrlFor(profile)
   if (!url) return ''
-  return url.includes('?') ? `${url}&download=1` : `${url}?download=1`
+  const href = url.includes('?') ? `${url}&download=1` : `${url}?download=1`
+  return nativeGatewayOrigin() ? new URL(href, nativeGatewayOrigin()).href : href
 }
 
 /**
  * Dedupe by remote voice, drop celeb drafts unless showAll,
  * prefer denoise / favorites in sort order.
  */
+export function isVoiceVisible(profile) {
+  return celebNameFromLabel(profile?.label) !== '雷军'
+}
+
 export function organizeVoiceProfiles(profiles = [], { showAll = false } = {}) {
   const byRemote = new Map()
   for (const profile of profiles) {
+    if (!isVoiceVisible(profile)) continue
     if (!showAll && isDraftCelebVoice(profile)) continue
     const key = `${profile.provider || ''}:${profile.remote_voice_id || profile.id}`
     const prev = byRemote.get(key)
@@ -98,4 +113,23 @@ export function organizeVoiceProfiles(profiles = [], { showAll = false } = {}) {
     }
   }
   return [...byRemote.values()].sort((a, b) => rankVoiceProfile(b) - rankVoiceProfile(a))
+}
+
+/** Business selectors show one ready recommended version per service and name. */
+export function recommendedVoiceProfiles(profiles = []) {
+  const seen = new Set()
+  return organizeVoiceProfiles(profiles).filter(profile => {
+    if (!['ready', 'confirmed'].includes(profile.status)) return false
+    const label = String(profile.label || '').trim()
+    const identity = label ? `name:${friendlyVoiceName(profile)}` : `id:${profile.remote_voice_id || profile.id}`
+    const key = `${profile.provider || ''}:${identity}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/** User-facing service names; transport IDs belong in configuration details. */
+export function voiceServiceLabel(provider) {
+  return ({ dashscope: "通义语音", "macos-say": "本机朗读", minimax: "海螺语音", fish: "Fish 语音", listenhub: "ListenHub 语音" })[provider] || "语音服务"
 }

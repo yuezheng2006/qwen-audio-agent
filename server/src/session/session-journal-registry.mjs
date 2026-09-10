@@ -53,6 +53,13 @@ export class SessionJournalRegistry {
     })
   }
 
+  redactConversation(ownerId, sessionId) {
+    return this.get(ownerId, sessionId).redactEvents(
+      event => ['user/message', 'assistant/message', 'assistant/chunk'].includes(event.type),
+      { type: 'qwaudio/conversation/deleted', payload: { scope: 'conversation_history' } },
+    )
+  }
+
   async flush() {
     await Promise.all([...this.journals.values()].map(journal => journal.flush()))
   }

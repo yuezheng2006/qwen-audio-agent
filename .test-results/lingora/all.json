@@ -1,0 +1,4164 @@
+{
+  "started": "2026-09-09T18:32:27.629Z",
+  "completed": "2026-09-09T18:35:54.653Z",
+  "mode": "all",
+  "status": "passed",
+  "capabilityCount": 40,
+  "testEventCount": 405,
+  "passedTestEvents": 405,
+  "capabilities": [
+    {
+      "id": "realtime.cascade",
+      "label": "语音级联与流式输出",
+      "unit": [
+        {
+          "file": "server/test/cascade-session-audio.test.mjs",
+          "test": "a spoken turn flows: speech events, transcript, then a model response",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/cascade-llm-adapter.test.mjs",
+          "test": "assembles a tool call streamed across multiple chunks",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "loopback cascade carries PCM through real ASR, LLM and TTS transports",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实级联 WebSocket、VAD、生产 ASR/TTS 适配器和 LLM SSE 跨本地端口；供应商是受控协议服务器，未评价真实语音识别质量或云可用性。",
+      "status": "passed"
+    },
+    {
+      "id": "realtime.interrupt",
+      "label": "打断、取消与后续恢复",
+      "unit": [
+        {
+          "file": "server/test/cascade-cancel-late-audio.test.mjs",
+          "test": "late TTS audio after barge-in cancel is not emitted",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/cascade-barge-in.test.mjs",
+          "test": "session cancels after sustained non-backchannel partial",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "loopback cancellation terminates active speech and permits a new response",
+          "status": "passed"
+        }
+      ],
+      "boundary": "集成显式 response.cancel、活动 TTS 连接与下一次文本回复；真人抢话/扬声器回声由单元场景覆盖，未做麦克风硬件端到端。",
+      "status": "passed"
+    },
+    {
+      "id": "agent.local",
+      "label": "本地 Agent 进程与会话",
+      "unit": [
+        {
+          "file": "server/test/acp-process-client.test.mjs",
+          "test": "keeps session object identity stable across re-registration",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/agent-client-selection.test.mjs",
+          "test": "AgentClient owns exactly one injected backend instance",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "local Agent performs initialize, session, permission and streamed result over child stdio",
+          "status": "passed"
+        }
+      ],
+      "boundary": "生产 AcpProcessClient 启动隔离 Node 子进程，经真实 NDJSON 标准流协商会话、权限与流式消息；未启动 Claude Code/Codex 等真实付费后端，不代表全 Gateway 委派任务已端到端验收。",
+      "status": "passed"
+    },
+    {
+      "id": "agent.permissions",
+      "label": "权限归属与拒绝",
+      "unit": [
+        {
+          "file": "server/test/session-permission-policy.test.mjs",
+          "test": "keeps automatic permission scoped to one owner and frontend session",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/task-authorization.test.mjs",
+          "test": "resolves authorization without mutating the pending request",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "local Agent performs initialize, session, permission and streamed result over child stdio",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "local Agent permission rejection crosses child stdio without authorizing the tool",
+          "status": "passed"
+        }
+      ],
+      "boundary": "批准和拒绝均经进程协议往返，并核验 Session owner；工具执行为受控 fixture，不读写用户文件。",
+      "status": "passed"
+    },
+    {
+      "id": "memory.context",
+      "label": "当轮语音记忆",
+      "unit": [
+        {
+          "file": "server/test/voicemem-turn-context.test.mjs",
+          "test": "stale partial requests are cancelled and short partials do not query",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/cascade-turn-context.test.mjs",
+          "test": "prefetches on partial and reuses the current-turn result without mutating instructions",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "VoiceMem uses loopback HTTP and keeps context scoped to the current turn",
+          "status": "passed"
+        }
+      ],
+      "boundary": "生产 VoiceMem 检索器使用真实本地 HTTP 请求，检查 session/turn、返回事实、取消及下一轮不泄漏；不测试真实向量/情绪模型与上游尚未合并的记忆写入。",
+      "status": "passed"
+    },
+    {
+      "id": "knowledge.retrieval",
+      "label": "资料库管理、本地知识检索与重建",
+      "unit": [
+        {
+          "file": "server/test/knowledge-local.test.mjs",
+          "test": "chunks markdown by headings",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/knowledge-runtime.test.mjs",
+          "test": "keeps model request fields separate from trusted Gateway context",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/domain-library-policy.test.mjs",
+          "test": "domain library defaults on only for the desktop host",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/domain-library-policy.test.mjs",
+          "test": "explicit domain library configuration overrides desktop defaults",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/domain-library-policy.test.mjs",
+          "test": "blank domain library values use the host default without mutating env",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "local knowledge rebuilds from isolated Markdown and separates knowledge bases",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/domain-library-http-integration.test.mjs",
+          "test": "desktop domain HTTP imports lists retrieves and removes documents without a model",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/domain-library-http-integration.test.mjs",
+          "test": "explicitly disabled domain library stays unavailable over HTTP",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实临时 Markdown 文件、生产本地 provider ingest/search、新实例重建及不同知识库隔离；真实 Gateway HTTP 验证桌面默认开启、文本导入/list/remove、请求归属不可伪造、LocalDomainKnowledge 检索归属隔离、删除保留原始文件与显式关闭。测试使用隔离配置目录和禁用模型的摘要器，不调用云模型，不覆盖尚未合并 LightRAG、远程 RAG 或真实 PDF 转换质量。",
+      "status": "passed"
+    },
+    {
+      "id": "client.recovery",
+      "label": "客户端协议断线回放",
+      "unit": [
+        {
+          "file": "server/test/gateway-client-protocol-session.test.mjs",
+          "test": "shares a bounded Task replay cursor across protocol connections",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/core-capability-integration.test.mjs",
+          "test": "Gateway protocol replays missed tasks across real WebSocket connections",
+          "status": "passed"
+        }
+      ],
+      "boundary": "生产协议 Session 与 ReplayBuffer 经两个实际 WebSocket 连接协商并回放遗漏任务；夹具模拟 Gateway 的传输胶水，不等同桌面 UI/完整 Gateway 进程重启。",
+      "status": "passed"
+    },
+    {
+      "id": "voice.default",
+      "label": "默认对话音色与后续连接生效",
+      "unit": [
+        {
+          "file": "server/test/voice-studio-service.test.mjs",
+          "test": "import voice creates a ready profile and confirm can skip restart",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/voice-studio-service.test.mjs",
+          "test": "confirm fails without a matching profile and never persists",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/voice-default-http-integration.test.mjs",
+          "test": "voice confirmation persists defaults and applies only to subsequent cascade connections",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实Gateway HTTP确认、隔离配置文件写入与重读、旧/新级联WebSocket连接；验证旧连接音色快照稳定、新连接使用确认音色、连续同供应商保留模型及切供应商重置模型。合成器为受控适配器，不调用真实模型，不承诺旧会话立即切音色；回执明确下次连接生效。",
+      "status": "passed"
+    },
+    {
+      "id": "client.notification_isolation",
+      "label": "后台任务结果按对话隔离",
+      "unit": [
+        {
+          "file": "server/test/task-notification-queue.test.mjs",
+          "test": "claims only matching pending notifications in creation order",
+          "status": "passed"
+        },
+        {
+          "file": "test/test-runtime-isolation.test.mjs",
+          "test": "test workers keep default Gateway task writes outside inherited user directories",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/session-notification-isolation.test.mjs",
+          "test": "real Gateway reconnect claims only its own session tasks and leaves new conversations empty",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 Gateway WebSocket、任务执行与持久历史；只有音频 provider 为无外部请求 fixture。验证新会话与跨 owner 不领取旧结果、不污染历史，原会话恢复；未确认播放断线后仍保持归属。",
+      "status": "passed"
+    },
+    {
+      "id": "settings.global",
+      "label": "全局 Agent 与服务环境设置",
+      "unit": [
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "desktop Agent settings persist in asset directory and reread without exposing credentials",
+          "status": "passed"
+        },
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "Gateway mode and desktop settings resolve the same asset config with runtime directories separated",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "desktop configure command persists Agent settings and a separate status process rereads them",
+          "status": "passed"
+        }
+      ],
+      "boundary": "独立 CLI 子进程配置后重新读取；临时资产目录与运行时目录分离，保留未知配置、不回显服务密钥、保存不重启。安装诊断只检查可执行文件，不调用登录或模型。",
+      "status": "passed"
+    },
+    {
+      "id": "singing.local",
+      "label": "本机歌曲生成与歌声转换",
+      "unit": [
+        {
+          "file": "server/test/singing-integration.test.mjs",
+          "test": "singing provider configuration is explicit local only and does not pretend configured models are ready",
+          "status": "passed"
+        },
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "local media configuration validates paths and loopback URLs and never exposes its secret",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/singing-integration.test.mjs",
+          "test": "singing routes drive official ACE task polling and isolate upload jobs output and cancellation by owner",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/singing-integration.test.mjs",
+          "test": "Seed singing conversion invokes fixed offline CLI flags and cancels the actual child process",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/singing-integration.test.mjs",
+          "test": "singing conversion accepts only owner uploaded assets and rejects supplied filesystem paths",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/singing.test.mjs",
+          "test": "singing: real capability gates submission, drafts persist and generated media downloads without changing voice defaults",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/singing.test.mjs",
+          "test": "singing: conversion uploads explicit source and reference, cancellation and failure preserve retryable drafts",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/local-media-settings.test.mjs",
+          "test": "media settings: native configuration preserves secrets and drafts, clears paths and saves without installing or restarting",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实HTTP路由与本机任务服务协议fixture、真实Node子进程代替Seed Python验证CLI与取消；不加载真实模型、不调用云、不下载权重。尚未验证实际生成质量与GPU依赖。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.readiness",
+      "label": "工作室依赖真实状态",
+      "unit": [
+        {
+          "file": "server/test/studio-readiness.test.mjs",
+          "test": "studio readiness distinguishes configured speech from verified binaries without exposing secrets",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/studio-readiness.test.mjs",
+          "test": "studio speech dependency checks preserve unknown providers and distinguish local versus remote endpoints",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-readiness.test.mjs",
+          "test": "readiness HTTP reports missing and failed checks without running inference or leaking process errors",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实HTTP路由、注入程序检查结果，不运行模型；明确二进制可启动、参数已配置、未验证与缺失的区别，不回显密钥或底层错误。",
+      "status": "passed"
+    },
+    {
+      "id": "singing.online",
+      "label": "MiniMax 与 Mureka 在线歌曲",
+      "unit": [
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "online music configuration validates regions, preserves blank keys and masks credentials",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/studio-readiness.test.mjs",
+          "test": "studio readiness treats cloud music keys as configuration only and local singing as optional",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/singing-integration.test.mjs",
+          "test": "online music HTTP preserves Mureka choices and MiniMax MP3 without repeating paid submissions",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/singing-integration.test.mjs",
+          "test": "online music rejects unsafe media URLs and cancelled requests before a paid POST",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/singing.test.mjs",
+          "test": "singing online: provider selection submits explicitly without local duration and preserves every downloadable result",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/vertical-mounted.test.mjs",
+          "test": "studio mounted singing: explicit cloud failure preserves draft across navigation and retry completes without changing dialogue voice",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/singing.test.mjs",
+          "test": "singing recovery: completed song remains downloadable after a failed replacement request",
+          "status": "passed"
+        }
+      ],
+      "boundary": "隔离 HTTP 协议 fixture 与浏览器验证在线提交、查询、输出、取消及配置；不使用真实账户，不证明服务权限、余额或歌曲质量。",
+      "status": "passed"
+    },
+    {
+      "id": "agent.local_resources",
+      "label": "本机资源只读授权与受控 MCP 读取",
+      "unit": [
+        {
+          "file": "server/test/local-resources.test.mjs",
+          "test": "local resource grants enforce ownership, revoke, traversal, symlink and changed-root boundaries",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/local-resources.test.mjs",
+          "test": "local resources persist only persistent grants and fail closed on corrupt or unwritable store",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/local-resources.test.mjs",
+          "test": "local resource authenticated HTTP grants feed owner-bound MCP reads and revocation",
+          "status": "passed"
+        }
+      ],
+      "boundary": "临时目录与真实 HTTP/MCP；owner绑定、路径和撤销保护仅约束Gateway资源工具，不约束Agent原生shell；非真实Agent端到端测试。",
+      "status": "passed"
+    },
+    {
+      "id": "voice.diagnostics",
+      "label": "隐私安全语音耗时诊断",
+      "unit": [
+        {
+          "file": "server/test/voice-diagnostics.test.mjs",
+          "test": "voice diagnostics redact payloads, isolate owners, bound retention and measure explicit stages",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/voice-diagnostics.test.mjs",
+          "test": "voice diagnostics HTTP requires identity and exposes only its bounded runtime ring",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/cascade-session-audio.test.mjs",
+          "test": "cascade diagnostics report physical speech end before ASR completion and response-scoped synthesis readiness",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实HTTP与级联Session隔离适配器；不调用云服务，客户端回执不是硬件声学测量。Gateway进程内最多500条，重启清空，无原始话音文本。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.credentials",
+      "label": "创作与对话语音服务凭据隔离",
+      "unit": [
+        {
+          "file": "server/test/studio-tts-config.test.mjs",
+          "test": "studio TTS never uses another conversation provider credentials or model",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/voice-story.test.mjs",
+          "test": "story reports distinct speakers separately from segments and preserves zero pause",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/voice-routes.test.mjs",
+          "test": "studio synthesis isolates its credentials from conversation providers and missing keys fail before synthesis",
+          "status": "passed"
+        }
+      ],
+      "boundary": "临时HTTP与注入合成适配器；不发送付费云请求，不证明实际账号或音质可用。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.workbench",
+      "label": "工作台配音",
+      "unit": [
+        {
+          "file": "server/test/voice-narrate.test.mjs",
+          "test": "splitNarrationText splits on sentence endings",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/voice-narrate.test.mjs",
+          "test": "synthesizeNarration builds monotonic alignment with join pauses",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-integration.test.mjs",
+          "test": "workbench HTTP narrates persisted voice into aligned WAV and recovers after provider failure",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-clone-lifecycle.test.mjs",
+          "test": "native workbench switches real decoded results through one playback channel",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.library",
+      "label": "声音库收藏、标签、试听与下载",
+      "unit": [
+        {
+          "file": "server/test/voice-profile-gallery.test.mjs",
+          "test": "store defaults favorite/tags and patch persists without status change",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/voice-profile-gallery.test.mjs",
+          "test": "list and gallery helpers filter favorite tag and q",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-integration.test.mjs",
+          "test": "library HTTP edits persist across store reload and remain owner isolated",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.design",
+      "label": "声音设计与审核",
+      "unit": [
+        {
+          "file": "server/test/voice-design.test.mjs",
+          "test": "design uses verified CosyVoice model and stores a pending voice before review",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/voice-design.test.mjs",
+          "test": "malformed or denied provider responses never create a usable voice",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-integration.test.mjs",
+          "test": "design HTTP preserves pending identity through review failure then enables narration",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-clone-lifecycle.test.mjs",
+          "test": "design can preview an existing approved voice and retry a failed preview",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design.test.mjs",
+          "test": "studio design: approval gates workbench use and shares the created voice with library",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.clone",
+      "label": "声音克隆与切换",
+      "unit": [
+        {
+          "file": "server/test/voice-studio-service.test.mjs",
+          "test": "clone preset with mock provider then confirm persists voice",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-integration.test.mjs",
+          "test": "clone HTTP publishes sample to provider then selects voice and rejects invalid samples",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-clone-lifecycle.test.mjs",
+          "test": "clone recorder stops a late microphone grant after leaving the tab",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-clone-lifecycle.test.mjs",
+          "test": "clone upload rejects empty audio before it becomes an applicable sample",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-clone-lifecycle.test.mjs",
+          "test": "native clone sample decodes locally and stops Web Audio when leaving clone",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-clone-lifecycle.test.mjs",
+          "test": "native preview decodes a real PCM WAV with browser Web Audio",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.story",
+      "label": "多角色故事",
+      "unit": [
+        {
+          "file": "server/test/voice-story.test.mjs",
+          "test": "mergeStoryNarrations creates one timeline with speaker labels",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/voice-story.test.mjs",
+          "test": "synthesizeStory rejects incomplete segments",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/story-project.test.mjs",
+          "test": "story project round trip preserves ordered incomplete drafts without leaking unrelated data",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/story-project.test.mjs",
+          "test": "story project rejects unsupported or malformed imports before replacing an existing draft",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-integration.test.mjs",
+          "test": "story HTTP resolves speakers before synthesis and merges real narration timelines",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/studio-workflows.test.mjs",
+          "test": "studio workflows: multi-role story submission preserves ordered voices and recovers failure without losing drafts",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/studio-workflows.test.mjs",
+          "test": "studio story projects: export retains role voice links and import requires confirmation without generating audio",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+      "status": "passed"
+    },
+    {
+      "id": "studio.reading",
+      "label": "读物导入、朗读与进度",
+      "unit": [
+        {
+          "file": "server/test/content-ingest.test.mjs",
+          "test": "split chapters on Chinese and markdown headings",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/reader-progress.test.mjs",
+          "test": "reader progress persists per owner and content",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/studio-integration.test.mjs",
+          "test": "reading HTTP imports chapters speaks stored text and persists owner scoped progress",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/reading.test.mjs",
+          "test": "studio reading: native playback selects Web Audio and stops without completing the chapter",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/reading.test.mjs",
+          "test": "studio reading: import, chapter playback, completion and late-response cancellation",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 loopback HTTP + production routes/services/stores; 云端语音合成与供应商传输使用确定性 fixture；不声明真实模型质量、付费 API 或桌面 UI 已端到端通过。",
+      "status": "passed"
+    },
+    {
+      "id": "model.catalogue",
+      "label": "模型库类别、场景、变体与能力边界",
+      "unit": [
+        {
+          "file": "web/test/model-selection-guide.test.mjs",
+          "test": "scene, category and text filters intersect without promoting candidates",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/model-selection-guide.test.mjs",
+          "test": "unified audio models keep one identity across ASR and TTS filters",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/find-models.test.mjs",
+          "test": "model catalogue: intersect scenarios and categories, group variants, expose limitations",
+          "status": "passed"
+        }
+      ],
+      "boundary": "选型元数据和浏览器展示；不验证实际模型性能或远端服务。",
+      "status": "passed"
+    },
+    {
+      "id": "client.layout",
+      "label": "九入口响应式与草稿状态保留",
+      "unit": [
+        {
+          "file": "web/test/voice-studio-launchpad.test.mjs",
+          "test": "voice studio view defaults and resolves safely",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/audit.test.mjs",
+          "test": "client layout: eleven tabs fit six widths and retain workbench and story state",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/studio-overview.test.mjs",
+          "test": "studio overview: core capabilities stay reachable through missing and failed readiness checks",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/studio-workflows.test.mjs",
+          "test": "studio workflows: five creation pages keep their primary controls reachable on short narrow screens",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实Chrome在320/390/640/768/980/1280宽度检查9入口，共54组合；非像素审美验收。",
+      "status": "passed"
+    },
+    {
+      "id": "client.environment",
+      "label": "本机语音、配置密钥及Agent启动恢复",
+      "unit": [
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "cloud settings preserve existing values and accept only known service keys",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/local-agent-status.test.mjs",
+          "test": "Gateway readiness does not imply backend readiness",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/native-first-run.test.mjs",
+          "test": "client environment: native speech works without credentials and saved keys are not echoed",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/local-agent-start.test.mjs",
+          "test": "client environment: native Agent startup failures allow retry and refresh health",
+          "status": "passed"
+        }
+      ],
+      "boundary": "浏览器Native IPC为契约模拟；实际macOS进程、语音硬件和第三方密钥不在本测试内。",
+      "status": "passed"
+    },
+    {
+      "id": "client.startup",
+      "label": "冷启动轮询及连接状态自动恢复",
+      "unit": [
+        {
+          "file": "web/test/desktop-runtime.test.mjs",
+          "test": "reports ready only after every configured runtime component is ready",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/native-cold-start.test.mjs",
+          "test": "client startup: HTTP and network failure recover without losing configuration drafts",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/startup-recovery.test.mjs",
+          "test": "startup recovery: failed application bundle keeps a visible retry screen",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/startup-recovery.test.mjs",
+          "test": "startup recovery: a render exception shows recovery instead of an empty root",
+          "status": "passed"
+        }
+      ],
+      "boundary": "模拟HTTP503和网络失败恢复，检查不重复启动、Agent与模型状态刷新、未保存配置保留。",
+      "status": "passed"
+    },
+    {
+      "id": "client.agent-home",
+      "label": "双Agent首页、示例草稿、能力导航与记忆只读查看",
+      "unit": [
+        {
+          "file": "web/test/agent-experience.test.mjs",
+          "test": "agent experience distinguishes gateway readiness from unconfigured and failed local agents",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/agent-experience.test.mjs",
+          "test": "agent examples contain editable prompts covering conversation files memory and knowledge",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/agent-home.test.mjs",
+          "test": "client Agent home: examples only fill drafts, preserve attachments and navigate capability entries",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/agent-home.test.mjs",
+          "test": "client Agent home: voice and task readiness stay separate and memory inspection is read-only with retry",
+          "status": "passed"
+        }
+      ],
+      "boundary": "HTTP和WebSocket隔离；验证示例不提交、不清附件、记忆仅读取及失败重试，不能证明真实Agent完成任务或保存记忆。",
+      "status": "passed"
+    },
+    {
+      "id": "client.conversation",
+      "label": "对话状态、真实波形、重连与无覆盖布局",
+      "unit": [
+        {
+          "file": "web/test/conversation-status.test.mjs",
+          "test": "conversation status never labels disconnected or failed audio as ready",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/conversation-status.test.mjs",
+          "test": "conversation status distinguishes ownership, connecting, capture, playback and silent thinking",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/conversation-status.test.mjs",
+          "test": "waveform uses finite measured sample energy and remains flat without audio",
+          "status": "passed"
+        },
+        {
+          "file": "test/gateway-client-sdk.test.mjs",
+          "test": "reference Client preserves occupied denial and retries only after explicit restart",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/conversation-status.test.mjs",
+          "test": "playback and barge-in follow measured audio rather than the server turn label",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/conversation-workspace.test.mjs",
+          "test": "conversation workspace: reconnect creates a fresh transport and short narrow layouts keep composer clear",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/conversation-workspace.test.mjs",
+          "test": "conversation audio panel: all connection states render consistently and only measured audio changes waveform",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/gateway-client-handshake.test.mjs",
+          "test": "native-origin SDK client waits when occupied and connects after the previous client releases",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/conversation-workspace.test.mjs",
+          "test": "conversation workspace: occupied admission remains explicit and does not automatically retry",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/duplex-playback.test.mjs",
+          "test": "duplex hook: same-response chunks resume output and microphone and playback controls stay independent",
+          "status": "passed"
+        }
+      ],
+      "boundary": "浏览器核验真实UI与WebSocket重试生命周期，音频组件使用可控采样数据；生产接入现有输入/播放AnalyserNode，未进行真实麦克风或模型发声端到端测量。",
+      "status": "passed"
+    },
+    {
+      "id": "client.demos",
+      "label": "样本中心、真实离线资产、预览与主动执行边界",
+      "unit": [
+        {
+          "file": "web/test/demo-catalog.test.mjs",
+          "test": "demo scenarios cover every workspace with real bundled assets and explicit execution boundaries",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/demo-catalog.test.mjs",
+          "test": "demo registration reference totals agree with the supplied CSV rather than record counts",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/demo-library.test.mjs",
+          "test": "client demos: every scenario previews real bundled assets and dialog keeps focus and scroll within narrow screens",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/demo-library.test.mjs",
+          "test": "client demos: filling conversation and appending narration preserve drafts without executing tasks",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/demo-library.test.mjs",
+          "test": "client demos: native preview decodes bundled audio and video while downloads preserve binary files",
+          "status": "passed"
+        }
+      ],
+      "boundary": "本机随包文字/音视频和ZIP可读可下载；浏览器隔离API与WS，验证13场景说明及预览、失败重试、零自动任务、草稿/文稿保留和导航，不宣称真实模型或Agent任务已执行。",
+      "status": "passed"
+    },
+    {
+      "id": "client.header",
+      "label": "对话页紧凑语音设置与当前音色",
+      "unit": [
+        {
+          "file": "web/test/header-voice-state.test.mjs",
+          "test": "header provider choices deduplicate without replacing the follow-server preference",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/header-voice-state.test.mjs",
+          "test": "header voice identity matches service and remote voice and only exposes a cached preview",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/header-voice-state.test.mjs",
+          "test": "header does not present cascade voice as a realtime engine voice or trust remote preview URLs",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/conversation-header.test.mjs",
+          "test": "client header: compact settings preserve default preference, identify voices and stay accessible at every width",
+          "status": "passed"
+        }
+      ],
+      "boundary": "隔离网关验证模式去重与默认偏好保留、真实音色匹配、未知音色、仅显式读取本机试听缓存及声音库跳转；320/390/768/1280设置布局及Escape焦点，不调用付费生成或麦克风。",
+      "status": "passed"
+    },
+    {
+      "id": "client.library",
+      "label": "独立资料工作区与当前对话人设",
+      "unit": [
+        {
+          "file": "web/test/library-personas.test.mjs",
+          "test": "library starter personas have distinct tasks and explicit current-conversation boundaries",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/library-workspace.test.mjs",
+          "test": "client library: independent workspaces switch during slow requests and preserve drafts with safe persona examples",
+          "status": "passed"
+        }
+      ],
+      "boundary": "隔离API验证慢响应时立即切换、错误/404/就绪、12组布局、对话草稿保留与人设只填草稿；资料实际检索能力由server集成单独覆盖。",
+      "status": "passed"
+    },
+    {
+      "id": "client.voice-library",
+      "label": "声音库卡片与对话默认音色入口",
+      "unit": [
+        {
+          "file": "web/test/voice-gallery.test.mjs",
+          "test": "hidden voices stay out of every organized selector without changing source assets",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/voice-gallery.test.mjs",
+          "test": "business selectors recommend one ready version per provider and name without merging unnamed voices",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/voice-library.test.mjs",
+          "test": "voice library: hidden profile stays out of selectors and explicit default controls fit small screens",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/voice-library.test.mjs",
+          "test": "voice selectors: story and workbench use one recommended real profile per voice",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/voice-library.test.mjs",
+          "test": "voice preview: loading can be cancelled or switched, playback errors surface and retry does not lock selection",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/voice-library.test.mjs",
+          "test": "voice preview native transport: cached media and download target the gateway instead of the app origin",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/voice-library.test.mjs",
+          "test": "voice preview: timeout leaves a clear retry action instead of permanent loading",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/vertical-mounted.test.mjs",
+          "test": "studio mounted library: successful mutations report refresh failure without offering duplicate deletion",
+          "status": "passed"
+        }
+      ],
+      "boundary": "隔离网关覆盖隐藏指定音色、不影响近似姓名、默认标识、显式操作按钮、下载与删除、四宽布局；默认生效由server测试另验证。",
+      "status": "passed"
+    },
+    {
+      "id": "client.history",
+      "label": "历史会话管理与跨会话隔离",
+      "unit": [
+        {
+          "file": "server/test/conversation-management.test.mjs",
+          "test": "conversation removal seals late writes and restart while retaining task events",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/conversation-management-http.test.mjs",
+          "test": "conversation HTTP lists reenters deletes and isolates persisted owner history",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/conversation-history.test.mjs",
+          "test": "conversation history: switching preserves isolated drafts and deletion respects confirmation and active tasks",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/conversation-history.test.mjs",
+          "test": "conversation history: callbacks from replaced transports cannot inject recovery, tasks, audio or errors",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/conversation-history.test.mjs",
+          "test": "conversation empty state: fresh and reset sessions keep the full title above the scroll boundary",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实本机server持久化HTTP与隔离浏览器SDK恢复、会话草稿附件隔离、删除确认和409；不调用真实云模型或麦克风。",
+      "status": "passed"
+    },
+    {
+      "id": "client.settings",
+      "label": "统一全局设置与显式重启",
+      "unit": [
+        {
+          "file": "test/lingora-environment.test.mjs",
+          "test": "desktop Agent settings persist in asset directory and reread without exposing credentials",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/global-settings.test.mjs",
+          "test": "global settings: category switch search and agent save stay on a 3-pane shell",
+          "status": "passed"
+        }
+      ],
+      "boundary": "Native IPC隔离模拟保存/失败草稿保留、安装状态、运行任务保护、重启失败重试及四导航响应式；不调用真实认证/安装或修改用户配置。",
+      "status": "passed"
+    },
+    {
+      "id": "media.autosubs",
+      "label": "AutoSubs 本地转录与字幕校对",
+      "unit": [
+        {
+          "file": "server/test/autosubs-transcription.test.mjs",
+          "test": "AutoSubs missing CLI and unverified model are explicit without downloading",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/autosubs-transcription.test.mjs",
+          "test": "AutoSubs real child process preserves sentence speaker and word timestamps",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/autosubs-transcription.test.mjs",
+          "test": "AutoSubs real child process cancellation and malformed output remain failures",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/transcription-export.test.mjs",
+          "test": "subtitle edits validate timing and VTT exports edited text",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "server/test/autosubs-http.test.mjs",
+          "test": "AutoSubs HTTP cancellation terminates isolated CLI and cannot be invoked by another owner",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/autosubs.test.mjs",
+          "test": "AutoSubs UI checks prerequisites cancels and exports corrected timed subtitles",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实 HTTP / FFmpeg / 隔离 CLI 子进程与浏览器；模型输出 fixture；未下载模型或连接剪辑软件。",
+      "status": "passed"
+    },
+    {
+      "id": "ui.design-system",
+      "label": "默认工作台与统一控件设计规范",
+      "unit": [
+        {
+          "file": "web/test/ui-control-tokens.test.mjs",
+          "test": "locked UI control tokens keep one scale and consume only defined design tokens",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/ui-control-tokens.test.mjs",
+          "test": "control final layer includes portals all interaction states and explicit structural exclusions",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/voice-studio-launchpad.test.mjs",
+          "test": "voice studio view defaults and resolves safely",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/design-system.test.mjs",
+          "test": "design system: studio home starts by default and all workspaces and dialogs obey responsive control tokens",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/design-system.test.mjs",
+          "test": "design system: header new conversation and microphone enter dialogue from default studio home without losing workbench draft",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/populated-workbench.test.mjs",
+          "test": "populated workbench: voice rows preserve hierarchy and exclusive local selection at every screen width",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/first-screen-workbench.test.mjs",
+          "test": "workbench first screen: populated voice selection editor and generation stay reachable without page scrolling",
+          "status": "passed"
+        }
+      ],
+      "boundary": "隔离浏览器覆盖11个工作室页面、对话/资料/设置和3种弹层，在5个宽度核对控件计算尺寸及溢出；不调用真实生成服务，动态内容交互由其他能力用例验证。",
+      "status": "passed"
+    },
+    {
+      "id": "client.local-resources",
+      "label": "本机资源只读授权与对话引用",
+      "unit": [
+        {
+          "file": "server/test/local-resources.test.mjs",
+          "test": "local resource grants enforce ownership, revoke, traversal, symlink and changed-root boundaries",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/native-gateway-origin.test.mjs",
+          "test": "native gateway transport preserves loopback development origin and packaged app gateway",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/local-resources.test.mjs",
+          "test": "local resources: manual file and folder grants revoke safely and failed saves retain draft with visible confirmation controls",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/local-resources.test.mjs",
+          "test": "local resources composer: selecting a grant never sends automatically and revoked resources block submission",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/local-resources.test.mjs",
+          "test": "local resources App: global settings navigation opens the actual resource grant screen",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/local-resources.test.mjs",
+          "test": "local resources: network failures use Chinese guidance and retry recovers without granting access",
+          "status": "passed"
+        }
+      ],
+      "boundary": "浏览器隔离接口覆盖手动文件/目录授权、失败保稿、撤销、有效期、资源引用不自动发送与撤销阻止提交；768×560授权底栏及关闭焦点双引擎核验，不访问真实本机文件。",
+      "status": "passed"
+    },
+    {
+      "id": "client.voice-diagnostics",
+      "label": "语音诊断日志查看与筛选导出",
+      "unit": [
+        {
+          "file": "server/test/voice-diagnostics.test.mjs",
+          "test": "voice diagnostics redact payloads, isolate owners, bound retention and measure explicit stages",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "web/integration/voice-diagnostics.test.mjs",
+          "test": "voice diagnostics: actual settings entry filters copies and exports only current safe records across narrow layouts",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/voice-diagnostics.test.mjs",
+          "test": "voice diagnostics: pause and inactive views stop polling while offline retry retains records and empty state never invents timings",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实设置日志入口隔离API核验过滤、复制导出、暂停和隐藏停轮询、错误保留与重试，空数据不伪造耗时；不执行真实音频或访问用户日志。",
+      "status": "passed"
+    },
+    {
+      "id": "media.transcription",
+      "label": "音视频转录与字幕",
+      "unit": [
+        {
+          "file": "server/test/media-transcription.test.mjs",
+          "test": "aligned transcription adapter normalizes timed segments",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/transcription-export.test.mjs",
+          "test": "subtitle layout wraps sentence-only text without inventing cue timestamps",
+          "status": "passed"
+        },
+        {
+          "file": "web/test/transcription-export.test.mjs",
+          "test": "subtitle layout splits only at actual word times and retains speaker and text",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "test/integration/media.test.mjs",
+          "test": "media.transcription HTTP upload uses real FFmpeg and returns text without LLM or TTS",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/transcription.test.mjs",
+          "test": "studio transcription: upload, poll, export TXT and SRT, retain results and recover failure",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/studio-workflows.test.mjs",
+          "test": "studio transcription: dropping and removing a local sample never uploads before explicit submission",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实HTTP上传、FFmpeg与ffprobe处理临时媒体，生产编排器和产物下载；ASR/翻译/TTS供应商使用fixture，不代表真实模型质量。",
+      "status": "passed"
+    },
+    {
+      "id": "media.dubbing",
+      "label": "视频配音、混流与失败恢复",
+      "unit": [
+        {
+          "file": "server/test/media-synthesis.test.mjs",
+          "test": "segment synthesis options cannot replace task output paths or segment text",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/media-remux.test.mjs",
+          "test": "remux adapter maps original video and synthesized audio safely",
+          "status": "passed"
+        },
+        {
+          "file": "server/test/media-job.test.mjs",
+          "test": "MediaJob supports skipping optional phases and resuming failed phases",
+          "status": "passed"
+        }
+      ],
+      "integration": [
+        {
+          "file": "test/integration/media.test.mjs",
+          "test": "media.dubbing HTTP pipeline downloads a playable remux and recovers after ASR failure",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/media-providers.test.mjs",
+          "test": "studio dubbing: provider selection excludes incompatible and draft voices",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/media-providers.test.mjs",
+          "test": "studio dubbing: result fetch recovers and exports a local blob instead of relative API media URLs",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/vertical-mounted.test.mjs",
+          "test": "studio mounted dubbing: selected media and primary action fit four short viewports without automatic uploads",
+          "status": "passed"
+        },
+        {
+          "file": "web/integration/vertical-mounted.test.mjs",
+          "test": "studio mounted dubbing: completed output survives a failed replacement and late polling cannot revive cancellation",
+          "status": "passed"
+        }
+      ],
+      "boundary": "真实HTTP上传、FFmpeg与ffprobe处理临时媒体，生产编排器和产物下载；ASR/翻译/TTS供应商使用fixture，不代表真实模型质量。",
+      "status": "passed"
+    }
+  ],
+  "events": [
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "keeps session object identity stable across re-registration",
+      "status": "passed",
+      "durationMs": 3.152125
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "shares an in-flight ACP initialization across concurrent callers",
+      "status": "passed",
+      "durationMs": 0.127292
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "preserves ENOENT when a local ACP executable cannot be spawned",
+      "status": "passed",
+      "durationMs": 8.7765
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "starts a POSIX ACP backend in a dedicated process group",
+      "status": "passed",
+      "durationMs": 1.875958
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "preserves native stderr when ACP closes during initialization",
+      "status": "passed",
+      "durationMs": 27.495958
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "escalates from SIGTERM to SIGKILL for a surviving POSIX process group",
+      "status": "passed",
+      "durationMs": 1.781625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "uses taskkill tree cleanup on Windows and forces only after failure",
+      "status": "passed",
+      "durationMs": 0.353667
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "applies backend-specific ACP error and output formatting hooks",
+      "status": "passed",
+      "durationMs": 0.992667
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "preserves diagnostics written during a failed ACP request",
+      "status": "passed",
+      "durationMs": 0.385792
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "pauses the prompt timeout while waiting for user permission",
+      "status": "passed",
+      "durationMs": 57.8945
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "pauses the prompt timeout while waiting for elicited input",
+      "status": "passed",
+      "durationMs": 57.051792
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "reports a prompt timeout even when the Agent confirms cancellation",
+      "status": "passed",
+      "durationMs": 10.949166
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "keeps Session metadata on the process client boundary",
+      "status": "passed",
+      "durationMs": 0.203417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "rejects an MCP transport the Agent did not advertise",
+      "status": "passed",
+      "durationMs": 0.070084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "sends multimodal ContentBlocks unchanged after capability negotiation",
+      "status": "passed",
+      "durationMs": 0.083958
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "preserves all ACP agent message ContentBlocks in prompt results",
+      "status": "passed",
+      "durationMs": 0.209834
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/acp-process-client.test.mjs",
+      "test": "returns ACP stop reasons without interpreting Gateway task state",
+      "status": "passed",
+      "durationMs": 0.091625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects one shared ACP adapter for OpenCode",
+      "status": "passed",
+      "durationMs": 1.552667
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "opens the active OpenCode ACP coordinator Session directly",
+      "status": "passed",
+      "durationMs": 1.133583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects openclaw through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.512458
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects qoder through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.254208
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects qwen through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.298625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects kimi through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.19225
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects hermes through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.151417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects codebuddy through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.179042
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects codex through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.201583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects claude through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.237583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects pi through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.319917
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "selects acp through the same ACP adapter",
+      "status": "passed",
+      "durationMs": 0.219084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "does not leak opencode coordinatorAgent to drivers without a coordinatorAgent",
+      "status": "passed",
+      "durationMs": 0.156542
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "handles null backends option gracefully",
+      "status": "passed",
+      "durationMs": 0.144541
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/agent-client-selection.test.mjs",
+      "test": "AgentClient owns exactly one injected backend instance",
+      "status": "passed",
+      "durationMs": 0.458834
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/autosubs-transcription.test.mjs",
+      "test": "AutoSubs missing CLI and unverified model are explicit without downloading",
+      "status": "passed",
+      "durationMs": 507.308125
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/autosubs-transcription.test.mjs",
+      "test": "AutoSubs real child process preserves sentence speaker and word timestamps",
+      "status": "passed",
+      "durationMs": 382.453333
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/autosubs-transcription.test.mjs",
+      "test": "AutoSubs real child process cancellation and malformed output remain failures",
+      "status": "passed",
+      "durationMs": 736.44525
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "backchannel detector recognizes Chinese and English fillers",
+      "status": "passed",
+      "durationMs": 0.776208
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "controller suppresses backchannel and confirms sustained speech",
+      "status": "passed",
+      "durationMs": 61.411833
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "short non-backchannel at speech end confirms immediately",
+      "status": "passed",
+      "durationMs": 0.204417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "echo of assistant TTS is suppressed",
+      "status": "passed",
+      "durationMs": 0.073791
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "post-commit hold suppresses trailing hello",
+      "status": "passed",
+      "durationMs": 0.057875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "interrupt prompt asks model not to continue prior speech",
+      "status": "passed",
+      "durationMs": 0.146542
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "session keeps assistant audio on backchannel 嗯",
+      "status": "passed",
+      "durationMs": 65.311709
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-barge-in.test.mjs",
+      "test": "session cancels after sustained non-backchannel partial",
+      "status": "passed",
+      "durationMs": 905.378375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-cancel-late-audio.test.mjs",
+      "test": "late TTS audio after barge-in cancel is not emitted",
+      "status": "passed",
+      "durationMs": 83.924542
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-cancel-late-audio.test.mjs",
+      "test": "a new response can emit audio after the cancel discard window clears",
+      "status": "passed",
+      "durationMs": 124.981417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-llm-adapter.test.mjs",
+      "test": "streams text deltas and reports the finish reason",
+      "status": "passed",
+      "durationMs": 14.192417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-llm-adapter.test.mjs",
+      "test": "sends model, token limit, auth and serialized tools",
+      "status": "passed",
+      "durationMs": 4.152583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-llm-adapter.test.mjs",
+      "test": "assembles a tool call streamed across multiple chunks",
+      "status": "passed",
+      "durationMs": 1.999167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-llm-adapter.test.mjs",
+      "test": "non-200 responses raise a descriptive error",
+      "status": "passed",
+      "durationMs": 2.383084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-llm-adapter.test.mjs",
+      "test": "an abort signal cancels the stream",
+      "status": "passed",
+      "durationMs": 2.3695
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "a spoken turn flows: speech events, transcript, then a model response",
+      "status": "passed",
+      "durationMs": 24.166084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "streaming partials surface as cumulative transcription deltas",
+      "status": "passed",
+      "durationMs": 20.964084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "preroll audio from before the VAD trigger reaches the recognizer",
+      "status": "passed",
+      "durationMs": 21.145708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "an empty transcript invalidates the turn without a response",
+      "status": "passed",
+      "durationMs": 21.961333
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "a failed recognizer invalidates the turn and reports failure",
+      "status": "passed",
+      "durationMs": 20.658625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "user speech barges in and cancels the active response",
+      "status": "passed",
+      "durationMs": 63.846459
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "two consecutive turns keep separate item ids and both respond",
+      "status": "passed",
+      "durationMs": 42.490084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "cascade diagnostics report physical speech end before ASR completion and response-scoped synthesis readiness",
+      "status": "passed",
+      "durationMs": 22.312709
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-turn-context.test.mjs",
+      "test": "renders transient facts and affect without creating empty context",
+      "status": "passed",
+      "durationMs": 0.354209
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-turn-context.test.mjs",
+      "test": "prefetches on partial and reuses the current-turn result without mutating instructions",
+      "status": "passed",
+      "durationMs": 11.340167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/cascade-turn-context.test.mjs",
+      "test": "a provider failure does not break the spoken turn",
+      "status": "passed",
+      "durationMs": 0.286208
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "split chapters on Chinese and markdown headings",
+      "status": "passed",
+      "durationMs": 0.759833
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "split chapters on English Chapter headings",
+      "status": "passed",
+      "durationMs": 0.171708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "split empty markdown returns empty list",
+      "status": "passed",
+      "durationMs": 0.308584
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "split falls back to size windows when no headings",
+      "status": "passed",
+      "durationMs": 0.378042
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "slugify strips unsafe path characters",
+      "status": "passed",
+      "durationMs": 0.201708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "paste and URL import write catalog chapters",
+      "status": "passed",
+      "durationMs": 2.509875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "parse strategy routes text vs mineru vs unsupported",
+      "status": "passed",
+      "durationMs": 0.085375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "extract plaintext and reject missing or unsupported sources",
+      "status": "passed",
+      "durationMs": 0.559042
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "extract via MinerU API mock payloads and errors",
+      "status": "passed",
+      "durationMs": 8.33225
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "extract via MinerU CLI mock and ENOENT guidance",
+      "status": "passed",
+      "durationMs": 0.935
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "import plaintext book writes chapters catalog and optional knowledge mirror",
+      "status": "passed",
+      "durationMs": 2.906042
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "import uses injected mineru extract for pdf-like sources",
+      "status": "passed",
+      "durationMs": 0.701625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "import validates inputs and empty parse results",
+      "status": "passed",
+      "durationMs": 0.92125
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "CLI content:import writes chapters with explicit dirs",
+      "status": "passed",
+      "durationMs": 31.922917
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/content-ingest.test.mjs",
+      "test": "CLI help exits 0; missing source exits non-zero",
+      "status": "passed",
+      "durationMs": 64.817208
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/conversation-management.test.mjs",
+      "test": "conversation removal seals late writes and restart while retaining task events",
+      "status": "passed",
+      "durationMs": 8.05075
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/conversation-management.test.mjs",
+      "test": "conversation redaction serializes queued writes and preserves replay sequence and event deduplication",
+      "status": "passed",
+      "durationMs": 2.555917
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/domain-library-policy.test.mjs",
+      "test": "domain library defaults on only for the desktop host",
+      "status": "passed",
+      "durationMs": 0.344458
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/domain-library-policy.test.mjs",
+      "test": "explicit domain library configuration overrides desktop defaults",
+      "status": "passed",
+      "durationMs": 0.074958
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/domain-library-policy.test.mjs",
+      "test": "blank domain library values use the host default without mutating env",
+      "status": "passed",
+      "durationMs": 0.049583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/gateway-client-protocol-session.test.mjs",
+      "test": "shares a bounded Task replay cursor across protocol connections",
+      "status": "passed",
+      "durationMs": 2.947541
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-local.test.mjs",
+      "test": "chunks markdown by headings",
+      "status": "passed",
+      "durationMs": 1.575541
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-local.test.mjs",
+      "test": "local knowledge is markdown-first and searchable",
+      "status": "passed",
+      "durationMs": 2.550792
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-runtime.test.mjs",
+      "test": "keeps model request fields separate from trusted Gateway context",
+      "status": "passed",
+      "durationMs": 1.42375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-runtime.test.mjs",
+      "test": "exposes capability, descriptor, optional health, and close lifecycle",
+      "status": "passed",
+      "durationMs": 0.180916
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-runtime.test.mjs",
+      "test": "rejects empty queries and aborts a provider at the configured timeout",
+      "status": "passed",
+      "durationMs": 11.481333
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-runtime.test.mjs",
+      "test": "requires Gateway-owned identity and times out providers that ignore abort",
+      "status": "passed",
+      "durationMs": 10.636333
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/knowledge-runtime.test.mjs",
+      "test": "does not invoke a provider for an already-aborted request",
+      "status": "passed",
+      "durationMs": 0.406
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resource grants enforce ownership, revoke, traversal, symlink and changed-root boundaries",
+      "status": "passed",
+      "durationMs": 2.38625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resources persist only persistent grants and fail closed on corrupt or unwritable store",
+      "status": "passed",
+      "durationMs": 2.288583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resource reads bound text output and reject binary documents",
+      "status": "passed",
+      "durationMs": 1.61475
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resource authenticated HTTP grants feed owner-bound MCP reads and revocation",
+      "status": "passed",
+      "durationMs": 47.415833
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-job.test.mjs",
+      "test": "MediaJob advances phases and collects artifact references",
+      "status": "passed",
+      "durationMs": 0.817875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-job.test.mjs",
+      "test": "MediaJob supports skipping optional phases and resuming failed phases",
+      "status": "passed",
+      "durationMs": 0.134875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-job.test.mjs",
+      "test": "MediaJob validates identity, phases, and public status vocabulary",
+      "status": "passed",
+      "durationMs": 0.18025
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-remux.test.mjs",
+      "test": "remux adapter maps original video and synthesized audio safely",
+      "status": "passed",
+      "durationMs": 0.603375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-remux.test.mjs",
+      "test": "remux adapter uses shortest when no duration is supplied",
+      "status": "passed",
+      "durationMs": 0.07325
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-synthesis.test.mjs",
+      "test": "segment synthesis options cannot replace task output paths or segment text",
+      "status": "passed",
+      "durationMs": 0.941625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-synthesis.test.mjs",
+      "test": "segment synthesis sends each text with the selected voice profile",
+      "status": "passed",
+      "durationMs": 0.130542
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-synthesis.test.mjs",
+      "test": "segment synthesis validates profile, audio refs, and timing",
+      "status": "passed",
+      "durationMs": 0.306667
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-transcription.test.mjs",
+      "test": "aligned transcription adapter normalizes timed segments",
+      "status": "passed",
+      "durationMs": 0.759875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/media-transcription.test.mjs",
+      "test": "aligned transcription adapter accepts direct segment arrays and rejects bad timing",
+      "status": "passed",
+      "durationMs": 0.227125
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/reader-progress.test.mjs",
+      "test": "reader progress persists per owner and content",
+      "status": "passed",
+      "durationMs": 1.40275
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/session-permission-policy.test.mjs",
+      "test": "keeps automatic permission scoped to one owner and frontend session",
+      "status": "passed",
+      "durationMs": 0.408708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/session-permission-policy.test.mjs",
+      "test": "expires inactive frontend permission sessions",
+      "status": "passed",
+      "durationMs": 0.067
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing routes drive official ACE task polling and isolate upload jobs output and cancellation by owner",
+      "status": "passed",
+      "durationMs": 57.890333
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "Seed singing conversion invokes fixed offline CLI flags and cancels the actual child process",
+      "status": "passed",
+      "durationMs": 80.569916
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing provider configuration is explicit local only and does not pretend configured models are ready",
+      "status": "passed",
+      "durationMs": 0.211875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing conversion accepts only owner uploaded assets and rejects supplied filesystem paths",
+      "status": "passed",
+      "durationMs": 6.988
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing download bounds apply before buffering both declared and chunked responses",
+      "status": "passed",
+      "durationMs": 1.168041
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "online music HTTP preserves Mureka choices and MiniMax MP3 without repeating paid submissions",
+      "status": "passed",
+      "durationMs": 33.551167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "online music rejects unsafe media URLs and cancelled requests before a paid POST",
+      "status": "passed",
+      "durationMs": 0.255667
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "Mureka rejects HTTP success error payloads and mismatched task identities",
+      "status": "passed",
+      "durationMs": 1.879041
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "online paid submissions never retry HTTP errors or invalid MiniMax audio",
+      "status": "passed",
+      "durationMs": 0.44425
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "Mureka cancellation during running stops polling and never downloads or resubmits",
+      "status": "passed",
+      "durationMs": 11.508833
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "studio readiness distinguishes configured speech from verified binaries without exposing secrets",
+      "status": "passed",
+      "durationMs": 1.770458
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "studio speech dependency checks preserve unknown providers and distinguish local versus remote endpoints",
+      "status": "passed",
+      "durationMs": 0.113167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "readiness HTTP reports missing and failed checks without running inference or leaking process errors",
+      "status": "passed",
+      "durationMs": 22.477833
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "studio readiness treats cloud music keys as configuration only and local singing as optional",
+      "status": "passed",
+      "durationMs": 0.263708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/studio-tts-config.test.mjs",
+      "test": "studio TTS never uses another conversation provider credentials or model",
+      "status": "passed",
+      "durationMs": 0.39075
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-authorization.test.mjs",
+      "test": "normalizes one bounded pending authorization request",
+      "status": "passed",
+      "durationMs": 1.11175
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-authorization.test.mjs",
+      "test": "resolves authorization without mutating the pending request",
+      "status": "passed",
+      "durationMs": 0.165
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-authorization.test.mjs",
+      "test": "rejects malformed requests and invalid resolution states",
+      "status": "passed",
+      "durationMs": 0.405292
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-notification-queue.test.mjs",
+      "test": "claims only matching pending notifications in creation order",
+      "status": "passed",
+      "durationMs": 0.841541
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-notification-queue.test.mjs",
+      "test": "renews, releases, and completes only the matching delivery lease",
+      "status": "passed",
+      "durationMs": 0.452875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-notification-queue.test.mjs",
+      "test": "reclaims an expired lease but preserves a live lease",
+      "status": "passed",
+      "durationMs": 0.089583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/task-notification-queue.test.mjs",
+      "test": "checkpoints delivery before publishing its acknowledgement event",
+      "status": "passed",
+      "durationMs": 0.097
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "narration and story resolution reject unreviewed designs by profile or remote ID",
+      "status": "passed",
+      "durationMs": 0.676
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "design uses verified CosyVoice model and stores a pending voice before review",
+      "status": "passed",
+      "durationMs": 1.95375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "malformed or denied provider responses never create a usable voice",
+      "status": "passed",
+      "durationMs": 0.321958
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "unconfigured design never invokes fetch and is not reported configured",
+      "status": "passed",
+      "durationMs": 0.127083
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "local persistence failure returns the created remote identity without retrying billing",
+      "status": "passed",
+      "durationMs": 0.154083
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "design route passes authenticated owner and surfaces service failure",
+      "status": "passed",
+      "durationMs": 30.032167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-design.test.mjs",
+      "test": "preview keeps the designed voice synthesis model instead of the runtime default",
+      "status": "passed",
+      "durationMs": 10.226125
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-diagnostics.test.mjs",
+      "test": "voice diagnostics redact payloads, isolate owners, bound retention and measure explicit stages",
+      "status": "passed",
+      "durationMs": 2.960709
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-diagnostics.test.mjs",
+      "test": "voice diagnostics HTTP requires identity and exposes only its bounded runtime ring",
+      "status": "passed",
+      "durationMs": 26.800875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-narrate.test.mjs",
+      "test": "splitNarrationText splits on sentence endings",
+      "status": "passed",
+      "durationMs": 0.760084
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-narrate.test.mjs",
+      "test": "trimPcm16 keeps non-silent middle",
+      "status": "passed",
+      "durationMs": 2.027417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-narrate.test.mjs",
+      "test": "synthesizeNarration builds monotonic alignment with join pauses",
+      "status": "passed",
+      "durationMs": 1.287916
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-narrate.test.mjs",
+      "test": "synthesizeNarration rejects empty text",
+      "status": "passed",
+      "durationMs": 0.275
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-profile-gallery.test.mjs",
+      "test": "normalizeTags trims lowercases dedupes and rejects oversize",
+      "status": "passed",
+      "durationMs": 0.706041
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-profile-gallery.test.mjs",
+      "test": "store defaults favorite/tags and patch persists without status change",
+      "status": "passed",
+      "durationMs": 1.633583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-profile-gallery.test.mjs",
+      "test": "list and gallery helpers filter favorite tag and q",
+      "status": "passed",
+      "durationMs": 1.156083
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-profile-gallery.test.mjs",
+      "test": "service patch list tag_counts and capabilities",
+      "status": "passed",
+      "durationMs": 0.907834
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-story.test.mjs",
+      "test": "mergeStoryNarrations creates one timeline with speaker labels",
+      "status": "passed",
+      "durationMs": 0.667917
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-story.test.mjs",
+      "test": "synthesizeStory calls the narration seam once per segment",
+      "status": "passed",
+      "durationMs": 0.469375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-story.test.mjs",
+      "test": "synthesizeStory rejects incomplete segments",
+      "status": "passed",
+      "durationMs": 0.196417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-story.test.mjs",
+      "test": "story reports distinct speakers separately from segments and preserves zero pause",
+      "status": "passed",
+      "durationMs": 0.111292
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "clone preset with mock provider then confirm persists voice",
+      "status": "passed",
+      "durationMs": 3.797209
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "service default resolver accepts a real file under the configured presets directory",
+      "status": "passed",
+      "durationMs": 1.656167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "serializeProfile omits sample paths, owner internals, and provider payload",
+      "status": "passed",
+      "durationMs": 0.107167
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "confirm returns mode_conflict without persisting or restarting outside cascade mode",
+      "status": "passed",
+      "durationMs": 1.313958
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "confirm resets the model when switching providers without a profile target model",
+      "status": "passed",
+      "durationMs": 1.602541
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "service default resolver accepts a real file under the configured presets directory",
+      "status": "passed",
+      "durationMs": 1.521417
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "serializeProfile omits sample paths, owner internals, and provider payload",
+      "status": "passed",
+      "durationMs": 0.100584
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "confirm returns mode_conflict without persisting or restarting outside cascade mode",
+      "status": "passed",
+      "durationMs": 1.05975
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "confirm resets the model when switching providers without a profile target model",
+      "status": "passed",
+      "durationMs": 1.523375
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "clone listenhub returns enroll_unsupported guidance",
+      "status": "passed",
+      "durationMs": 1.093292
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "default provider listenhub without explicit provider fails",
+      "status": "passed",
+      "durationMs": 0.544708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "import voice creates a ready profile and confirm can skip restart",
+      "status": "passed",
+      "durationMs": 1.11025
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "clone rejects an empty remote id returned by provider",
+      "status": "passed",
+      "durationMs": 1.331708
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "importVoice rejects an empty remote id returned by provider",
+      "status": "passed",
+      "durationMs": 1.027416
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "confirm resolves a ready profile by provider and remote voice id",
+      "status": "passed",
+      "durationMs": 0.921875
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "confirm fails without a matching profile and never persists",
+      "status": "passed",
+      "durationMs": 0.536666
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "audio_transcribe returns asr_unavailable when no backend",
+      "status": "passed",
+      "durationMs": 0.59775
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "sample resolver rejects symlink paths escaping an allowed root",
+      "status": "passed",
+      "durationMs": 1.199
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "sample resolver materializes browser audio for providers that need a public URL",
+      "status": "passed",
+      "durationMs": 1.068208
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voice-studio-service.test.mjs",
+      "test": "browser audio clone gives an actionable error without public sample hosting",
+      "status": "passed",
+      "durationMs": 0.507625
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "partial retrieval is speculative and final reuses the in-flight result",
+      "status": "passed",
+      "durationMs": 16.869666
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "stale partial requests are cancelled and short partials do not query",
+      "status": "passed",
+      "durationMs": 3.894792
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "HTTP failure is isolated from the turn",
+      "status": "passed",
+      "durationMs": 2.044209
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "normalizes nested VoiceMem result and omits empty authorization",
+      "status": "passed",
+      "durationMs": 0.4465
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "duplicate partials do not create duplicate requests and cancel stops the turn",
+      "status": "passed",
+      "durationMs": 1.857834
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "requires a VoiceMem turn context URL and normalizes audio mode",
+      "status": "passed",
+      "durationMs": 0.327791
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "exposes provider capabilities, snapshots results and supports a custom path",
+      "status": "passed",
+      "durationMs": 1.787583
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "logs non-abort failures and ignores late stale responses",
+      "status": "passed",
+      "durationMs": 3.3505
+    },
+    {
+      "phase": "unit",
+      "file": "server/test/voicemem-turn-context.test.mjs",
+      "test": "returns null when a request exceeds the bounded final deadline",
+      "status": "passed",
+      "durationMs": 1.667417
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client negotiates once and correlates runtime commands",
+      "status": "passed",
+      "durationMs": 5.608417
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client envelopes direct runtime events with event_id",
+      "status": "passed",
+      "durationMs": 0.462709
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client initializes and updates the output voice through GCP",
+      "status": "passed",
+      "durationMs": 3.35825
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client rejects output voice updates without negotiated support",
+      "status": "passed",
+      "durationMs": 0.257083
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client executes negotiated Actions and deduplicates replayed events",
+      "status": "passed",
+      "durationMs": 0.849917
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client reconnects, replays from its cursor, then reconciles snapshots",
+      "status": "passed",
+      "durationMs": 61.8545
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client does not reconnect after a newer instance replaces it",
+      "status": "passed",
+      "durationMs": 71.035
+    },
+    {
+      "phase": "unit",
+      "file": "test/gateway-client-sdk.test.mjs",
+      "test": "reference Client preserves occupied denial and retries only after explicit restart",
+      "status": "passed",
+      "durationMs": 92.22375
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "system speech requires a successful voice listing containing Mandarin",
+      "status": "passed",
+      "durationMs": 0.534083
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud settings preserve existing values and accept only known service keys",
+      "status": "passed",
+      "durationMs": 1.612541
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud settings reject extra environment lines without changing the file",
+      "status": "passed",
+      "durationMs": 0.529167
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud setting punctuation survives env parsing without becoming a comment",
+      "status": "passed",
+      "durationMs": 0.394292
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud setting quotes and backslashes round-trip without JSON escaping",
+      "status": "passed",
+      "durationMs": 0.822708
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "unrepresentable cloud settings fail before changing existing configuration",
+      "status": "passed",
+      "durationMs": 0.375833
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "desktop Agent settings persist in asset directory and reread without exposing credentials",
+      "status": "passed",
+      "durationMs": 1.954958
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "invalid Agent edits fail atomically and empty edits preserve saved preferences",
+      "status": "passed",
+      "durationMs": 0.617875
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "Agent executable diagnostics inspect files without executing them",
+      "status": "passed",
+      "durationMs": 0.731792
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "Gateway mode and desktop settings resolve the same asset config with runtime directories separated",
+      "status": "passed",
+      "durationMs": 1.828042
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "desktop configure command persists Agent settings and a separate status process rereads them",
+      "status": "passed",
+      "durationMs": 722.723417
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "explicit empty workspace and model clear saved overrides while blank secrets remain unchanged",
+      "status": "passed",
+      "durationMs": 0.844167
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "local media configuration validates paths and loopback URLs and never exposes its secret",
+      "status": "passed",
+      "durationMs": 1.18225
+    },
+    {
+      "phase": "unit",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "online music configuration validates regions, preserves blank keys and masks credentials",
+      "status": "passed",
+      "durationMs": 0.763834
+    },
+    {
+      "phase": "unit",
+      "file": "test/test-runtime-isolation.test.mjs",
+      "test": "test workers keep default Gateway task writes outside inherited user directories",
+      "status": "passed",
+      "durationMs": 47.642
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/agent-experience.test.mjs",
+      "test": "agent experience distinguishes gateway readiness from unconfigured and failed local agents",
+      "status": "passed",
+      "durationMs": 0.619542
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/agent-experience.test.mjs",
+      "test": "agent examples contain editable prompts covering conversation files memory and knowledge",
+      "status": "passed",
+      "durationMs": 0.518166
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/conversation-status.test.mjs",
+      "test": "conversation status never labels disconnected or failed audio as ready",
+      "status": "passed",
+      "durationMs": 0.660708
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/conversation-status.test.mjs",
+      "test": "conversation chrome is a single source of truth",
+      "status": "passed",
+      "durationMs": 0.925125
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/conversation-status.test.mjs",
+      "test": "conversation status distinguishes ownership, connecting, capture, playback and silent thinking",
+      "status": "passed",
+      "durationMs": 0.07925
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/conversation-status.test.mjs",
+      "test": "waveform uses finite measured sample energy and remains flat without audio",
+      "status": "passed",
+      "durationMs": 0.149709
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/conversation-status.test.mjs",
+      "test": "playback and barge-in follow measured audio rather than the server turn label",
+      "status": "passed",
+      "durationMs": 0.061292
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/demo-catalog.test.mjs",
+      "test": "demo scenarios cover every workspace with real bundled assets and explicit execution boundaries",
+      "status": "passed",
+      "durationMs": 1.387916
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/demo-catalog.test.mjs",
+      "test": "demo audio video and subtitles contain real media with bounded matching timestamps",
+      "status": "passed",
+      "durationMs": 1.6825
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/demo-catalog.test.mjs",
+      "test": "demo registration reference totals agree with the supplied CSV rather than record counts",
+      "status": "passed",
+      "durationMs": 0.308708
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/demo-catalog.test.mjs",
+      "test": "demo beginner route starts with workbench listening and transcription while preserving action contracts",
+      "status": "passed",
+      "durationMs": 0.454208
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/desktop-runtime.test.mjs",
+      "test": "treats front-end-only mode as a satisfied backend dependency",
+      "status": "passed",
+      "durationMs": 0.543375
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/desktop-runtime.test.mjs",
+      "test": "announces first readiness once without duplicating runtime failure state",
+      "status": "passed",
+      "durationMs": 0.474708
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/desktop-runtime.test.mjs",
+      "test": "normalizes realtime connection phases",
+      "status": "passed",
+      "durationMs": 0.389208
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/desktop-runtime.test.mjs",
+      "test": "reports ready only after every configured runtime component is ready",
+      "status": "passed",
+      "durationMs": 0.104042
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/header-voice-state.test.mjs",
+      "test": "header provider choices deduplicate without replacing the follow-server preference",
+      "status": "passed",
+      "durationMs": 0.657542
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/header-voice-state.test.mjs",
+      "test": "header voice identity matches service and remote voice and only exposes a cached preview",
+      "status": "passed",
+      "durationMs": 0.292875
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/header-voice-state.test.mjs",
+      "test": "header does not present cascade voice as a realtime engine voice or trust remote preview URLs",
+      "status": "passed",
+      "durationMs": 0.079333
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/library-personas.test.mjs",
+      "test": "library starter personas have distinct tasks and explicit current-conversation boundaries",
+      "status": "passed",
+      "durationMs": 0.471375
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/local-agent-status.test.mjs",
+      "test": "Gateway readiness does not imply backend readiness",
+      "status": "passed",
+      "durationMs": 0.304625
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/model-selection-guide.test.mjs",
+      "test": "dialect recognition and dialect synthesis are separate selections",
+      "status": "passed",
+      "durationMs": 0.566417
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/model-selection-guide.test.mjs",
+      "test": "Audio8 deployment formats are searchable variants, not duplicate models",
+      "status": "passed",
+      "durationMs": 0.213958
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/model-selection-guide.test.mjs",
+      "test": "scene, category and text filters intersect without promoting candidates",
+      "status": "passed",
+      "durationMs": 0.066458
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/model-selection-guide.test.mjs",
+      "test": "voice memory and audiobook workflow do not duplicate speech models",
+      "status": "passed",
+      "durationMs": 0.08775
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/model-selection-guide.test.mjs",
+      "test": "unified audio models keep one identity across ASR and TTS filters",
+      "status": "passed",
+      "durationMs": 0.072709
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/native-gateway-origin.test.mjs",
+      "test": "native gateway transport preserves loopback development origin and packaged app gateway",
+      "status": "passed",
+      "durationMs": 0.486584
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/story-project.test.mjs",
+      "test": "story project round trip preserves ordered incomplete drafts without leaking unrelated data",
+      "status": "passed",
+      "durationMs": 1.938541
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/story-project.test.mjs",
+      "test": "story project rejects unsupported or malformed imports before replacing an existing draft",
+      "status": "passed",
+      "durationMs": 2.847208
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/transcription-export.test.mjs",
+      "test": "transcription exports preserve Chinese and millisecond boundaries",
+      "status": "passed",
+      "durationMs": 0.410208
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/transcription-export.test.mjs",
+      "test": "missing or invalid timestamps keep TXT but do not invent SRT timing",
+      "status": "passed",
+      "durationMs": 0.446083
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/transcription-export.test.mjs",
+      "test": "subtitle edits validate timing and VTT exports edited text",
+      "status": "passed",
+      "durationMs": 0.2575
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/transcription-export.test.mjs",
+      "test": "subtitle layout wraps sentence-only text without inventing cue timestamps",
+      "status": "passed",
+      "durationMs": 0.218291
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/transcription-export.test.mjs",
+      "test": "subtitle layout splits only at actual word times and retains speaker and text",
+      "status": "passed",
+      "durationMs": 0.394125
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/ui-control-tokens.test.mjs",
+      "test": "locked UI control tokens keep one scale and consume only defined design tokens",
+      "status": "passed",
+      "durationMs": 1.257334
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/ui-control-tokens.test.mjs",
+      "test": "control final layer includes portals all interaction states and explicit structural exclusions",
+      "status": "passed",
+      "durationMs": 1.242042
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "transport IDs stay in tooltips, not as hero strings",
+      "status": "passed",
+      "durationMs": 0.32975
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "friendly names drop source and denoise suffixes",
+      "status": "passed",
+      "durationMs": 0.091333
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "active roster after QA removals",
+      "status": "passed",
+      "durationMs": 0.076
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "QA rejects are demoted and hidden",
+      "status": "passed",
+      "durationMs": 0.062917
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "friendly names still resolve for kept classics",
+      "status": "passed",
+      "durationMs": 0.042917
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "non-denoise celeb samples are drafts",
+      "status": "passed",
+      "durationMs": 0.039667
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "gallery hides celeb drafts by default",
+      "status": "passed",
+      "durationMs": 0.360584
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "preview download uses friendly wav name",
+      "status": "passed",
+      "durationMs": 0.192709
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "hidden voices stay out of every organized selector without changing source assets",
+      "status": "passed",
+      "durationMs": 0.085292
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-gallery.test.mjs",
+      "test": "business selectors recommend one ready version per provider and name without merging unnamed voices",
+      "status": "passed",
+      "durationMs": 0.590458
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-studio-launchpad.test.mjs",
+      "test": "launchpad includes live gallery, clone, and story tiles",
+      "status": "passed",
+      "durationMs": 0.512125
+    },
+    {
+      "phase": "unit",
+      "file": "web/test/voice-studio-launchpad.test.mjs",
+      "test": "voice studio view defaults and resolves safely",
+      "status": "passed",
+      "durationMs": 0.425375
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/autosubs-http.test.mjs",
+      "test": "AutoSubs HTTP cancellation terminates isolated CLI and cannot be invoked by another owner",
+      "status": "passed",
+      "durationMs": 500.376792
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "a spoken turn flows: speech events, transcript, then a model response",
+      "status": "passed",
+      "durationMs": 24.175792
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "streaming partials surface as cumulative transcription deltas",
+      "status": "passed",
+      "durationMs": 21.851834
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "preroll audio from before the VAD trigger reaches the recognizer",
+      "status": "passed",
+      "durationMs": 21.786666
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "an empty transcript invalidates the turn without a response",
+      "status": "passed",
+      "durationMs": 22.055
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "a failed recognizer invalidates the turn and reports failure",
+      "status": "passed",
+      "durationMs": 21.629333
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "user speech barges in and cancels the active response",
+      "status": "passed",
+      "durationMs": 63.652584
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "two consecutive turns keep separate item ids and both respond",
+      "status": "passed",
+      "durationMs": 41.631084
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/cascade-session-audio.test.mjs",
+      "test": "cascade diagnostics report physical speech end before ASR completion and response-scoped synthesis readiness",
+      "status": "passed",
+      "durationMs": 21.790708
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/conversation-management-http.test.mjs",
+      "test": "conversation HTTP lists reenters deletes and isolates persisted owner history",
+      "status": "passed",
+      "durationMs": 34.200042
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "loopback cascade carries PCM through real ASR, LLM and TTS transports",
+      "status": "passed",
+      "durationMs": 28.159875
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "loopback cancellation terminates active speech and permits a new response",
+      "status": "passed",
+      "durationMs": 5.439917
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "local Agent performs initialize, session, permission and streamed result over child stdio",
+      "status": "passed",
+      "durationMs": 55.898542
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "local Agent permission rejection crosses child stdio without authorizing the tool",
+      "status": "passed",
+      "durationMs": 51.974459
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "VoiceMem uses loopback HTTP and keeps context scoped to the current turn",
+      "status": "passed",
+      "durationMs": 2.565875
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "local knowledge rebuilds from isolated Markdown and separates knowledge bases",
+      "status": "passed",
+      "durationMs": 3.561667
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/core-capability-integration.test.mjs",
+      "test": "Gateway protocol replays missed tasks across real WebSocket connections",
+      "status": "passed",
+      "durationMs": 4.64025
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/domain-library-http-integration.test.mjs",
+      "test": "desktop domain HTTP imports lists retrieves and removes documents without a model",
+      "status": "passed",
+      "durationMs": 35.880584
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/domain-library-http-integration.test.mjs",
+      "test": "explicitly disabled domain library stays unavailable over HTTP",
+      "status": "passed",
+      "durationMs": 9.632125
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "support websocket checks token before joining and isolates the owner",
+      "status": "passed",
+      "durationMs": 38.845208
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "a personal websocket cannot advertise a support workspace after upgrade",
+      "status": "passed",
+      "durationMs": 3.333875
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "a muted voice-capable client can claim voice after unmute",
+      "status": "passed",
+      "durationMs": 25.083916
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "recovers the client and excludes only the content-safety rejected turn",
+      "status": "passed",
+      "durationMs": 482.874167
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "5.x connect and 6.0 session.hello share one Gateway business path",
+      "status": "passed",
+      "durationMs": 30.421625
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "routes negotiated GCP2 commands and Client Events with correlated results",
+      "status": "passed",
+      "durationMs": 36.137625
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "updates the session output voice through the negotiated GCP command",
+      "status": "passed",
+      "durationMs": 35.830542
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "returns a correlated error when the active Provider cannot select a voice",
+      "status": "passed",
+      "durationMs": 25.820416
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "commits sleep only after the negotiated Client Action completes",
+      "status": "passed",
+      "durationMs": 35.158875
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "client inactivity enters sleep without asking the model to call a tool",
+      "status": "passed",
+      "durationMs": 133.815041
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "rejects unnegotiated GCP2 commands before dispatch",
+      "status": "passed",
+      "durationMs": 27.058042
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "allows only one active Gateway Client connection",
+      "status": "passed",
+      "durationMs": 26.39475
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "replaces a stale socket after the same logical Client reconnects",
+      "status": "passed",
+      "durationMs": 27.536
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/gateway-client-handshake.test.mjs",
+      "test": "native-origin SDK client waits when occupied and connects after the previous client releases",
+      "status": "passed",
+      "durationMs": 149.570791
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resource grants enforce ownership, revoke, traversal, symlink and changed-root boundaries",
+      "status": "passed",
+      "durationMs": 2.725083
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resources persist only persistent grants and fail closed on corrupt or unwritable store",
+      "status": "passed",
+      "durationMs": 1.752666
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resource reads bound text output and reject binary documents",
+      "status": "passed",
+      "durationMs": 1.298709
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/local-resources.test.mjs",
+      "test": "local resource authenticated HTTP grants feed owner-bound MCP reads and revocation",
+      "status": "passed",
+      "durationMs": 37.299333
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/session-notification-isolation.test.mjs",
+      "test": "real Gateway reconnect claims only its own session tasks and leaves new conversations empty",
+      "status": "passed",
+      "durationMs": 96.46525
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing routes drive official ACE task polling and isolate upload jobs output and cancellation by owner",
+      "status": "passed",
+      "durationMs": 51.552333
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "Seed singing conversion invokes fixed offline CLI flags and cancels the actual child process",
+      "status": "passed",
+      "durationMs": 78.329833
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing provider configuration is explicit local only and does not pretend configured models are ready",
+      "status": "passed",
+      "durationMs": 0.282
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing conversion accepts only owner uploaded assets and rejects supplied filesystem paths",
+      "status": "passed",
+      "durationMs": 6.989
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "singing download bounds apply before buffering both declared and chunked responses",
+      "status": "passed",
+      "durationMs": 0.561333
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "online music HTTP preserves Mureka choices and MiniMax MP3 without repeating paid submissions",
+      "status": "passed",
+      "durationMs": 28.814417
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "online music rejects unsafe media URLs and cancelled requests before a paid POST",
+      "status": "passed",
+      "durationMs": 0.4615
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "Mureka rejects HTTP success error payloads and mismatched task identities",
+      "status": "passed",
+      "durationMs": 2.331292
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "online paid submissions never retry HTTP errors or invalid MiniMax audio",
+      "status": "passed",
+      "durationMs": 0.320708
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/singing-integration.test.mjs",
+      "test": "Mureka cancellation during running stops polling and never downloads or resubmits",
+      "status": "passed",
+      "durationMs": 12.98
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-integration.test.mjs",
+      "test": "workbench HTTP narrates persisted voice into aligned WAV and recovers after provider failure",
+      "status": "passed",
+      "durationMs": 31.971833
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-integration.test.mjs",
+      "test": "library HTTP edits persist across store reload and remain owner isolated",
+      "status": "passed",
+      "durationMs": 17.06475
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-integration.test.mjs",
+      "test": "design HTTP preserves pending identity through review failure then enables narration",
+      "status": "passed",
+      "durationMs": 6.430209
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-integration.test.mjs",
+      "test": "clone HTTP publishes sample to provider then selects voice and rejects invalid samples",
+      "status": "passed",
+      "durationMs": 5.9345
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-integration.test.mjs",
+      "test": "story HTTP resolves speakers before synthesis and merges real narration timelines",
+      "status": "passed",
+      "durationMs": 4.132417
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-integration.test.mjs",
+      "test": "reading HTTP imports chapters speaks stored text and persists owner scoped progress",
+      "status": "passed",
+      "durationMs": 8.39325
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "studio readiness distinguishes configured speech from verified binaries without exposing secrets",
+      "status": "passed",
+      "durationMs": 1.554417
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "studio speech dependency checks preserve unknown providers and distinguish local versus remote endpoints",
+      "status": "passed",
+      "durationMs": 0.101
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "readiness HTTP reports missing and failed checks without running inference or leaking process errors",
+      "status": "passed",
+      "durationMs": 20.470416
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/studio-readiness.test.mjs",
+      "test": "studio readiness treats cloud music keys as configuration only and local singing as optional",
+      "status": "passed",
+      "durationMs": 0.19325
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-default-http-integration.test.mjs",
+      "test": "voice confirmation persists defaults and applies only to subsequent cascade connections",
+      "status": "passed",
+      "durationMs": 40.902125
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-diagnostics.test.mjs",
+      "test": "voice diagnostics redact payloads, isolate owners, bound retention and measure explicit stages",
+      "status": "passed",
+      "durationMs": 2.712792
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-diagnostics.test.mjs",
+      "test": "voice diagnostics HTTP requires identity and exposes only its bounded runtime ring",
+      "status": "passed",
+      "durationMs": 22.676708
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "GET /api/voice/profiles lists ready profiles and active voice",
+      "status": "passed",
+      "durationMs": 15.040459
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/clone accepts a browser recording data URL",
+      "status": "passed",
+      "durationMs": 8.944541
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "GET /api/voice/samples serves an opaque browser sample for provider fetches",
+      "status": "passed",
+      "durationMs": 1.672375
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "preview Content-Disposition names the wav after the friendly voice",
+      "status": "passed",
+      "durationMs": 0.163208
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/preview warms cache; GET serves cached wav",
+      "status": "passed",
+      "durationMs": 7.547083
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/preview rejects non-dashscope",
+      "status": "passed",
+      "durationMs": 3.041084
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/confirm delegates to service",
+      "status": "passed",
+      "durationMs": 3.616
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/profiles/:id/select exposes the platform selection name",
+      "status": "passed",
+      "durationMs": 1.673375
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "routes return 503 when voice studio disabled",
+      "status": "passed",
+      "durationMs": 1.388583
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "GET /api/voice/profiles supports gallery filters and tag_counts",
+      "status": "passed",
+      "durationMs": 2.351708
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "PATCH /api/voice/profiles/:id updates favorite without restart",
+      "status": "passed",
+      "durationMs": 1.242
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "DELETE /api/voice/profiles/:id removes a local profile",
+      "status": "passed",
+      "durationMs": 1.047375
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "GET /api/voice/capabilities returns provider preview matrix",
+      "status": "passed",
+      "durationMs": 0.863667
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/narrate resolves author and returns json report",
+      "status": "passed",
+      "durationMs": 1.258125
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "POST /api/voice/story resolves each profile and returns merged audio",
+      "status": "passed",
+      "durationMs": 1.107125
+    },
+    {
+      "phase": "integration",
+      "file": "server/test/voice-routes.test.mjs",
+      "test": "studio synthesis isolates its credentials from conversation providers and missing keys fail before synthesis",
+      "status": "passed",
+      "durationMs": 1.943041
+    },
+    {
+      "phase": "integration",
+      "file": "test/integration/media.test.mjs",
+      "test": "media.transcription HTTP upload uses real FFmpeg and returns text without LLM or TTS",
+      "status": "passed",
+      "durationMs": 131.93025
+    },
+    {
+      "phase": "integration",
+      "file": "test/integration/media.test.mjs",
+      "test": "media.dubbing HTTP pipeline downloads a playable remux and recovers after ASR failure",
+      "status": "passed",
+      "durationMs": 265.799625
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "system speech requires a successful voice listing containing Mandarin",
+      "status": "passed",
+      "durationMs": 0.371833
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud settings preserve existing values and accept only known service keys",
+      "status": "passed",
+      "durationMs": 1.189458
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud settings reject extra environment lines without changing the file",
+      "status": "passed",
+      "durationMs": 0.503584
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud setting punctuation survives env parsing without becoming a comment",
+      "status": "passed",
+      "durationMs": 0.394292
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "cloud setting quotes and backslashes round-trip without JSON escaping",
+      "status": "passed",
+      "durationMs": 1.161167
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "unrepresentable cloud settings fail before changing existing configuration",
+      "status": "passed",
+      "durationMs": 0.451042
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "desktop Agent settings persist in asset directory and reread without exposing credentials",
+      "status": "passed",
+      "durationMs": 1.582583
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "invalid Agent edits fail atomically and empty edits preserve saved preferences",
+      "status": "passed",
+      "durationMs": 0.6555
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "Agent executable diagnostics inspect files without executing them",
+      "status": "passed",
+      "durationMs": 0.729
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "Gateway mode and desktop settings resolve the same asset config with runtime directories separated",
+      "status": "passed",
+      "durationMs": 0.939584
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "desktop configure command persists Agent settings and a separate status process rereads them",
+      "status": "passed",
+      "durationMs": 592.416125
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "explicit empty workspace and model clear saved overrides while blank secrets remain unchanged",
+      "status": "passed",
+      "durationMs": 1.108667
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "local media configuration validates paths and loopback URLs and never exposes its secret",
+      "status": "passed",
+      "durationMs": 0.875791
+    },
+    {
+      "phase": "integration",
+      "file": "test/lingora-environment.test.mjs",
+      "test": "online music configuration validates regions, preserves blank keys and masks credentials",
+      "status": "passed",
+      "durationMs": 0.725958
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/agent-home.test.mjs",
+      "test": "client Agent home: examples only fill drafts, preserve attachments and navigate capability entries",
+      "status": "passed",
+      "durationMs": 2315.801583
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/agent-home.test.mjs",
+      "test": "client Agent home: voice and task readiness stay separate and memory inspection is read-only with retry",
+      "status": "passed",
+      "durationMs": 3195.991959
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/audit.test.mjs",
+      "test": "client layout: eleven tabs fit six widths and retain workbench and story state",
+      "status": "passed",
+      "durationMs": 10991.541166
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/autosubs.test.mjs",
+      "test": "AutoSubs UI checks prerequisites cancels and exports corrected timed subtitles",
+      "status": "passed",
+      "durationMs": 2096.160375
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-header.test.mjs",
+      "test": "client header: compact settings preserve default preference, identify voices and stay accessible at every width",
+      "status": "passed",
+      "durationMs": 2889.665625
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-history.test.mjs",
+      "test": "conversation history: switching preserves isolated drafts and deletion respects confirmation and active tasks",
+      "status": "passed",
+      "durationMs": 2967.490208
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-history.test.mjs",
+      "test": "conversation history: callbacks from replaced transports cannot inject recovery, tasks, audio or errors",
+      "status": "passed",
+      "durationMs": 1299.085
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-history.test.mjs",
+      "test": "conversation empty state: fresh and reset sessions keep the full title above the scroll boundary",
+      "status": "passed",
+      "durationMs": 3294.09925
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-workspace.test.mjs",
+      "test": "conversation workspace: reconnect creates a fresh transport and short narrow layouts keep composer clear",
+      "status": "passed",
+      "durationMs": 1794.094208
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-workspace.test.mjs",
+      "test": "conversation audio panel: all connection states render consistently and only measured audio changes waveform",
+      "status": "passed",
+      "durationMs": 2169.932084
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/conversation-workspace.test.mjs",
+      "test": "conversation workspace: occupied admission remains explicit and does not automatically retry",
+      "status": "passed",
+      "durationMs": 2113.880959
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/demo-library.test.mjs",
+      "test": "client demos: every scenario previews real bundled assets and dialog keeps focus and scroll within narrow screens",
+      "status": "passed",
+      "durationMs": 4216.432917
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/demo-library.test.mjs",
+      "test": "client demos: filling conversation and appending narration preserve drafts without executing tasks",
+      "status": "passed",
+      "durationMs": 1856.942291
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/demo-library.test.mjs",
+      "test": "client demos: native preview decodes bundled audio and video while downloads preserve binary files",
+      "status": "passed",
+      "durationMs": 1665.761167
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-clone-lifecycle.test.mjs",
+      "test": "clone recorder stops a late microphone grant after leaving the tab",
+      "status": "passed",
+      "durationMs": 1707.122208
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-clone-lifecycle.test.mjs",
+      "test": "clone upload rejects empty audio before it becomes an applicable sample",
+      "status": "passed",
+      "durationMs": 1300.494875
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-clone-lifecycle.test.mjs",
+      "test": "design can preview an existing approved voice and retry a failed preview",
+      "status": "passed",
+      "durationMs": 1480.389125
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-clone-lifecycle.test.mjs",
+      "test": "native clone sample decodes locally and stops Web Audio when leaving clone",
+      "status": "passed",
+      "durationMs": 1561.917542
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-clone-lifecycle.test.mjs",
+      "test": "native preview decodes a real PCM WAV with browser Web Audio",
+      "status": "passed",
+      "durationMs": 1779.271708
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-clone-lifecycle.test.mjs",
+      "test": "native workbench switches real decoded results through one playback channel",
+      "status": "passed",
+      "durationMs": 2031.507542
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-system.test.mjs",
+      "test": "design system: studio home starts by default and all workspaces and dialogs obey responsive control tokens",
+      "status": "passed",
+      "durationMs": 6254.57125
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design-system.test.mjs",
+      "test": "design system: header new conversation and microphone enter dialogue from default studio home without losing workbench draft",
+      "status": "passed",
+      "durationMs": 1806.496041
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/design.test.mjs",
+      "test": "studio design: approval gates workbench use and shares the created voice with library",
+      "status": "passed",
+      "durationMs": 1948.07325
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/duplex-playback.test.mjs",
+      "test": "duplex hook: same-response chunks resume output and microphone and playback controls stay independent",
+      "status": "passed",
+      "durationMs": 1826.978166
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/find-models.test.mjs",
+      "test": "model catalogue: intersect scenarios and categories, group variants, expose limitations",
+      "status": "passed",
+      "durationMs": 1822.714666
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/first-screen-workbench.test.mjs",
+      "test": "workbench first screen: populated voice selection editor and generation stay reachable without page scrolling",
+      "status": "passed",
+      "durationMs": 3587.7755
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/global-settings.test.mjs",
+      "test": "global settings: category switch search and agent save stay on a 3-pane shell",
+      "status": "passed",
+      "durationMs": 2404.365792
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/library-workspace.test.mjs",
+      "test": "client library: independent workspaces switch during slow requests and preserve drafts with safe persona examples",
+      "status": "passed",
+      "durationMs": 2948.130792
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/local-agent-start.test.mjs",
+      "test": "client environment: native Agent startup failures allow retry and refresh health",
+      "status": "passed",
+      "durationMs": 3326.495084
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/local-media-settings.test.mjs",
+      "test": "media settings: native configuration preserves secrets and drafts, clears paths and saves without installing or restarting",
+      "status": "passed",
+      "durationMs": 1962.260416
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/local-resources.test.mjs",
+      "test": "local resources: manual file and folder grants revoke safely and failed saves retain draft with visible confirmation controls",
+      "status": "passed",
+      "durationMs": 1871.213041
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/local-resources.test.mjs",
+      "test": "local resources composer: selecting a grant never sends automatically and revoked resources block submission",
+      "status": "passed",
+      "durationMs": 1533.822666
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/local-resources.test.mjs",
+      "test": "local resources App: global settings navigation opens the actual resource grant screen",
+      "status": "passed",
+      "durationMs": 1384.035708
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/local-resources.test.mjs",
+      "test": "local resources: network failures use Chinese guidance and retry recovers without granting access",
+      "status": "passed",
+      "durationMs": 1353.74425
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/media-providers.test.mjs",
+      "test": "studio dubbing: provider selection excludes incompatible and draft voices",
+      "status": "passed",
+      "durationMs": 1953.026792
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/media-providers.test.mjs",
+      "test": "studio dubbing: result fetch recovers and exports a local blob instead of relative API media URLs",
+      "status": "passed",
+      "durationMs": 6288.763792
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/native-cold-start.test.mjs",
+      "test": "client startup: HTTP and network failure recover without losing configuration drafts",
+      "status": "passed",
+      "durationMs": 8079.702709
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/native-first-run.test.mjs",
+      "test": "client environment: native speech works without credentials and saved keys are not echoed",
+      "status": "passed",
+      "durationMs": 2022.434625
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/populated-workbench.test.mjs",
+      "test": "populated workbench: voice rows preserve hierarchy and exclusive local selection at every screen width",
+      "status": "passed",
+      "durationMs": 1849.693625
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/reading.test.mjs",
+      "test": "studio reading: import, chapter playback, completion and late-response cancellation",
+      "status": "passed",
+      "durationMs": 2549.995375
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/reading.test.mjs",
+      "test": "studio reading: native playback selects Web Audio and stops without completing the chapter",
+      "status": "passed",
+      "durationMs": 1601.679875
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/singing.test.mjs",
+      "test": "singing: real capability gates submission, drafts persist and generated media downloads without changing voice defaults",
+      "status": "passed",
+      "durationMs": 3228.432708
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/singing.test.mjs",
+      "test": "singing: conversion uploads explicit source and reference, cancellation and failure preserve retryable drafts",
+      "status": "passed",
+      "durationMs": 1488.129541
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/singing.test.mjs",
+      "test": "singing online: provider selection submits explicitly without local duration and preserves every downloadable result",
+      "status": "passed",
+      "durationMs": 2840.422458
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/singing.test.mjs",
+      "test": "singing recovery: completed song remains downloadable after a failed replacement request",
+      "status": "passed",
+      "durationMs": 31201.514041
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/startup-recovery.test.mjs",
+      "test": "startup recovery: failed application bundle keeps a visible retry screen",
+      "status": "passed",
+      "durationMs": 9004.741958
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/startup-recovery.test.mjs",
+      "test": "startup recovery: a render exception shows recovery instead of an empty root",
+      "status": "passed",
+      "durationMs": 831.657708
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/studio-overview.test.mjs",
+      "test": "studio overview: core capabilities stay reachable through missing and failed readiness checks",
+      "status": "passed",
+      "durationMs": 2178.860083
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/studio-workflows.test.mjs",
+      "test": "studio workflows: multi-role story submission preserves ordered voices and recovers failure without losing drafts",
+      "status": "passed",
+      "durationMs": 1710.01925
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/studio-workflows.test.mjs",
+      "test": "studio workflows: five creation pages keep their primary controls reachable on short narrow screens",
+      "status": "passed",
+      "durationMs": 3341.952625
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/studio-workflows.test.mjs",
+      "test": "studio transcription: dropping and removing a local sample never uploads before explicit submission",
+      "status": "passed",
+      "durationMs": 1142.772792
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/studio-workflows.test.mjs",
+      "test": "studio story projects: export retains role voice links and import requires confirmation without generating audio",
+      "status": "passed",
+      "durationMs": 1255.395416
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/transcription.test.mjs",
+      "test": "studio transcription: upload, poll, export TXT and SRT, retain results and recover failure",
+      "status": "passed",
+      "durationMs": 5494.659917
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/vertical-mounted.test.mjs",
+      "test": "studio mounted singing: explicit cloud failure preserves draft across navigation and retry completes without changing dialogue voice",
+      "status": "passed",
+      "durationMs": 1957.503458
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/vertical-mounted.test.mjs",
+      "test": "studio mounted dubbing: selected media and primary action fit four short viewports without automatic uploads",
+      "status": "passed",
+      "durationMs": 1492.900584
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/vertical-mounted.test.mjs",
+      "test": "studio mounted library: successful mutations report refresh failure without offering duplicate deletion",
+      "status": "passed",
+      "durationMs": 1242.201541
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/vertical-mounted.test.mjs",
+      "test": "studio mounted dubbing: completed output survives a failed replacement and late polling cannot revive cancellation",
+      "status": "passed",
+      "durationMs": 2484.322708
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-diagnostics.test.mjs",
+      "test": "voice diagnostics: actual settings entry filters copies and exports only current safe records across narrow layouts",
+      "status": "passed",
+      "durationMs": 1566.378875
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-diagnostics.test.mjs",
+      "test": "voice diagnostics: pause and inactive views stop polling while offline retry retains records and empty state never invents timings",
+      "status": "passed",
+      "durationMs": 1643.312375
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-library.test.mjs",
+      "test": "voice library: hidden profile stays out of selectors and explicit default controls fit small screens",
+      "status": "passed",
+      "durationMs": 2191.389958
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-library.test.mjs",
+      "test": "voice selectors: story and workbench use one recommended real profile per voice",
+      "status": "passed",
+      "durationMs": 1411.993084
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-library.test.mjs",
+      "test": "voice preview: loading can be cancelled or switched, playback errors surface and retry does not lock selection",
+      "status": "passed",
+      "durationMs": 1464.920417
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-library.test.mjs",
+      "test": "voice preview native transport: cached media and download target the gateway instead of the app origin",
+      "status": "passed",
+      "durationMs": 1428.724625
+    },
+    {
+      "phase": "integration",
+      "file": "web/integration/voice-library.test.mjs",
+      "test": "voice preview: timeout leaves a clear retry action instead of permanent loading",
+      "status": "passed",
+      "durationMs": 1334.241959
+    }
+  ],
+  "boundary": "映射能力测试；仅当前运行阶段有效。未调用真实云模型，不证明所有程序路径无误。HTTP/WS/浏览器及模型fixture具体边界见每条能力。"
+}

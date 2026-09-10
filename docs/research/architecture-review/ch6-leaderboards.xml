@@ -1,0 +1,42 @@
+<table>
+<colgroup><col width="100"/><col width="360"/><col width="340"/></colgroup>
+<thead>
+<tr>
+<th background-color="light-gray" vertical-align="top"><p>层</p></th>
+<th background-color="light-gray" vertical-align="top"><p>权威榜</p></th>
+<th background-color="light-gray" vertical-align="top"><p>结论</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td vertical-align="top"><p>开源 ASR</p></td>
+<td vertical-align="top"><p><a href="https://huggingface.co/spaces/hf-audio/open_asr_leaderboard">Open ASR Leaderboard</a></p></td>
+<td vertical-align="top"><p>公开集 WER。不测中文方言，不测流式对话。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>流式 STT</p></td>
+<td vertical-align="top"><p><a href="https://artificialanalysis.ai/speech-to-text">Artificial Analysis STT</a></p></td>
+<td vertical-align="top"><p>云端 API 的 WER 与延迟。不是开源权重榜。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>TTS</p></td>
+<td vertical-align="top"><p><a href="https://artificialanalysis.ai/text-to-speech/leaderboard/provider-voice">AA Speech Arena</a></p></td>
+<td vertical-align="top"><p>盲听 Elo。不是字错率，不是中文专用。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>实时语音</p></td>
+<td vertical-align="top"><p><a href="https://artificialanalysis.ai/speech-to-speech">AA Speech-to-Speech</a></p></td>
+<td vertical-align="top"><p>焊死模型。不能给级联拆件打分。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>VAD</p></td>
+<td vertical-align="top"><p>无</p></td>
+<td vertical-align="top"><p>没有对等公开榜。fsmn-vad / Silero / Smart Turn 是实现。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>目录</p></td>
+<td vertical-align="top"><p><a href="https://voicebenchmarks.com/">voicebenchmarks.com</a></p></td>
+<td vertical-align="top"><p>目录，不是跑分。</p></td>
+</tr>
+</tbody>
+</table>

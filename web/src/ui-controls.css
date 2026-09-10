@@ -1,0 +1,138 @@
+/* Final control layer. Component layout stays in its existing stylesheet.
+ * Explicit structural exclusions retain their own geometry and visual treatment.
+ * :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) scopes this migration above legacy page selectors without forced declarations.
+ */
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .composer-attach, .composer-send, [role="tab"], [role="option"], [role="switch"])),
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  max-width: 100%;
+  padding: 0 var(--control-padding-inline);
+  border: var(--control-border-width) solid var(--color-border-strong);
+  border-radius: var(--control-radius);
+  background: var(--color-bg-raised);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--control-font-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--control-line-height);
+  letter-spacing: var(--letter-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--sm, .studio-quiet-button, .studio-icon-button, .overview-quiet, .studio-result-actions button) {
+  height: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .composer-attach, .composer-send, .permission-allow, .singing-submit) {
+  height: var(--control-height-primary);
+  min-height: var(--control-height-primary);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .permission-allow, .singing-submit) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-weight: var(--font-weight-semibold);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--icon, .studio-icon-button, .voice-icon-btn, .audio-ui-play) {
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding-inline: 0;
+  flex-shrink: 0;
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--danger, .danger, .permission-deny) {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+  background: var(--color-danger-muted);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .composer-attach, .composer-send, [role="tab"], [role="option"], [role="switch"])):hover:not(:disabled):not([aria-disabled="true"]),
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-button:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--color-control-hover);
+  border-color: var(--color-accent);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .permission-allow, .singing-submit):hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  color: var(--color-primary-ink);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, .ui-button):active:not(:disabled):not(.ui-structural-button) {
+  border-color: var(--color-focus-ring);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]), select, textarea:not(.ui-control--composer), .ui-control:not(.ui-control--composer)) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  padding: 0 var(--control-padding-inline);
+  border: var(--control-border-width) solid var(--color-border-strong);
+  border-radius: var(--control-radius);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--control-font-size);
+  line-height: var(--control-line-height);
+  box-shadow: none;
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) textarea:not(.ui-control--composer) {
+  height: auto;
+  min-height: var(--control-textarea-min-height);
+  padding-block: var(--space-2);
+  line-height: var(--line-body);
+  resize: vertical;
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(input, textarea)::placeholder { color: var(--color-text-tertiary); opacity: 1; }
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(input, select, textarea:not(.ui-control--composer)):hover:not(:disabled) { border-color: var(--color-accent); }
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: var(--control-focus-width) solid var(--color-focus-ring);
+  outline-offset: var(--control-focus-offset);
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, input, select, textarea):disabled,
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button, button)[aria-disabled="true"] {
+  opacity: var(--control-disabled-opacity);
+  cursor: not-allowed;
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, .ui-button)[aria-busy="true"] { cursor: progress; }
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(input, select, textarea)[aria-invalid="true"],
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-control[data-state="error"] { border-color: var(--color-danger); }
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-control, .ui-button)[data-state="success"] { border-color: var(--color-success); }
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, input, select, textarea, .ui-button) { transition: none; }
+}
+
+/* Multiline controls retain the space their task requires. */
+:is(#root, [role="dialog"], [role="alertdialog"]) textarea.studio-script-editor {
+  min-height: var(--control-editor-min-height);
+}
+:is(#root, [role="dialog"], [role="alertdialog"]) .composer-row textarea,
+:is(#root, [role="dialog"], [role="alertdialog"]) textarea.ui-control--composer {
+  height: auto;
+  min-height: var(--control-composer-min-height);
+  max-height: var(--control-composer-max-height);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+}
+:is(#root, [role="dialog"], [role="alertdialog"]) .composer-row textarea:hover:not(:disabled),
+:is(#root, [role="dialog"], [role="alertdialog"]) textarea.ui-control--composer:hover:not(:disabled) {
+  border-color: transparent;
+}
+:is(#root, [role="dialog"], [role="alertdialog"]) .multimodal-composer :is(textarea, .composer-attach, .composer-send):focus-visible {
+  outline: none;
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:is([aria-pressed="true"], [data-state="checked"], .active):not(.ui-structural-button, .rail-item) {
+  background: var(--color-accent-muted);
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}

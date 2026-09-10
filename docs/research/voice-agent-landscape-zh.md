@@ -1,6 +1,6 @@
 # 微软与国内实时语音 Agent 建设参考
 
-更新时间：2026-08-30
+更新时间：2026-09-10
 
 ## 关键观察
 
@@ -48,7 +48,7 @@
 1. 把 `partial`、`final`、`audio.delta`、`audio.done`、`speech_started`、`speech_stopped` 纳入统一事件协议。
 2. 播放时用户说话必须立即停止当前音频；同时将会话中的 assistant 音频按实际播放进度截断，避免 Agent 记住“说完了但用户没听到”的内容。
 3. Web 端优先补 WebRTC 传输抽象；当前 WebSocket/PCM 保留为服务端、TUI 和调试 fallback。
-4. Echo cancellation、noise suppression、VAD 参数进入能力协商，而不是散落在 provider 配置里。
+4. Echo cancellation、noise suppression、VAD 参数进入能力协商，而不是散落在 provider 配置里。2026-09 阿里通义补齐 ModelScope 前端七件套（ZipEnhancer / DFSMN ANS / FRCRN / MossFormer2 / DFSMN AEC + 新发 JAEC 16k、FLASepformer）；选型细节见 `docs/product/voice-model-selection.zh.md`。macOS 默认仍走 CoreAudio AEC，这些模型只作可选对照，未接入不等于可用。
 
 ### P1：Agent 与语音解耦
 

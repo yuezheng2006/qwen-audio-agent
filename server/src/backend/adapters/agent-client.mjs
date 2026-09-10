@@ -10,6 +10,8 @@ export class AgentClient {
     this.adapter = assertBackendPort(adapter, { name: 'AgentClient adapter' })
   }
 
+  setLocalResources(resources) { return this.adapter.setLocalResources?.(resources) === true }
+
   get protocol() {
     return this.adapter.protocol
   }
@@ -142,6 +144,7 @@ export const agent = {
         status: 'not_configured',
         code: 'NOT_CONFIGURED',
       },
+  setLocalResources: resources => config.agentProtocol ? requireAgent().setLocalResources(resources) : false,
   start: (options = {}) => requireAgent().start(options),
   submit: (work, options = {}) => requireAgent().submit(work, options),
   cancel: (taskId, options = {}) => requireAgent().cancel(taskId, options),

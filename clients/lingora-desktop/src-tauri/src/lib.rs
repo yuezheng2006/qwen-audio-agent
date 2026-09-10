@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::io::Write;
 use std::sync::{Mutex, OnceLock};
 use tauri::{Manager, RunEvent};
 
@@ -11,6 +12,18 @@ struct ClientInfo {
     protocol_version: &'static str,
     platform: &'static str,
     architecture: &'static str,
+    version: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+struct UpdateStatusPayload {
+    phase: String,
+    #[serde(rename = "currentVersion")]
+    current_version: String,
+    #[serde(rename = "updateVersion")]
+    update_version: String,
+    percent: u8,
+    message: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -145,7 +158,35 @@ fn client_info() -> ClientInfo {
         protocol_version: "1",
         platform: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
+        version: env!("CARGO_PKG_VERSION"),
     }
+}
+
+fn update_status_payload(phase: &str, message: &str) -> UpdateStatusPayload {
+    UpdateStatusPayload {
+        phase: phase.to_string(),
+        current_version: env!("CARGO_PKG_VERSION").to_string(),
+        update_version: String::new(),
+        percent: 0,
+        message: message.to_string(),
+    }
+}
+
+#[tauri::command]
+fn updater_status() -> UpdateStatusPayload {
+    update_status_payload("idle", "")
+}
+
+#[tauri::command]
+fn updater_check() -> UpdateStatusPayload {
+    // Tauri shell has no updater plugin / signing channel yet.
+    // Keep the Settings flow real: check runs, result is honest, install is refused.
+    update_status_payload("error", "当前构建尚未配置自动更新通道")
+}
+
+#[tauri::command]
+fn updater_install() -> Result<UpdateStatusPayload, String> {
+    Err("没有已下载的更新可安装".into())
 }
 
 #[tauri::command]
@@ -239,16 +280,105 @@ async fn gateway_stop(
     result
 }
 
+fn desktop_environment(app: &tauri::AppHandle, settings: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    let root = runtime_root(Some(app));
+    let mut command = Command::new(node_binary(&root));
+    command.current_dir(&root).arg(root.join("scripts/lingora-environment.mjs"))
+        .arg(if settings.is_some() { "configure" } else { "status" })
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn().map_err(|_| "本机运行环境未就绪，请重新安装客户端".to_string())?;
+    if let Some(settings) = settings {
+        child.stdin.take().ok_or("无法保存配置")?.write_all(settings.to_string().as_bytes()).map_err(|_| "无法保存配置")?;
+    } else { drop(child.stdin.take()); }
+    let output = child.wait_with_output().map_err(|_| "环境检查失败")?;
+    if !output.status.success() { return Err("环境检查失败，请检查配置目录权限".into()); }
+    serde_json::from_slice(&output.stdout).map_err(|_| "无法解析环境检查结果".into())
+}
+
+#[tauri::command]
+async fn environment_status(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || desktop_environment(&app, None)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn configure_services(app: tauri::AppHandle, settings: serde_json::Value) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || desktop_environment(&app, Some(settings))).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn local_synthesize(app: tauri::AppHandle, text: String) -> Result<Vec<u8>, String> {
+    if !cfg!(target_os = "macos") { return Err("当前平台尚未内置系统朗读引擎".into()); }
+    if text.trim().is_empty() || text.chars().count() > 10000 { return Err("请输入 1–10000 字的文稿".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+        let id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+        let file = directory.join(format!("speech-{}-{}.wav", std::process::id(), id));
+        let voices = Command::new("/usr/bin/say").args(["-v", "?"]).output().map_err(|_| "无法检查系统语音")?;
+        let listing = String::from_utf8_lossy(&voices.stdout);
+        let voice = listing.lines().find(|line| line.contains("zh_CN")).and_then(|line| line.split_whitespace().next()).ok_or("未安装中文系统音色，请在 macOS 辅助功能的朗读设置中下载中文音色")?;
+        let result = (|| {
+            let mut child = Command::new("/usr/bin/say").args(["-v", voice, "--file-format=WAVE", "--data-format=LEI16@24000", "-f", "-"])
+                .arg("-o").arg(&file).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|_| "系统朗读启动失败")?;
+            child.stdin.take().ok_or("无法读取文稿")?.write_all(text.as_bytes()).map_err(|_| "无法读取文稿")?;
+            if !child.wait().map_err(|_| "系统朗读失败")?.success() { return Err("系统朗读失败，请检查中文音色".to_string()); }
+            std::fs::read(&file).map_err(|_| "无法读取生成音频".to_string())
+        })();
+        let _ = std::fs::remove_file(file);
+        result
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn choose_local_resource(kind: String) -> Result<Option<String>, String> {
+    if kind != "file" && kind != "directory" { return Err("不支持的资源类型".into()); }
+    if !cfg!(target_os = "macos") { return Err("此平台请填写资源完整路径".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let script = if kind == "directory" {
+            "POSIX path of (choose folder with prompt \"选择允许聆界读取的文件夹\")"
+        } else {
+            "POSIX path of (choose file with prompt \"选择允许聆界读取的文件\")"
+        };
+        let output = Command::new("/usr/bin/osascript").args(["-e", script]).output()
+            .map_err(|_| "无法打开文件选择器".to_string())?;
+        if !output.status.success() {
+            if String::from_utf8_lossy(&output.stderr).contains("-128") { return Ok(None); }
+            return Err("无法打开文件选择器，请填写完整路径".into());
+        }
+        let path = String::from_utf8_lossy(&output.stdout).trim_end_matches(['\r', '\n']).to_string();
+        if path.is_empty() { Ok(None) } else { Ok(Some(path)) }
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             client_info,
+            updater_status,
+            updater_check,
+            updater_install,
             gateway_health,
             gateway_start,
-            gateway_stop
+            gateway_stop,
+            environment_status,
+            configure_services,
+            local_synthesize,
+            choose_local_resource
         ])
         .setup(|app| {
+            let state_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&state_dir)?;
+            std::env::set_var("LINGORA_RUN_DIR", state_dir.join("run"));
+            std::env::set_var("QWEN_AUDIO_AGENT_DESKTOP", "1");
+            let root = runtime_root(Some(app.handle()));
+            for (key, name) in [("FFMPEG_BIN", "ffmpeg"), ("FFPROBE_BIN", "ffprobe")] {
+                let binary = root.join(name);
+                if binary.is_file() { std::env::set_var(key, binary); }
+            }
+            let mut paths = vec![root];
+            if let Some(path) = std::env::var_os("PATH") { paths.extend(std::env::split_paths(&path)); }
+            if let Ok(path) = std::env::join_paths(paths) { std::env::set_var("PATH", path); }
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()

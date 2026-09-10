@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { SPEECH_MODEL_CATALOG } from '../src/speech-model-catalog.js'
+import { selectModels } from '../src/model-selection-guide.js'
+
+test('dialect recognition and dialect synthesis are separate selections', () => {
+  const recognition = selectModels(SPEECH_MODEL_CATALOG, { scenario: 'dialect-asr' })
+  assert(recognition.some(model => model.id === 'asr:qwen3'))
+  assert(recognition.every(model => model.category === 'asr'))
+  const synthesis = selectModels(SPEECH_MODEL_CATALOG, { scenario: 'dialect-tts' })
+  assert(synthesis.some(model => model.id === 'tts:qwen3-local'))
+  assert(synthesis.every(model => model.category === 'tts'))
+})
+
+test('Audio8 deployment formats are searchable variants, not duplicate models', () => {
+  const all = selectModels(SPEECH_MODEL_CATALOG, { category: 'asr', query: 'Audio8/' })
+  assert.equal(all.filter(model => model.category === 'asr').length, 3)
+  assert.equal(all.filter(model => model.category === 'audio').length, 2)
+  const ane = selectModels(SPEECH_MODEL_CATALOG, { query: '  ios ane  ' })
+  assert.equal(ane.length, 1)
+  assert.equal(ane[0].id, 'asr:audio8-01')
+  assert.equal(ane[0].integrated, false)
+})
+
+test('scene, category and text filters intersect without promoting candidates', () => {
+  assert.equal(selectModels(SPEECH_MODEL_CATALOG, { category: 'tts', scenario: 'dialect-asr' }).length, 0)
+  const mlx = selectModels(SPEECH_MODEL_CATALOG, { category: 'llm', scenario: 'edge', query: 'MLX' })
+  assert.equal(mlx.length, 1)
+  assert.equal(mlx[0].integrated, false)
+  assert(!selectModels(SPEECH_MODEL_CATALOG, { scenario: 'realtime' }).some(model => model.id === 'asr:whisper'))
+})
+
+test('voice memory and audiobook workflow do not duplicate speech models', () => {
+  assert.equal(SPEECH_MODEL_CATALOG.find(model => model.id === 'memory:voicemem').category, 'memory')
+  assert.equal(SPEECH_MODEL_CATALOG.find(model => model.id === 'workflow:audiobook').category, 'workflow')
+  assert.equal(new Set(SPEECH_MODEL_CATALOG.map(model => model.id)).size, SPEECH_MODEL_CATALOG.length)
+  for (const model of SPEECH_MODEL_CATALOG) {
+    assert(model.realtime && model.deployment && model.dialect && model.limitation && model.evidence, model.id)
+  }
+})
+
+
+test('unified audio models keep one identity across ASR and TTS filters', () => {
+  const asr = selectModels(SPEECH_MODEL_CATALOG, { category: 'asr', query: 'GPA-v1.5' })
+  const tts = selectModels(SPEECH_MODEL_CATALOG, { category: 'tts', query: 'GPA-v1.5' })
+  assert.equal(asr.length, 1)
+  assert.equal(tts.length, 1)
+  assert.equal(asr[0], tts[0])
+  assert.equal(asr[0].category, 'audio')
+})

@@ -7,6 +7,22 @@ const segments = [
   { id: 's2', speakerId: 'speaker_1', startMs: 1400, endMs: 2400, targetText: '大家好' },
 ]
 
+test('segment synthesis options cannot replace task output paths or segment text', async () => {
+  const calls = []
+  const adapter = createSegmentSynthesisAdapter({ synthesize: async input => {
+    calls.push(input)
+    return input.outputRef
+  } })
+  await adapter.synthesizeSegments({
+    segments, voiceProfileId: 'voice_personal', outputDir: '/task/isolated',
+    outputRef: '/other/task.wav', text: 'replacement', segment: { id: 'wrong' }, speed: 1.2,
+  })
+  assert.deepEqual(calls.map(input => input.outputRef), ['/task/isolated/synth-1.wav', '/task/isolated/synth-2.wav'])
+  assert.deepEqual(calls.map(input => input.text), ['你好', '大家好'])
+  assert.deepEqual(calls.map(input => input.segment.id), ['s1', 's2'])
+  assert.equal(calls[0].speed, 1.2)
+})
+
 test('segment synthesis sends each text with the selected voice profile', async () => {
   const calls = []
   const adapter = createSegmentSynthesisAdapter({

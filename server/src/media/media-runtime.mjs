@@ -1,3 +1,4 @@
+import { createAutoSubsTranscriptionAdapter } from './autosubs-transcription.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -38,19 +39,22 @@ function pcm16ToWav(pcm, sampleRate = 24_000) {
   return Buffer.concat([header, data])
 }
 
-function wavPcmDurationMs(wav, fallback = 1_000) {
-  if (!Buffer.isBuffer(wav) || wav.length < 44) return fallback
-  const rate = wav.readUInt32LE(24)
-  const channels = wav.readUInt16LE(22)
-  const bits = wav.readUInt16LE(34)
-  const dataSize = wav.readUInt32LE(40)
-  if (!rate || !channels || !bits) return fallback
-  return Math.max(1, Math.round(dataSize / (rate * channels * (bits / 8)) * 1_000))
-}
-
-function extractPcm(wav) {
-  if (!Buffer.isBuffer(wav) || wav.length <= 44) throw new Error('提取的音频 WAV 无有效 PCM 数据')
-  return wav.subarray(44)
+function readWav(wav) {
+  if (!Buffer.isBuffer(wav) || wav.length < 12 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error('提取的音频不是有效 WAV 文件')
+  }
+  let format, pcm
+  for (let offset = 12; offset + 8 <= wav.length;) {
+    const name = wav.toString('ascii', offset, offset + 4)
+    const size = wav.readUInt32LE(offset + 4)
+    const start = offset + 8
+    if (start + size > wav.length) throw new Error('WAV 音频数据不完整')
+    if (name === 'fmt ' && size >= 16) format = { codec: wav.readUInt16LE(start), channels: wav.readUInt16LE(start + 2), rate: wav.readUInt32LE(start + 4), bits: wav.readUInt16LE(start + 14) }
+    if (name === 'data') pcm = wav.subarray(start, start + size)
+    offset = start + size + (size % 2)
+  }
+  if (!format || format.codec !== 1 || format.channels !== 1 || format.bits !== 16 || !format.rate || !pcm?.length) throw new Error('转录需要单声道 PCM16 WAV 音频')
+  return { pcm, durationMs: Math.max(1, Math.round(pcm.length / (format.rate * 2) * 1000)) }
 }
 
 function parseTranslation(text, count) {
@@ -78,16 +82,29 @@ export function createDefaultMediaRuntime({
   const audioCompose = createMediaAudioComposeAdapter({ runCommand: commandRunner })
   const remux = createMediaRemuxAdapter({ runCommand: commandRunner })
 
-  const transcription = createAlignedTranscriptionAdapter({
+  const configuredTranscription = createAlignedTranscriptionAdapter({
     provider: cascade.stt.provider,
-    transcribe: async ({ audioRef, language }) => {
-      const wav = await readFile(audioRef)
+    transcribe: async ({ audioRef, language, signal }) => {
+      signal?.throwIfAborted()
+      const wav = await readFile(audioRef, { signal })
+      signal?.throwIfAborted()
       const recognizer = createRecognizerImpl(cascade, { fetchImpl })
-      await recognizer.start()
+      const audio = readWav(wav)
+      const stop = () => { try { recognizer.abort() } catch { /* cleanup must not hide cancellation */ } }
+      let onAbort
+      const cancelled = new Promise((_, reject) => {
+        onAbort = () => { stop(); reject(signal.reason || new DOMException('转录已取消', 'AbortError')) }
+      })
+      signal?.addEventListener('abort', onAbort, { once: true })
       try {
-        recognizer.sendAudio(extractPcm(wav))
-        const text = await recognizer.finish()
-        const durationMs = wavPcmDurationMs(wav)
+        signal?.throwIfAborted()
+        const started = Promise.resolve().then(() => { signal?.throwIfAborted(); return recognizer.start() }).then(() => { if (signal?.aborted) { stop(); signal.throwIfAborted() } })
+        await Promise.race([started, cancelled])
+        signal?.throwIfAborted()
+        recognizer.sendAudio(audio.pcm)
+        const text = await Promise.race([Promise.resolve().then(() => { signal?.throwIfAborted(); return recognizer.finish() }), cancelled])
+        signal?.throwIfAborted()
+        const durationMs = audio.durationMs
         const detectedLanguage = clean(recognizer.lastResult?.language)
         return {
           language: language && language !== 'auto'
@@ -98,10 +115,17 @@ export function createDefaultMediaRuntime({
             : [{ id: 'segment_1', startMs: 0, endMs: durationMs, text }],
         }
       } finally {
-        recognizer.abort()
+        signal?.removeEventListener('abort', onAbort)
+        stop()
       }
     },
   })
+
+  const autoSubs = createAutoSubsTranscriptionAdapter()
+  const transcription = { transcribeAligned: options => {
+    if (options.provider && !['configured', 'autosubs'].includes(options.provider)) throw new Error('不支持的转录引擎')
+    return (options.provider === 'autosubs' ? autoSubs : configuredTranscription).transcribeAligned(options)
+  } }
 
   const translation = createSegmentTranslationAdapter({
     provider: 'cascade-llm',
@@ -121,16 +145,21 @@ export function createDefaultMediaRuntime({
     provider: cascade.tts.provider,
     synthesize: async ({ segment, voiceProfileId, outputRef, ownerId = 'local', ttsProvider, ttsVoice, ttsModel }) => {
       const profileResult = voiceStudioService?.list(ownerId)
-      const profile = profileResult?.profiles?.find(item => item.id === voiceProfileId)
-      const voice = clean(profile?.remote_voice_id || profile?.remoteVoiceId)
+      const profiles = [...(profileResult?.profiles || []), ...(ownerId === 'user_personal' ? voiceStudioService?.list('local')?.profiles || [] : [])]
+      const profile = profiles.find(item => item.id === voiceProfileId)
+      const nativeDefault = voiceProfileId === 'system-default' && ttsProvider === 'macos-say'
+      if (!nativeDefault && !profile) throw new Error('所选声音不存在，请刷新声音库')
+      if (profile && !['ready', 'confirmed'].includes(profile.status)) throw new Error('所选音色尚未就绪，请先完成创建或审核')
+      if (profile && ttsProvider && ttsProvider !== profile.provider) throw new Error('所选音色与配音引擎不匹配')
+      const voice = nativeDefault ? 'auto' : clean(profile?.remote_voice_id || profile?.remoteVoiceId || profile?.remoteId)
       if (!voice) throw new Error('所选声音没有可用的远程或本地 voice ID')
       const chunks = []
       const profileConfig = {
         ...cascade,
         tts: {
           ...cascade.tts,
-          provider: clean(ttsProvider, profile.provider || cascade.tts.provider),
-          model: clean(ttsModel, profile.targetModel || cascade.tts.model),
+          provider: clean(ttsProvider, profile?.provider || cascade.tts.provider),
+          model: clean(ttsModel, profile?.targetModel || profile?.target_model || cascade.tts.model),
           voice: clean(ttsVoice, voice),
         },
       }
@@ -138,8 +167,8 @@ export function createDefaultMediaRuntime({
         onAudio: chunk => chunks.push(Buffer.from(chunk)),
         runCommand: commandRunner,
       })
-      await synthesizer.start()
       try {
+        await synthesizer.start()
         synthesizer.sendText(segment.targetText || segment.text)
         await synthesizer.finish()
       } finally {

@@ -1,0 +1,18 @@
+<h1>技术路线：按场景选，不按名字堆</h1>
+<p>先选运行位置，再选对话组织方式。本机音频运行层可以为级联提供识别与合成；它与“级联”不是两套互斥方案。两种选择最终都接回同一网关。</p>
+<img path="@./docs/assets/lingora-architecture-2026-09/04-technology-choices.png" caption="运行位置与对话组织是两个维度；任务、权限、记忆仍由同一网关连接。"/>
+<table><thead><tr><th><p>场景</p></th><th><p>优先路线</p></th><th><p>关注点</p></th></tr></thead><tbody>
+<tr><td><p>中文实时对话</p></td><td><p>中文识别 + 增量合成，或原生实时音频</p></td><td><p>首字、首音、打断与噪声下表现</p></td></tr>
+<tr><td><p>方言与定制音色</p></td><td><p>可拆换的识别、推理、合成</p></td><td><p>分别验证方言覆盖与音色质量</p></td></tr>
+<tr><td><p>会议与字幕</p></td><td><p>长音频识别 + 对齐</p></td><td><p>时间戳与说话人分离是不同能力</p></td></tr>
+<tr><td><p>故事与整书</p></td><td><p>角色音色 + 分章任务 + 可恢复产物</p></td><td><p>优先表现力、长文一致性与恢复</p></td></tr>
+<tr><td><p>离线与隐私</p></td><td><p>本地识别 + 本地推理 + 本地合成</p></td><td><p>三段本地且资源已缓存，才能离线</p></td></tr>
+<tr><td><p>低配置、强推理</p></td><td><p>本地听说 + 云端推理</p></td><td><p>音频可留本机，转写与资料仍可能出机</p></td></tr>
+</tbody></table>
+<h2>本机音频运行层：MLX Audio</h2>
+<p><a href="https://x.com/berryxia/status/2063301957385867652">原帖</a>介绍的是 <a href="https://github.com/Blaizzy/mlx-audio/releases/tag/v0.4.4">MLX Audio v0.4.4 发布</a>：扩展识别、合成、语音检测与音频服务能力。它适合为 Apple Silicon 提供本机听说能力；模型加载、许可、内存和具体流式行为仍需分别验证。它不替代任务执行、权限和长期记忆。</p>
+<h2>实时流水线参考：Hugging Face Speech-to-Speech</h2>
+<img path="@./docs/assets/lingora-architecture-2026-09/05-core-speech-pipeline.png" caption="目标机制参考：理解是前台短推理；各段通过队列传递并按轮取消。实际是否增量输出取决于适配器。"/>
+<p><a href="https://github.com/huggingface/speech-to-speech">Speech-to-Speech</a>的特点是可替换流水线、独立线程与队列、按代次取消旧输出，以及预测话轮的修订机制。它适合借鉴级联和多客户端接口。聆界应沿用已有的轮次与取消控制，逐项对照改进。</p>
+<p>中文场景需要另选适用的识别模块；“整句生成后切块播放”不能算真增量合成。其 Realtime 接口覆盖核心事件子集，也不意味着完整协议等价或已经验收全双工。</p>
+<p><b>建议次序：</b>先用独立本机音频服务验证识别、合成与资源占用，再验证流式与取消，最后接入模型管理和安装流程。本次两项都是已核对的技术候选，尚未安装权重或接通服务。</p>

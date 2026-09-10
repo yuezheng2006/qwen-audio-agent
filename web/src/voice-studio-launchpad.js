@@ -11,10 +11,11 @@ export const VOICE_STUDIO_TILES = VOICE_WORKFLOWS.map(workflow => ({
 }))
 
 export function defaultVoiceStudioView() {
-  return 'launchpad'
+  return 'overview'
 }
 
 export function resolveVoiceStudioView(requested) {
-  const allowed = new Set(['launchpad', 'gallery', 'clone', 'stories', 'dub', 'catalogue'])
-  return allowed.has(requested) ? requested : 'launchpad'
+  if (requested === 'environment') return 'catalogue'
+  const allowed = new Set(['overview', 'launchpad', 'gallery', 'design', 'clone', 'stories', 'dub', 'reading', 'transcribe', 'singing', 'catalogue'])
+  return allowed.has(requested) ? requested : 'overview'
 }

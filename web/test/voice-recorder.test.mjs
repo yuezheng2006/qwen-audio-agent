@@ -51,3 +51,28 @@ test('encodeWav emits a clipped PCM16 mono wav', async () => {
   assert.equal(new DataView(bytes.buffer).getUint32(40, true), 4)
 })
 
+test('decodeAudioClip converts source audio into WAV and closes its context', async () => {
+  const { decodeAudioClip } = await import('../src/voice-recorder.js')
+  let closed = false
+  class Context {
+    async decodeAudioData() {
+      return { sampleRate: 4, length: 4, duration: 1, numberOfChannels: 1, getChannelData: () => new Float32Array(4) }
+    }
+    async close() { closed = true }
+  }
+  const wav = await decodeAudioClip(new Blob(['source'], { type: 'audio/webm' }), 0, .5, Context)
+  assert.equal(wav.type, 'audio/wav')
+  assert.equal(wav.size, 48)
+  assert.equal(closed, true)
+})
+
+test('decodeAudioClip closes its context when decoding fails', async () => {
+  const { decodeAudioClip } = await import('../src/voice-recorder.js')
+  let closed = false
+  class Context {
+    async decodeAudioData() { throw new Error('invalid audio') }
+    async close() { closed = true }
+  }
+  await assert.rejects(decodeAudioClip(new Blob(['bad']), 0, 1, Context), /invalid audio/)
+  assert.equal(closed, true)
+})

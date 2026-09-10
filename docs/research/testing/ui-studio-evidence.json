@@ -1,0 +1,108 @@
+[
+  {
+    "tab": "工作台",
+    "integration": [
+      {
+        "file": "web/integration/audit.test.mjs",
+        "test": "client layout: nine tabs fit six widths and retain workbench and story state"
+      }
+    ],
+    "boundary": "生成接口模拟；文稿导入、收藏与历史保留。"
+  },
+  {
+    "tab": "声音库",
+    "integration": [
+      {
+        "file": "web/integration/voice-library.test.mjs",
+        "test": "voice preview native transport: cached media and download target the gateway instead of the app origin"
+      },
+      {
+        "file": "web/integration/voice-library.test.mjs",
+        "test": "voice preview: loading can be cancelled or switched, playback errors surface and retry does not lock selection"
+      }
+    ],
+    "boundary": "隔离供应商；Chromium/WebKit真实WAV试听/下载，原生分支WebAudio；不是打包宿主人工验收。"
+  },
+  {
+    "tab": "声音设计",
+    "integration": [
+      {
+        "file": "web/integration/design.test.mjs",
+        "test": "studio design: approval gates workbench use and shares the created voice with library"
+      }
+    ],
+    "boundary": "草稿不可用，审核通过后关联正确profile与远端voice。"
+  },
+  {
+    "tab": "声音克隆",
+    "integration": [
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "native clone sample decodes locally and stops Web Audio when leaving clone"
+      },
+      {
+        "file": "web/integration/design-clone-lifecycle.test.mjs",
+        "test": "clone upload rejects empty audio before it becomes an applicable sample"
+      }
+    ],
+    "boundary": "样本校验、原生分支播放清理；云端克隆用隔离服务测试，不验证相似度。"
+  },
+  {
+    "tab": "故事",
+    "integration": [
+      {
+        "file": "web/integration/audit.test.mjs",
+        "test": "client layout: nine tabs fit six widths and retain workbench and story state"
+      }
+    ],
+    "boundary": "角色输入焦点与段落增加、切页保留；语音服务由服务集成测试覆盖。"
+  },
+  {
+    "tab": "有声读物",
+    "integration": [
+      {
+        "file": "web/integration/reading.test.mjs",
+        "test": "studio reading: import, chapter playback, completion and late-response cancellation"
+      },
+      {
+        "file": "web/integration/reading.test.mjs",
+        "test": "studio reading: native playback selects Web Audio and stops without completing the chapter"
+      }
+    ],
+    "boundary": "导入、章节播放、ended完成写入及离页迟到响应取消。"
+  },
+  {
+    "tab": "音频转录",
+    "integration": [
+      {
+        "file": "web/integration/transcription.test.mjs",
+        "test": "studio transcription: upload, poll, export TXT and SRT, retain results and recover failure"
+      }
+    ],
+    "boundary": "文件格式、Unicode上传、轮询、下载、失败恢复。"
+  },
+  {
+    "tab": "视频配音",
+    "integration": [
+      {
+        "file": "web/integration/media-providers.test.mjs",
+        "test": "studio dubbing: provider selection excludes incompatible and draft voices"
+      },
+      {
+        "file": "web/integration/media-providers.test.mjs",
+        "test": "studio dubbing: result fetch recovers and exports a local blob instead of relative API media URLs"
+      }
+    ],
+    "boundary": "本机/云端切换、过滤不兼容及草稿音色，请求正确provider。"
+  },
+  {
+    "tab": "模型与配置",
+    "integration": [
+      {
+        "file": "web/integration/find-models.test.mjs",
+        "test": "model catalogue: intersect scenarios and categories, group variants, expose limitations"
+      }
+    ],
+    "boundary": "模型筛选与分组参数、许可、硬件限制。"
+  }
+]

@@ -48,8 +48,8 @@ export const VOICE_WORKFLOWS = Object.freeze([
   }),
   defineVoiceWorkflow({
     id: 'voice-design', title: '声音设计',
-    description: '描述式生成音色', status: 'planned',
-    capabilities: ['speech.design'],
+    description: '用文字描述创建声音，审核后加入声音库', status: 'live',
+    capabilities: ['speech.design'], view: 'design',
   }),
   defineVoiceWorkflow({
     id: 'video-dubbing', title: '视频配音',
@@ -57,14 +57,24 @@ export const VOICE_WORKFLOWS = Object.freeze([
     capabilities: ['speech.transcribe', 'speech.synthesize'], view: 'dub',
   }),
   defineVoiceWorkflow({
-    id: 'audiobook', title: '朗读一本书',
+    id: 'audio-transcription', title: '转录与字幕',
+    description: '识别音视频，校对字幕并导出', status: 'live',
+    capabilities: ['speech.transcribe'], view: 'transcribe',
+  }),
+  defineVoiceWorkflow({
+    id: 'audiobook', title: '有声读物',
     description: '导入书籍，用选定的声音朗读', status: 'live',
-    capabilities: ['speech.synthesize'], jump: 'reading',
+    capabilities: ['speech.synthesize'], view: 'reading',
   }),
   defineVoiceWorkflow({
     id: 'multi-voice-story', title: '故事模式',
     description: '多角色配音', status: 'live', view: 'stories',
     capabilities: ['speech.synthesize', 'voice.profile.select'],
+  }),
+  defineVoiceWorkflow({
+    id: 'song-creation', title: '歌曲创作',
+    description: '根据歌词生成歌曲，或转换演唱音色', status: 'live', view: 'singing',
+    capabilities: ['music.generate', 'singing.convert'],
   }),
   defineVoiceWorkflow({
     id: 'dictation', title: '听写',

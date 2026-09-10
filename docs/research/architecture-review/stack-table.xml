@@ -1,0 +1,47 @@
+<table>
+<colgroup><col width="140"/><col width="260"/><col width="400"/></colgroup>
+<thead>
+<tr>
+<th background-color="light-gray" vertical-align="top"><p>能力</p></th>
+<th background-color="light-gray" vertical-align="top"><p>当前默认</p></th>
+<th background-color="light-gray" vertical-align="top"><p>结论</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td vertical-align="top"><p>实时对话</p></td>
+<td vertical-align="top"><p>Qwen Audio 3.0 Realtime Plus</p></td>
+<td vertical-align="top"><p>开箱连续对话。不能拆成独立 ASR / TTS。豆包实时、MiMo-Audio 作对照。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>ASR</p></td>
+<td vertical-align="top"><p>Qwen ASR Flash Streaming</p></td>
+<td vertical-align="top"><p>级联默认。工业套件对照 <a href="https://github.com/modelscope/FunASR">FunASR</a>（SenseVoice / Fun-ASR-Nano / Paraformer 流式 + fsmn-vad）。方言 / 噪声对照 <a href="https://huggingface.co/HojoAI/Hojo-ASR-Multi-V1">Hojo-ASR-Multi-V1</a>、FireRed、<a href="https://github.com/XiaomiMiMo/MiMo-V2.5-ASR">MiMo-V2.5-ASR</a>。流式+说话人对照 Muse（API）、<a href="https://github.com/Soul-AILab/SoulX-Transcriber">SoulX-Transcriber</a>。离线用 faster-whisper。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>推理</p></td>
+<td vertical-align="top"><p>Qwen Flash</p></td>
+<td vertical-align="top"><p>级联前台脑。重活交给后台 Agent。本地脑候选 MiniCPM5-2B，未接入。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>TTS</p></td>
+<td vertical-align="top"><p>Qwen TTS Flash</p></td>
+<td vertical-align="top"><p>级联 / 工作室默认。开源对照 <a href="https://github.com/OpenBMB/VoxCPM">VoxCPM2</a>、<a href="https://github.com/resemble-ai/chatterbox">Chatterbox Turbo</a>、<a href="https://github.com/index-tts/index-tts">IndexTTS 2.5</a>、<a href="https://github.com/FireRedTeam/FireRedTTS2">FireRedTTS2</a>（长音频）、<a href="https://github.com/FireRedTeam/FireRedTTS3">FireRedTTS3</a> / <a href="https://github.com/studio-dots-ai/dots.tts">dots.tts</a>（LLM+DiT）、Fish S2.1、MiMo-V2.5-TTS。商用对照 MiniMax、豆包。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>轮次</p></td>
+<td vertical-align="top"><p>聆界打断状态机</p></td>
+<td vertical-align="top"><p>清队列、墓碑、拒迟到事件。对照 Moshi、<a href="https://github.com/Soul-AILab/SoulX-Duplug">SoulX-Duplug</a>（语义 VAD）。切段对照 FunASR fsmn-vad。打断仍走聆界状态机。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>极小端侧 TTS</p></td>
+<td vertical-align="top"><p><a href="https://github.com/Ampixa/sanoTTS">sanoTTS</a>（对照）</p></td>
+<td vertical-align="top"><p>约 294K 参数 / 337KB。只对照提示音，不进对话默认。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>不进默认</p></td>
+<td vertical-align="top"><p>豆包、MiniMax、Muse、MiMo、VoxCPM、Chatterbox、SoulX、Hojo、FunASR、dots.tts、FireRedTTS3、ElevenLabs</p></td>
+<td vertical-align="top"><p>方案选项。热门 ≠ 已接入。延迟、榜单、FPS 未本机复现。FlashTalk 是口播，不是 TTS。</p></td>
+</tr>
+</tbody>
+</table>

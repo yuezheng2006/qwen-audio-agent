@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from './i18n.js'
 import { apiUrl } from './app-paths.js'
 
@@ -21,7 +21,7 @@ function formatBytes(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-export default function DomainLibraryPanel({ onClose, getTask }) {
+export default function DomainLibraryPanel({ active = true, onClose, getTask, personas = [], onPersonaDraft }) {
   const [documents, setDocuments] = useState([])
   const [path, setPath] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,31 +31,46 @@ export default function DomainLibraryPanel({ onClose, getTask }) {
   const [converting, setConverting] = useState([])
   // 功能没开时给一句明确的说明，而不是让面板空着让人以为坏了
   const [disabled, setDisabled] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const request = useRef(null)
+  const visible = useRef(active)
+  visible.current = active
 
   const refresh = useCallback(async () => {
+    if (!visible.current) return
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setLoading(true)
+    setError('')
+    setDisabled(false)
     try {
-      const response = await fetch(apiUrl('domain'), { cache: 'no-store' })
-      if (response.status === 404) {
-        setDisabled(true)
-        return
-      }
+      const response = await fetch(apiUrl('domain'), { cache: 'no-store', signal: controller.signal })
+      if (controller.signal.aborted || !visible.current) return
+      if (response.status === 404) { setDisabled(true); return }
       if (!response.ok) throw new Error(String(response.status))
       const payload = await response.json()
-      setDocuments(Array.isArray(payload.documents) ? payload.documents : [])
-      setDisabled(false)
+      if (!controller.signal.aborted && visible.current) setDocuments(Array.isArray(payload.documents) ? payload.documents : [])
     } catch {
-      setError(t('读不到资料列表'))
+      if (!controller.signal.aborted && visible.current) setError('读不到资料列表')
+    } finally {
+      if (!controller.signal.aborted && visible.current) setLoading(false)
     }
   }, [])
 
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    if (active) refresh()
+    return () => request.current?.abort()
+  }, [active, refresh])
 
   // 轮询后台转换。转换完成时由服务端负责收录，所以这里只要刷新列表即可。
   useEffect(() => {
-    if (!converting.length) return undefined
+    if (!active || !converting.length) return undefined
+    let cancelled = false
     const timer = setInterval(async () => {
       for (const item of converting) {
         const task = await getTask?.(item.taskId).catch(() => null)
+        if (cancelled || !visible.current) return
         const status = task?.status
         if (!status || ['queued', 'running', 'delegated', 'finalizing'].includes(status)) {
           continue
@@ -69,8 +84,8 @@ export default function DomainLibraryPanel({ onClose, getTask }) {
         }
       }
     }, POLL_INTERVAL_MS)
-    return () => clearInterval(timer)
-  }, [converting, getTask, refresh])
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [active, converting, getTask, refresh])
 
   const submit = async event => {
     event.preventDefault()
@@ -131,12 +146,12 @@ export default function DomainLibraryPanel({ onClose, getTask }) {
     }
   }
 
-  return <aside className="domain-panel" aria-label={t('资料库')}>
-    <header>
-      <b>{t('资料库')}</b>
-      {onClose && <button type="button" onClick={onClose} aria-label={t('关闭')}>×</button>}
-    </header>
-
+  return <aside hidden={!active} className="domain-panel" aria-label={t('资料库')}>
+    <div className="library-heading"><div><span className="eyebrow">聆界 · 资料</span><h1>资料与人设</h1><p>管理参考资料，为当前对话选择合适的协作方式。</p></div>{onClose && <button type="button" onClick={onClose}>返回对话</button>}</div>
+    <section className="library-personas" aria-label="人设模板"><h2>人设模板</h2><p>仅填入对话草稿；发送后用于当前对话，不修改全局人设。</p><div>{personas.map(persona => <article key={persona.id}><h3>{persona.title}</h3><p>{persona.description}</p><button type="button" onClick={() => onPersonaDraft?.(persona.instruction)}>用于对话</button></article>)}</div></section>
+    <section className="library-documents" aria-label="参考资料"><div className="library-section-heading"><h2>参考资料</h2><button type="button" onClick={refresh}>{loading ? '重新加载' : '刷新资料'}</button></div>
+    {loading && <p role="status">正在读取资料…</p>}
+    {error && <p className="domain-error" role="alert">{error}<button type="button" onClick={refresh}>重试</button></p>}
     {disabled
       ? <p className="domain-hint">{t('资料库功能未开启。')}</p>
       : <>
@@ -156,7 +171,7 @@ export default function DomainLibraryPanel({ onClose, getTask }) {
           {t('支持 Markdown、txt 等文本；PDF、Word 会先交给后台提取文字。')}
         </p>
 
-        {error && <p className="domain-error" role="alert">{error}</p>}
+
         {notice && <p className="domain-notice">{notice}</p>}
 
         {converting.map(item => <div key={item.taskId} className="domain-item pending">
@@ -164,7 +179,7 @@ export default function DomainLibraryPanel({ onClose, getTask }) {
           <small>{t('正在提取文字…')}</small>
         </div>)}
 
-        {!documents.length && !converting.length && <p className="domain-hint">
+        {!loading && !error && !documents.length && !converting.length && <p className="domain-hint">
           {t('还没有资料。加进来之后，助手就知道该去查哪一份。')}
         </p>}
 
@@ -186,5 +201,6 @@ export default function DomainLibraryPanel({ onClose, getTask }) {
           </button>
         </div>)}
       </>}
+    </section>
   </aside>
 }

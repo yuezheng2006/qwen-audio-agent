@@ -1,0 +1,394 @@
+[
+  {
+    "id": "realtime.cascade",
+    "label": "语音级联与流式输出",
+    "unit": [
+      {
+        "file": "server/test/cascade-session-audio.test.mjs",
+        "test": "a spoken turn flows: speech events, transcript, then a model response"
+      },
+      {
+        "file": "server/test/cascade-llm-adapter.test.mjs",
+        "test": "assembles a tool call streamed across multiple chunks"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "loopback cascade carries PCM through real ASR, LLM and TTS transports"
+      }
+    ],
+    "boundary": "真实级联 WebSocket、VAD、生产 ASR/TTS 适配器和 LLM SSE 跨本地端口；供应商是受控协议服务器，未评价真实语音识别质量或云可用性。"
+  },
+  {
+    "id": "realtime.interrupt",
+    "label": "打断、取消与后续恢复",
+    "unit": [
+      {
+        "file": "server/test/cascade-cancel-late-audio.test.mjs",
+        "test": "late TTS audio after barge-in cancel is not emitted"
+      },
+      {
+        "file": "server/test/cascade-barge-in.test.mjs",
+        "test": "session cancels after sustained non-backchannel partial"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "loopback cancellation terminates active speech and permits a new response"
+      }
+    ],
+    "boundary": "集成显式 response.cancel、活动 TTS 连接与下一次文本回复；真人抢话/扬声器回声由单元场景覆盖，未做麦克风硬件端到端。"
+  },
+  {
+    "id": "agent.local",
+    "label": "本地 Agent 进程与会话",
+    "unit": [
+      {
+        "file": "server/test/acp-process-client.test.mjs",
+        "test": "keeps session object identity stable across re-registration"
+      },
+      {
+        "file": "server/test/agent-client-selection.test.mjs",
+        "test": "AgentClient owns exactly one injected backend instance"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "local Agent performs initialize, session, permission and streamed result over child stdio"
+      }
+    ],
+    "boundary": "生产 AcpProcessClient 启动隔离 Node 子进程，经真实 NDJSON 标准流协商会话、权限与流式消息；未启动 Claude Code/Codex 等真实付费后端，不代表全 Gateway 委派任务已端到端验收。"
+  },
+  {
+    "id": "agent.permissions",
+    "label": "权限归属与拒绝",
+    "unit": [
+      {
+        "file": "server/test/session-permission-policy.test.mjs",
+        "test": "keeps automatic permission scoped to one owner and frontend session"
+      },
+      {
+        "file": "server/test/task-authorization.test.mjs",
+        "test": "resolves authorization without mutating the pending request"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "local Agent performs initialize, session, permission and streamed result over child stdio"
+      },
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "local Agent permission rejection crosses child stdio without authorizing the tool"
+      }
+    ],
+    "boundary": "批准和拒绝均经进程协议往返，并核验 Session owner；工具执行为受控 fixture，不读写用户文件。"
+  },
+  {
+    "id": "memory.context",
+    "label": "当轮语音记忆",
+    "unit": [
+      {
+        "file": "server/test/voicemem-turn-context.test.mjs",
+        "test": "stale partial requests are cancelled and short partials do not query"
+      },
+      {
+        "file": "server/test/cascade-turn-context.test.mjs",
+        "test": "prefetches on partial and reuses the current-turn result without mutating instructions"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "VoiceMem uses loopback HTTP and keeps context scoped to the current turn"
+      }
+    ],
+    "boundary": "生产 VoiceMem 检索器使用真实本地 HTTP 请求，检查 session/turn、返回事实、取消及下一轮不泄漏；不测试真实向量/情绪模型与上游尚未合并的记忆写入。"
+  },
+  {
+    "id": "knowledge.retrieval",
+    "label": "资料库管理、本地知识检索与重建",
+    "unit": [
+      {
+        "file": "server/test/knowledge-local.test.mjs",
+        "test": "chunks markdown by headings"
+      },
+      {
+        "file": "server/test/knowledge-runtime.test.mjs",
+        "test": "keeps model request fields separate from trusted Gateway context"
+      },
+      {
+        "file": "server/test/domain-library-policy.test.mjs",
+        "test": "domain library defaults on only for the desktop host"
+      },
+      {
+        "file": "server/test/domain-library-policy.test.mjs",
+        "test": "explicit domain library configuration overrides desktop defaults"
+      },
+      {
+        "file": "server/test/domain-library-policy.test.mjs",
+        "test": "blank domain library values use the host default without mutating env"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "local knowledge rebuilds from isolated Markdown and separates knowledge bases"
+      },
+      {
+        "file": "server/test/domain-library-http-integration.test.mjs",
+        "test": "desktop domain HTTP imports lists retrieves and removes documents without a model"
+      },
+      {
+        "file": "server/test/domain-library-http-integration.test.mjs",
+        "test": "explicitly disabled domain library stays unavailable over HTTP"
+      }
+    ],
+    "boundary": "真实临时 Markdown 文件、生产本地 provider ingest/search、新实例重建及不同知识库隔离；真实 Gateway HTTP 验证桌面默认开启、文本导入/list/remove、请求归属不可伪造、LocalDomainKnowledge 检索归属隔离、删除保留原始文件与显式关闭。测试使用隔离配置目录和禁用模型的摘要器，不调用云模型，不覆盖尚未合并 LightRAG、远程 RAG 或真实 PDF 转换质量。"
+  },
+  {
+    "id": "client.recovery",
+    "label": "客户端协议断线回放",
+    "unit": [
+      {
+        "file": "server/test/gateway-client-protocol-session.test.mjs",
+        "test": "shares a bounded Task replay cursor across protocol connections"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "Gateway protocol replays missed tasks across real WebSocket connections"
+      }
+    ],
+    "boundary": "生产协议 Session 与 ReplayBuffer 经两个实际 WebSocket 连接协商并回放遗漏任务；夹具模拟 Gateway 的传输胶水，不等同桌面 UI/完整 Gateway 进程重启。"
+  },
+  {
+    "id": "voice.default",
+    "label": "默认对话音色与后续连接生效",
+    "unit": [
+      {
+        "file": "server/test/voice-studio-service.test.mjs",
+        "test": "import voice creates a ready profile and confirm can skip restart"
+      },
+      {
+        "file": "server/test/voice-studio-service.test.mjs",
+        "test": "confirm fails without a matching profile and never persists"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/voice-default-http-integration.test.mjs",
+        "test": "voice confirmation persists defaults and applies only to subsequent cascade connections"
+      }
+    ],
+    "boundary": "真实Gateway HTTP确认、隔离配置文件写入与重读、旧/新级联WebSocket连接；验证旧连接音色快照稳定、新连接使用确认音色、连续同供应商保留模型及切供应商重置模型。合成器为受控适配器，不调用真实模型，不承诺旧会话立即切音色；回执明确下次连接生效。"
+  },
+  {
+    "id": "client.notification_isolation",
+    "label": "后台任务结果按对话隔离",
+    "unit": [
+      {
+        "file": "server/test/task-notification-queue.test.mjs",
+        "test": "claims only matching pending notifications in creation order"
+      },
+      {
+        "file": "test/test-runtime-isolation.test.mjs",
+        "test": "test workers keep default Gateway task writes outside inherited user directories"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/session-notification-isolation.test.mjs",
+        "test": "real Gateway reconnect claims only its own session tasks and leaves new conversations empty"
+      }
+    ],
+    "boundary": "真实 Gateway WebSocket、任务执行与持久历史；只有音频 provider 为无外部请求 fixture。验证新会话与跨 owner 不领取旧结果、不污染历史，原会话恢复；未确认播放断线后仍保持归属。"
+  },
+  {
+    "id": "settings.global",
+    "label": "全局 Agent 与服务环境设置",
+    "unit": [
+      {
+        "file": "test/lingora-environment.test.mjs",
+        "test": "desktop Agent settings persist in asset directory and reread without exposing credentials"
+      },
+      {
+        "file": "test/lingora-environment.test.mjs",
+        "test": "Gateway mode and desktop settings resolve the same asset config with runtime directories separated"
+      }
+    ],
+    "integration": [
+      {
+        "file": "test/lingora-environment.test.mjs",
+        "test": "desktop configure command persists Agent settings and a separate status process rereads them"
+      }
+    ],
+    "boundary": "独立 CLI 子进程配置后重新读取；临时资产目录与运行时目录分离，保留未知配置、不回显服务密钥、保存不重启。安装诊断只检查可执行文件，不调用登录或模型。"
+  },
+  {
+    "id": "singing.local",
+    "label": "本机歌曲生成与歌声转换",
+    "unit": [
+      {
+        "file": "server/test/singing-integration.test.mjs",
+        "test": "singing provider configuration is explicit local only and does not pretend configured models are ready"
+      },
+      {
+        "file": "test/lingora-environment.test.mjs",
+        "test": "local media configuration validates paths and loopback URLs and never exposes its secret"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/singing-integration.test.mjs",
+        "test": "singing routes drive official ACE task polling and isolate upload jobs output and cancellation by owner"
+      },
+      {
+        "file": "server/test/singing-integration.test.mjs",
+        "test": "Seed singing conversion invokes fixed offline CLI flags and cancels the actual child process"
+      },
+      {
+        "file": "server/test/singing-integration.test.mjs",
+        "test": "singing conversion accepts only owner uploaded assets and rejects supplied filesystem paths"
+      },
+      {
+        "file": "web/integration/singing.test.mjs",
+        "test": "singing: real capability gates submission, drafts persist and generated media downloads without changing voice defaults"
+      },
+      {
+        "file": "web/integration/singing.test.mjs",
+        "test": "singing: conversion uploads explicit source and reference, cancellation and failure preserve retryable drafts"
+      },
+      {
+        "file": "web/integration/local-media-settings.test.mjs",
+        "test": "media settings: native configuration preserves secrets and drafts, clears paths and saves without installing or restarting"
+      }
+    ],
+    "boundary": "真实HTTP路由与本机任务服务协议fixture、真实Node子进程代替Seed Python验证CLI与取消；不加载真实模型、不调用云、不下载权重。尚未验证实际生成质量与GPU依赖。"
+  },
+  {
+    "id": "studio.readiness",
+    "label": "工作室依赖真实状态",
+    "unit": [
+      {
+        "file": "server/test/studio-readiness.test.mjs",
+        "test": "studio readiness distinguishes configured speech from verified binaries without exposing secrets"
+      },
+      {
+        "file": "server/test/studio-readiness.test.mjs",
+        "test": "studio speech dependency checks preserve unknown providers and distinguish local versus remote endpoints"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/studio-readiness.test.mjs",
+        "test": "readiness HTTP reports missing and failed checks without running inference or leaking process errors"
+      }
+    ],
+    "boundary": "真实HTTP路由、注入程序检查结果，不运行模型；明确二进制可启动、参数已配置、未验证与缺失的区别，不回显密钥或底层错误。"
+  },
+  {
+    "id": "singing.online",
+    "label": "MiniMax 与 Mureka 在线歌曲",
+    "unit": [
+      {
+        "file": "test/lingora-environment.test.mjs",
+        "test": "online music configuration validates regions, preserves blank keys and masks credentials"
+      },
+      {
+        "file": "server/test/studio-readiness.test.mjs",
+        "test": "studio readiness treats cloud music keys as configuration only and local singing as optional"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/singing-integration.test.mjs",
+        "test": "online music HTTP preserves Mureka choices and MiniMax MP3 without repeating paid submissions"
+      },
+      {
+        "file": "server/test/singing-integration.test.mjs",
+        "test": "online music rejects unsafe media URLs and cancelled requests before a paid POST"
+      },
+      {
+        "file": "web/integration/singing.test.mjs",
+        "test": "singing online: provider selection submits explicitly without local duration and preserves every downloadable result"
+      },
+      {
+        "file": "web/integration/vertical-mounted.test.mjs",
+        "test": "studio mounted singing: explicit cloud failure preserves draft across navigation and retry completes without changing dialogue voice"
+      },
+      {
+        "file": "web/integration/singing.test.mjs",
+        "test": "singing recovery: completed song remains downloadable after a failed replacement request"
+      }
+    ],
+    "boundary": "隔离 HTTP 协议 fixture 与浏览器验证在线提交、查询、输出、取消及配置；不使用真实账户，不证明服务权限、余额或歌曲质量。"
+  },
+  {
+    "id": "agent.local_resources",
+    "label": "本机资源只读授权与受控 MCP 读取",
+    "unit": [
+      {
+        "file": "server/test/local-resources.test.mjs",
+        "test": "local resource grants enforce ownership, revoke, traversal, symlink and changed-root boundaries"
+      },
+      {
+        "file": "server/test/local-resources.test.mjs",
+        "test": "local resources persist only persistent grants and fail closed on corrupt or unwritable store"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/local-resources.test.mjs",
+        "test": "local resource authenticated HTTP grants feed owner-bound MCP reads and revocation"
+      }
+    ],
+    "boundary": "临时目录与真实 HTTP/MCP；owner绑定、路径和撤销保护仅约束Gateway资源工具，不约束Agent原生shell；非真实Agent端到端测试。"
+  },
+  {
+    "id": "voice.diagnostics",
+    "label": "隐私安全语音耗时诊断",
+    "unit": [
+      {
+        "file": "server/test/voice-diagnostics.test.mjs",
+        "test": "voice diagnostics redact payloads, isolate owners, bound retention and measure explicit stages"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/voice-diagnostics.test.mjs",
+        "test": "voice diagnostics HTTP requires identity and exposes only its bounded runtime ring"
+      },
+      {
+        "file": "server/test/cascade-session-audio.test.mjs",
+        "test": "cascade diagnostics report physical speech end before ASR completion and response-scoped synthesis readiness"
+      }
+    ],
+    "boundary": "真实HTTP与级联Session隔离适配器；不调用云服务，客户端回执不是硬件声学测量。Gateway进程内最多500条，重启清空，无原始话音文本。"
+  },
+  {
+    "id": "studio.credentials",
+    "label": "创作与对话语音服务凭据隔离",
+    "unit": [
+      {
+        "file": "server/test/studio-tts-config.test.mjs",
+        "test": "studio TTS never uses another conversation provider credentials or model"
+      },
+      {
+        "file": "server/test/voice-story.test.mjs",
+        "test": "story reports distinct speakers separately from segments and preserves zero pause"
+      }
+    ],
+    "integration": [
+      {
+        "file": "server/test/voice-routes.test.mjs",
+        "test": "studio synthesis isolates its credentials from conversation providers and missing keys fail before synthesis"
+      }
+    ],
+    "boundary": "临时HTTP与注入合成适配器；不发送付费云请求，不证明实际账号或音质可用。"
+  }
+]

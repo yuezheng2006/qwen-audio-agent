@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { loadRuntimeEnvironment } from '../../shared/runtime-environment.mjs'
 import { expandProcessPath } from '../../shared/process-path.mjs'
-import { ensureBackendSkills } from '../../shared/skill-library.mjs'
+import { ensureGatewayBackendSkills } from '../../shared/skill-library.mjs'
 import { createLogger } from '../../shared/logger.mjs'
 import { acquireGatewayLease } from '../../shared/gateway/lease.mjs'
 import { assertGatewaySetup } from '../../shared/gateway/setup.mjs'
@@ -65,10 +65,13 @@ try {
     owner: process.env.QWEN_AUDIO_GATEWAY_OWNER
       || (process.env.QWEN_AUDIO_AGENT_DESKTOP === '1' ? 'desktop' : 'cli'),
   })
-  // 切换/新装后台后把已装技能补齐。日常是毫秒级本地 diff；仅确实
-  // 缺失时同步跑一次 skills.sh，保证后台首次扫描前技能已就位。
+  // 桌面启动只检查本地技能，不能因远端补装阻塞监听。CLI 保持原有
+  // 同步补齐行为；桌面缺失技能可通过显式技能命令安装。
   try {
-    const backfill = ensureBackendSkills({ protocol: process.env.AGENT_PROTOCOL })
+    const backfill = ensureGatewayBackendSkills()
+    if (backfill.reason === 'installation-deferred') {
+      logger.info('skills.backfill_deferred', { missingCount: backfill.missing.length })
+    }
     if (backfill.refreshed) {
       logger.info('skills.backfilled', {
         backend: process.env.AGENT_PROTOCOL,

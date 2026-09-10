@@ -78,7 +78,7 @@ test('media routes expose the completed output from the remux phase', async () =
     outputDirectory: '/tmp/qwaudio-media-route-output',
     mediaOrchestrator: {
       execute: async input => {
-        assert.equal(input.outputDir, '/tmp/qwaudio-media-route-output')
+        assert.equal(input.outputDir, join('/tmp/qwaudio-media-route-output', input.jobId))
         input.onEvent?.({
           type: 'media.phase.completed',
           phase: 'remux',
@@ -99,7 +99,30 @@ test('media routes expose the completed output from the remux phase', async () =
   await new Promise(resolve => setImmediate(resolve))
   const output = response()
   output.sendFile = file => { output.file = file; return output }
-  await app.routes.get('GET /api/media/jobs/:id/output')({ params: { id: postResponse.payload.job.id } }, output)
+  await app.routes.get('GET /api/media/jobs/:id/output')({ params: { id: postResponse.payload.job.id }, identity: { ownerId: 'owner-1' } }, output)
   assert.equal(output.statusCode, 200)
   assert.equal(output.file, outputPath)
+})
+
+
+test('transcription jobs need no target voice and retain transcript without a media output', async () => {
+  const app = fakeApp()
+  const transcript = { language: 'zh', segments: [{ id: 's1', startMs: 0, endMs: 1000, text: '你好' }] }
+  const directories = []
+  registerMediaRoutes(app, { mediaOrchestrator: { execute: async input => {
+    assert.equal(input.mode, 'transcribe')
+    assert.equal(input.voiceProfileId, '')
+    directories.push(input.outputDir)
+    return { job: { id: input.jobId, status: 'completed', transcript } }
+  } } })
+  for (let index = 0; index < 2; index++) {
+    const created = response()
+    await app.routes.get('POST /api/media/jobs')({ body: { mode: 'transcribe', source_ref: '/tmp/input.wav' } }, created)
+    assert.equal(created.statusCode, 202)
+    await new Promise(resolve => setImmediate(resolve))
+    const result = response()
+    app.routes.get('GET /api/media/jobs/:id')({ params: { id: created.payload.job.id } }, result)
+    assert.deepEqual(result.payload.job.transcript, transcript)
+  }
+  assert.notEqual(directories[0], directories[1], 'concurrent jobs must not overwrite audio files')
 })

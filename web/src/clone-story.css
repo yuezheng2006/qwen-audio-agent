@@ -1,0 +1,220 @@
+/* Clone + story density. Tokens only. Clone actions are 40px, not full-bleed slabs. */
+#root .voice-clone-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+#root .voice-clone-body > .studio-success,
+#root .voice-clone-body > .settings-error,
+#root .voice-clone-lead,
+#root .voice-clone-body .clone-shared-settings,
+#root .voice-clone-body .voice-clone-requirement,
+#root .voice-clone-body .voice-tips-fold,
+#root .voice-clone-body .voice-import-form {
+  grid-column: 1 / -1;
+}
+#root .voice-clone-lead {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
+}
+#root .voice-clone-body .clone-shared-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+#root .voice-clone-body .clone-shared-settings > .voice-field-hint {
+  grid-column: 1 / -1;
+}
+#root .voice-clone-body .clone-advanced-model,
+#root .voice-clone-body .voice-import-form {
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--control-radius);
+  background: var(--color-bg-surface);
+}
+#root .voice-clone-body summary {
+  cursor: pointer;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-tight);
+  padding-block: var(--space-1);
+}
+#root .voice-clone-body .voice-import-form:not([open]) > :not(summary) { display: none; }
+#root .voice-clone-body .voice-import-form[open] {
+  display: grid;
+  gap: var(--space-3);
+}
+#root .voice-clone-body .voice-recorder,
+#root .voice-clone-body .voice-recorded-clone-form {
+  display: grid;
+  grid-column: auto;
+  align-content: start;
+  align-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--control-radius);
+  background: var(--color-bg-surface);
+}
+#root .voice-clone-body .voice-recorder { grid-column: 1; }
+#root .voice-clone-body .voice-recorded-clone-form { grid-column: 2; }
+#root .voice-clone-card-head {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+#root .voice-clone-card-head strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-tight);
+}
+#root .voice-clone-card-head p,
+#root .voice-clone-body .recording-indicator {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-body);
+  white-space: nowrap;
+}
+#root .voice-clone-body .recording-indicator.live { color: var(--color-danger); }
+#root .voice-clone-body .voice-recording-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 55%, var(--color-border));
+  border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--color-danger) 8%, var(--color-bg-canvas));
+}
+#root .voice-clone-body .voice-recording-live > div:nth-child(2) { display: grid; gap: var(--space-1); }
+#root .voice-clone-body .voice-recording-live strong { color: var(--color-danger); font-size: var(--font-size-secondary); }
+#root .voice-clone-body .voice-recording-live span { color: var(--color-text-secondary); font-size: var(--font-size-caption); }
+#root .voice-clone-body .voice-recording-live output { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+#root .voice-clone-body .voice-recording-wave { display: flex; align-items: center; gap: 3px; min-height: 28px; }
+#root .voice-clone-body .voice-recording-wave i { width: 3px; height: var(--wave-height); border-radius: 3px; background: var(--color-danger); animation: voice-recording-wave 720ms ease-in-out infinite alternate; animation-delay: var(--wave-delay); }
+@keyframes voice-recording-wave { from { transform: scaleY(.45); opacity: .55; } to { transform: scaleY(1); opacity: 1; } }
+#root .voice-clone-body .voice-clone-form-label {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+}
+#root .voice-clone-body .voice-recorder-actions,
+#root .voice-clone-body .voice-clip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+#root .voice-clone-body .voice-import-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+#root .voice-clone-body .voice-primary-btn,
+#root .voice-clone-body .voice-danger-btn,
+#root .voice-clone-body .voice-clone-submit {
+  width: auto;
+  max-width: 240px;
+  height: var(--control-height-lg);
+  min-height: var(--control-height-lg);
+  justify-self: start;
+  align-self: start;
+  flex: 0 0 auto;
+}
+#root .voice-clone-body .voice-field {
+  min-width: 0;
+}
+#root .voice-clone-body .voice-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-sans);
+  border-radius: var(--control-radius);
+}
+#root .voice-clone-body .voice-field input[spellcheck="false"] {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+}
+
+.story-body .story-segments { min-width: 0; }
+.story-body .story-segment-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.story-body .story-segment-tools { display: flex; gap: var(--space-1); }
+.story-body .story-actions {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-bg-surface);
+  border-top: var(--control-border-width) solid var(--color-border);
+}
+.story-body .story-draft-count { flex: 1 1 auto; color: var(--color-text-secondary); font-size: var(--font-size-body); }
+.story-body .story-result { border-top: var(--control-border-width) solid var(--color-border); padding-top: var(--space-4); }
+
+@media (max-width: 780px) {
+  #root .voice-clone-body,
+  #root .voice-clone-body .clone-shared-settings { grid-template-columns: minmax(0, 1fr); }
+  #root .voice-clone-body .voice-recorder,
+  #root .voice-clone-body .voice-recorded-clone-form { grid-column: 1; }
+  #root .voice-clone-body .voice-import-row { grid-template-columns: minmax(0, 1fr); }
+  #root .voice-clone-body .voice-recording-live { grid-template-columns: minmax(0, 1fr) auto; }
+  #root .voice-clone-body .voice-recording-wave { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .story-body .story-segment-meta { grid-template-columns: minmax(0, 1fr); }
+  .story-body .story-segment-tools { justify-content: flex-end; }
+  .story-body .story-draft-count { flex-basis: 100%; }
+}
+
+/* The mobile rail overlays the viewport; scroll targets need its clearance. */
+@media (max-width: 860px) {
+  #root .workspace-voice-studio:has(.story-body),
+  #root .story-body {
+    scroll-padding-bottom: calc(var(--control-height-primary) + var(--space-5));
+  }
+  #root .story-body .story-actions {
+    scroll-margin-bottom: calc(var(--control-height-primary) + var(--space-5));
+  }
+  #root .story-body .story-actions button {
+    scroll-margin-bottom: calc(var(--control-height-primary) + var(--space-5));
+  }
+}
+
+/* Keep the three ordering actions together above legacy page grid rules. */
+#root .story-body .story-segment-meta {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+}
+@media (max-width: 700px) {
+  #root .story-body .story-segment-meta { grid-template-columns: minmax(0, 1fr); }
+  #root .story-body .story-segment-tools { justify-content: flex-end; }
+  #root .story-body .story-actions { flex-direction: row; }
+  #root .story-body .story-actions .studio-generate-button { width: auto; }
+}
+#root .story-project-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+#root .story-project-import { display: inline-flex; align-items: center; min-height: var(--control-height-md); padding-inline: var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--control-radius); background: var(--color-bg-surface); color: var(--color-text-primary); font-size: var(--font-size-body); cursor: pointer; }
+.story-project-import input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.story-project-import:focus-within { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.story-project-confirm { padding: var(--space-3); border: 1px solid var(--color-border); background: var(--color-bg-surface); border-radius: var(--radius-md); }
+.story-project-confirm button { margin-inline-end: var(--space-2); }

@@ -24,7 +24,7 @@ export function createMediaFfmpegAdapter({
   runCommand = (command, args, options) => execFileAsync(command, args, options),
 } = {}) {
   return {
-    async inspect(sourceRef) {
+    async inspect(sourceRef, { signal } = {}) {
       const source = requiredPath(sourceRef, 'sourceRef')
       try {
         const result = await runCommand(ffprobePath, [
@@ -33,7 +33,7 @@ export function createMediaFfmpegAdapter({
           '-show_format',
           '-show_streams',
           source,
-        ])
+        ], { signal })
         let metadata
         try {
           metadata = JSON.parse(result.stdout || '{}')
@@ -52,7 +52,7 @@ export function createMediaFfmpegAdapter({
       }
     },
 
-    async extractAudio(sourceRef, outputRef, { sampleRate = 16_000 } = {}) {
+    async extractAudio(sourceRef, outputRef, { sampleRate = 16_000, signal } = {}) {
       const source = requiredPath(sourceRef, 'sourceRef')
       const output = requiredPath(outputRef, 'outputRef')
       const rate = Number(sampleRate)
@@ -65,7 +65,7 @@ export function createMediaFfmpegAdapter({
           '-vn', '-ac', '1', '-ar', String(rate),
           '-c:a', 'pcm_s16le',
           output,
-        ])
+        ], { signal })
         return {
           artifactId: 'source_audio',
           kind: 'audio.extracted',

@@ -15,6 +15,7 @@ import {
   resolveRealtimeFrontendConfiguration,
 } from '../../../shared/realtime-provider-catalog.mjs'
 import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugins.mjs'
+import { resolveDomainLibraryEnabled } from '../../../shared/domain-library-policy.mjs'
 import {
   loadFrontendProfile,
   resolveFrontendProfileConfiguration,
@@ -653,12 +654,9 @@ export const config = {
     ? resolve(process.env.KNOWLEDGE_DIR)
     : runtimeEnvironment.knowledgeDir,
   knowledgeDefaultKbId: process.env.KNOWLEDGE_DEFAULT_KB || 'default',
-  // The domain library is opt-in, but its default location is still part of
-  // the stable backend workspace contract so an enabled instance can be
-  // consumed by any backend without a per-host path override.
-  domainLibraryEnabled: String(
-    process.env.QWEN_AUDIO_DOMAIN_LIBRARY || 'off',
-  ).toLowerCase() === 'on',
+  // Desktop exposes a library tab out of the box; other hosts stay opt-in.
+  // An explicit QWEN_AUDIO_DOMAIN_LIBRARY=off always overrides the host default.
+  domainLibraryEnabled: resolveDomainLibraryEnabled(process.env),
   domainDocumentDirectory: resolve(
     runtimeEnvironment.dataDirectory,
     'workspace/domain',

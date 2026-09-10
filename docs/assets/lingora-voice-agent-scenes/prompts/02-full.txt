@@ -1,0 +1,54 @@
+先读取并严格遵守下面的 Character Lock / 2D Flat Lock / Limbs Lock。
+
+Character Lock（本批 7 张必须同一小石头）：
+- 名称：小石头 / Little Stone
+- 形体：flat 2D 圆角竖胶囊，宽:高 ≈ 1:1.3–1.6，实心均匀 #f39800，无渐变/高光/体积阴影
+- 眼睛：两只平面白圆眼 + 可选 tiny 黑瞳点
+- 无嘴、无牙、无唇线；情绪靠动作，最多 0–1 汗滴
+- 细黑线 2 臂 2 腿：臂从体侧上 1/3，腿从底缘向下；末端小掌 + 2–3 短指
+- 胶囊必须有连续可见细黑边（与肢同级，不要马克笔加粗、不要矩形贴纸框）
+- 气质：认真、靠谱、略笨、有点倔；必须做核心动作，禁止站桩吉祥物
+- 身上禁止任何 Logo / 品牌名 / Lingora / 聆界 字样
+
+2D Flat Lock:
+- Little Stone = flat 2D sticker / paper cutout / simple vector illustration
+- Body = solid #f39800, no gradient, no highlight, no clay / vinyl / Pixar texture
+- Eyes = flat white circles + optional tiny dots, not glossy 3D eyeballs
+- No mouth, no teeth, no lip line
+- Limbs = thin black lines, not 3D tubes
+- Outline Lock: continuous thin black ink edge around capsule
+
+Limbs Lock:
+- 2 arms + 2 legs per individual, continuous from correct anchors
+- Pose Budget: 1 primary verb; ≤2 arm-jobs; ≤1 gripped prop
+- Hard negative: extra arm, floating phantom hand, rope merged as third arm
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张手绘图。对照已附加的小石头设定图。只生成这一张。保存为：
+
+02-voice-hard-problems.png
+
+模式：手绘图 16:9，纯白 #FFFFFF，黑色手绘线稿，少量红橙蓝批注。
+结构类型：前后对比
+核心意思：半双工会把对话卡住；真正的语音难题是「说完就等、打断复活、干活断线」。
+画面结构：左右两区。左侧一个卡住的话筒被红叉钉住，播放喇叭吐出半截被取消的话；右侧小石头拉开闸门让对话继续流动。中间橙色箭头从左到右。
+主角色动作：小石头在中间偏右，双手拉开红色闸门，把卡住的话流放过去。
+建议元素：左「等待转圈」小环、半截语音气泡墓碑、右畅通的双箭头对话管。
+中文批注（最多 7 处，每处 2-8 字）：
+- 半双工
+- 说完就等
+- 半句话复活
+- 干活断线
+- 拉开
+- 对话继续
+- 打断要干净
+
+禁止：PPT架构图、UI截图、Logo、密集节点、3D小石头、有嘴、多手、大段解释、图上写「架构图/难题清单」标题。
+一张图只讲「语音卡住 vs 拉开继续」。
+
+完成后保存为 02-voice-hard-problems.png。

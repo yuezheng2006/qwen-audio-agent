@@ -1,0 +1,64 @@
+{
+  "generator": "scripts/generate-lingora-demo-media.mjs",
+  "source": "Original Chinese fixture text, synthesized offline by macOS system say",
+  "voice": "Tingting",
+  "synthetic": true,
+  "voiceCloning": false,
+  "rate": 190,
+  "durationSeconds": 22.5058125,
+  "videoDurationSeconds": 22.505813,
+  "audio": {
+    "file": "voice-agent-demo.wav",
+    "codec": "pcm_s16le",
+    "sampleRate": 16000,
+    "channels": 1,
+    "samples": 360093
+  },
+  "video": {
+    "file": "voice-agent-demo.mp4",
+    "codec": "h264",
+    "width": 1280,
+    "height": 720,
+    "frameRate": 12,
+    "audioCodec": "aac"
+  },
+  "totalMediaBytes": 961178,
+  "segments": [
+    {
+      "text": "欢迎来到青禾书屋的周末朗读会。",
+      "startMs": 0,
+      "endMs": 2683.625,
+      "samples": 42938
+    },
+    {
+      "text": "请带上一本喜欢的书，分享一段打动你的文字。",
+      "startMs": 2683.625,
+      "endMs": 6742.1875,
+      "samples": 64937
+    },
+    {
+      "text": "朗读结束后，我们一起交流阅读的感受。",
+      "startMs": 6742.1875,
+      "endMs": 10090.9375,
+      "samples": 53580
+    },
+    {
+      "text": "你可以导入这段音频，体验中文转录和字幕导出。",
+      "startMs": 10090.9375,
+      "endMs": 14521.625,
+      "samples": 70891
+    },
+    {
+      "text": "也可以将这张活动卡片，制作成新的配音视频。",
+      "startMs": 14521.625,
+      "endMs": 18950.25,
+      "samples": 70858
+    },
+    {
+      "text": "本活动为虚构演示，声音由系统合成。",
+      "startMs": 18950.25,
+      "endMs": 22505.8125,
+      "samples": 56889
+    }
+  ]
+}

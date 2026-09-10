@@ -1,0 +1,1 @@
+<img path="@./docs/assets/lingora-architecture-2026-09/local-first.png" caption="宿主和网关永远在本机。ASR/TTS/实时/后台可以上云，但必须显式授权。密钥不进安装包。"/>

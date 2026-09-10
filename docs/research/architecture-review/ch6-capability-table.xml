@@ -1,0 +1,32 @@
+<table>
+<colgroup><col width="100"/><col width="420"/><col width="300"/></colgroup>
+<thead>
+<tr>
+<th background-color="light-gray" vertical-align="top"><p>层</p></th>
+<th background-color="light-gray" vertical-align="top"><p>选项</p></th>
+<th background-color="light-gray" vertical-align="top"><p>边界</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td vertical-align="top"><p>听</p></td>
+<td vertical-align="top"><p>默认 Qwen ASR Flash Streaming。工业套件：<a href="https://github.com/modelscope/FunASR">FunASR</a>（SenseVoice / Fun-ASR-Nano / Paraformer）。方言 / 噪声：<a href="https://huggingface.co/HojoAI/Hojo-ASR-Multi-V1">Hojo-ASR-Multi-V1</a>、FireRed、<a href="https://github.com/XiaomiMiMo/MiMo-V2.5-ASR">MiMo-V2.5-ASR</a>。流式+说话人：<a href="https://research.meta.ai/blog/introducing-muse-voice-transcribe">Muse</a>（API）、<a href="https://github.com/Soul-AILab/SoulX-Transcriber">SoulX-Transcriber</a>。</p></td>
+<td vertical-align="top"><p>听写可换。网关不换。FunASR 是套件不是单一模型。Hojo 当前句末才出字。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>说</p></td>
+<td vertical-align="top"><p>默认 Qwen TTS Flash。开源：<a href="https://github.com/OpenBMB/VoxCPM">VoxCPM2</a>、<a href="https://github.com/resemble-ai/chatterbox">Chatterbox Turbo</a>、<a href="https://github.com/index-tts/index-tts">IndexTTS 2.5</a>、<a href="https://github.com/FireRedTeam/FireRedTTS2">FireRedTTS2</a>、<a href="https://github.com/FireRedTeam/FireRedTTS3">FireRedTTS3</a>、<a href="https://github.com/studio-dots-ai/dots.tts">dots.tts</a>、Fish S2.1、MiMo-V2.5-TTS。商用：豆包、MiniMax。</p></td>
+<td vertical-align="top"><p>厂商延迟未复现。FireRedTTS3 ≠ FireRedTTS2。dots.tts 主打粤语。Chatterbox Turbo 主打英语。Fish 仓库 ≠ 云端 S2.1。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>轮次</p></td>
+<td vertical-align="top"><p>默认聆界打断状态机。对照 <a href="https://github.com/kyutai-labs/moshi">Moshi</a>、<a href="https://github.com/Soul-AILab/SoulX-Duplug">SoulX-Duplug</a>、<a href="https://huggingface.co/funasr/fsmn-vad">FunASR fsmn-vad</a>。</p></td>
+<td vertical-align="top"><p>Duplug 是语义 VAD。fsmn-vad 是切段。都不是第三条 Agent。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>口播</p></td>
+<td vertical-align="top"><p><a href="https://github.com/Soul-AILab/SoulX-FlashTalk">SoulX-FlashTalk</a></p></td>
+<td vertical-align="top"><p>14B 音频驱动数字人。论文 0.87s / 32 FPS @ 8×H800。不是 TTS，不是网关。</p></td>
+</tr>
+</tbody>
+</table>

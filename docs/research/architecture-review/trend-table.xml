@@ -1,0 +1,72 @@
+<table>
+<colgroup><col width="180"/><col width="280"/><col width="360"/></colgroup>
+<thead>
+<tr>
+<th background-color="light-gray" vertical-align="top"><p>场合</p></th>
+<th background-color="light-gray" vertical-align="top"><p>选这个</p></th>
+<th background-color="light-gray" vertical-align="top"><p>结论</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td vertical-align="top"><p>端到端，连续聊</p></td>
+<td vertical-align="top"><p>Qwen Audio 3.0 Realtime Plus</p></td>
+<td vertical-align="top"><p>焊死。不能换件、看转写。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>方言、噪声、混说</p></td>
+<td vertical-align="top"><p>级联默认 + Hojo / FireRed / FunASR / MiMo-ASR</p></td>
+<td vertical-align="top"><p>换听写。Hojo 句末才出字。FunASR 是套件。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>流式听写、说话人</p></td>
+<td vertical-align="top"><p>Muse / SoulX-Transcriber</p></td>
+<td vertical-align="top"><p>都不是网关。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>开源低延迟克隆</p></td>
+<td vertical-align="top"><p>Chatterbox Turbo</p></td>
+<td vertical-align="top"><p>主打英语。未本机测。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>开源多语克隆</p></td>
+<td vertical-align="top"><p>VoxCPM2</p></td>
+<td vertical-align="top"><p>不是默认。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>中文开源 TTS</p></td>
+<td vertical-align="top"><p>FireRedTTS2 / IndexTTS 2.5 / Fish S2.1</p></td>
+<td vertical-align="top"><p>FireRedTTS2 是长音频。Fish 仓库 ≠ 云端 S2.1。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>LLM+DiT 多语 / 方言</p></td>
+<td vertical-align="top"><p>FireRedTTS3 / dots.tts</p></td>
+<td vertical-align="top"><p>同族。≠ FireRedTTS2。不是默认。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>商用中文听 / 说</p></td>
+<td vertical-align="top"><p>豆包 / MiniMax</p></td>
+<td vertical-align="top"><p>云端要密钥。不是本机默认。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>轮次 / 语义 VAD</p></td>
+<td vertical-align="top"><p>聆界状态机；对照 Moshi / Duplug / fsmn-vad</p></td>
+<td vertical-align="top"><p>打断走状态机。VAD 不是第三条 Agent。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>口播</p></td>
+<td vertical-align="top"><p>SoulX-FlashTalk</p></td>
+<td vertical-align="top"><p>数字人，不是 TTS。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>端侧 / 嵌入式</p></td>
+<td vertical-align="top"><p>Moonshine / sanoTTS</p></td>
+<td vertical-align="top"><p>不接任务。sanoTTS 不是对话 TTS。</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>本机声音工作室</p></td>
+<td vertical-align="top"><p>VoiceStudio</p></td>
+<td vertical-align="top"><p>克隆、配音。不是对话 Agent。</p></td>
+</tr>
+</tbody>
+</table>

@@ -58,7 +58,7 @@ export function mergeStoryNarrations(results, {
   if (!Array.isArray(results) || !results.length) {
     throw new Error('story 至少需要一个段落')
   }
-  const pauseMs = Math.max(0, Math.min(1500, Number(joinPauseMs) || DEFAULT_STORY_JOIN_PAUSE_MS))
+  const pauseMs = Math.max(0, Math.min(1500, Number.isFinite(Number(joinPauseMs)) ? Number(joinPauseMs) : DEFAULT_STORY_JOIN_PAUSE_MS))
   const first = readWavPcm16(results[0].wav)
   const parts = []
   const segments = []
@@ -99,7 +99,8 @@ export function mergeStoryNarrations(results, {
     report: {
       provider: 'qwaudio-story',
       sample_rate: first.sampleRate,
-      speaker_count: results.length,
+      speaker_count: new Set(results.map((result, index) => result.speaker || result.label || `角色 ${index + 1}`)).size,
+      segment_count: results.length,
       provider_request_count: providerRequestCount,
       join_pause_ms: pauseMs,
       alignment: {

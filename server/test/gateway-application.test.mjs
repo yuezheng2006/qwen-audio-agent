@@ -1,3 +1,4 @@
+import '../../scripts/test-runtime-isolation.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -1048,6 +1049,7 @@ test('leaves the new memory modules unwired unless explicitly enabled', async ()
   const app = createTestGatewayApplication({
     config: { ...config, reminderSchedulerEnabled: false },
     autoStart: false,
+    agent: disabledBackend(),
   })
   try {
     assert.equal(app.services.preferenceCandidates, null)
@@ -1076,6 +1078,7 @@ test('wires the domain library on its own switch and imports a local file', asyn
       domainIndexPath: join(directory, 'domain-index.json'),
     },
     autoStart: false,
+    agent: disabledBackend(),
   })
   try {
     const { domainLibrary } = app.services
@@ -1191,6 +1194,7 @@ test('wires session digests and the summariser on their own switch', async () =>
       memoryAuditPath: join(directory, 'audit.jsonl'),
     },
     autoStart: false,
+    agent: disabledBackend(),
   })
   try {
     const { sessionDigests, sessionSummariser } = app.services
@@ -1237,6 +1241,7 @@ test('wires rolling summary and preference learning when enabled', async () => {
       memoryAuditPath: join(directory, 'audit.jsonl'),
     },
     autoStart: false,
+    agent: disabledBackend(),
   })
   try {
     const {

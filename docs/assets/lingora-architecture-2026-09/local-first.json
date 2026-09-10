@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 740,
+  "title": "Local first: host and Gateway stay on device",
+  "subtitle": "Where ASR/LLM/TTS run is a config choice. Remote needs explicit user auth. Keys are not in the installer",
+  "containers": [
+    {
+      "id": "onbox",
+      "x": 40,
+      "y": 118,
+      "width": 1360,
+      "height": 200,
+      "label": "On this Mac \u00b7 always local"
+    },
+    {
+      "id": "maybe",
+      "x": 40,
+      "y": 338,
+      "width": 1360,
+      "height": 220,
+      "label": "May leave the machine \u00b7 only if authorized"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "d1",
+      "kind": "rect",
+      "x": 60,
+      "y": 158,
+      "width": 240,
+      "height": 80,
+      "label": "Desktop host",
+      "sublabel": "Tauri \u00b7 window \u00b7 mic ACL",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "d2",
+      "kind": "double_rect",
+      "x": 360,
+      "y": 158,
+      "width": 280,
+      "height": 80,
+      "label": "Gateway process",
+      "sublabel": "voice + control \u00b7 one protocol",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "d3",
+      "kind": "rect",
+      "x": 700,
+      "y": 158,
+      "width": 280,
+      "height": 80,
+      "label": "Local files",
+      "sublabel": "USER.md \u00b7 MEMORY.md \u00b7 tasks",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "d4",
+      "kind": "rect",
+      "x": 1040,
+      "y": 158,
+      "width": 280,
+      "height": 80,
+      "label": "Studio assets",
+      "sublabel": "voices \u00b7 stories \u00b7 reads",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "r1",
+      "kind": "rect",
+      "x": 60,
+      "y": 388,
+      "width": 300,
+      "height": 90,
+      "label": "Cloud ASR/TTS",
+      "sublabel": "Qwen Flash family",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "r2",
+      "kind": "rect",
+      "x": 400,
+      "y": 388,
+      "width": 300,
+      "height": 90,
+      "label": "Realtime engine",
+      "sublabel": "Qwen Audio Realtime Plus",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "r3",
+      "kind": "rect",
+      "x": 740,
+      "y": 388,
+      "width": 300,
+      "height": 90,
+      "label": "Backend model",
+      "sublabel": "Claude Code / cloud LLM",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "r4",
+      "kind": "rect",
+      "x": 1080,
+      "y": 388,
+      "width": 280,
+      "height": 90,
+      "label": "Not in default",
+      "sublabel": "MLX \u00b7 S2S \u00b7 ElevenLabs",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "l1",
+      "source": "d1",
+      "target": "d2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "l2",
+      "source": "d2",
+      "target": "d3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "l4",
+      "source": "d3",
+      "target": "d4",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 590,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "local session"
+    },
+    {
+      "flow": "data",
+      "label": "local write"
+    }
+  ],
+  "footer": "Local first != the installer ships every neural weight. Connected != measured latency or full duplex.",
+  "footer_x": 48,
+  "footer_y": 680
+}

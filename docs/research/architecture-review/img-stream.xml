@@ -1,0 +1,1 @@
+<img path="@./docs/assets/lingora-architecture-2026-09/cascade-stream.png" caption="级联必须分段进队列。取消按 generation id 打到识别、推理、合成、播放。整句再切块不是流式 TTS。"/>

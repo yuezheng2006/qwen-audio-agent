@@ -1,0 +1,8 @@
+<h2>对照仓库与视频</h2>
+<p>编排样本看 <a href="https://github.com/pipecat-ai/pipecat-examples">pipecat-examples</a>（电话、WebRTC、Gemini Live、投机聚合降延迟）。官方讲解看 <a href="https://www.youtube.com/playlist?list=PLzU2zoMTQIHjqC3v4q2XVSR3hGSzwKFwH">Pipecat TV</a>。评测地图看 <a href="https://voicebenchmarks.com/">voicebenchmarks.com</a>：35 条分六层的目录，自己不跑分，星标只表示关注度。</p>
+<callout emoji="💡" background-color="light-orange" border-color="orange"><p>这些是云端管道和评测目录。干活仍走聆界网关。</p></callout>
+<a type="url-preview" href="https://github.com/pipecat-ai/pipecat-examples">pipecat-examples</a>
+<a type="url-preview" href="https://www.youtube.com/watch?v=5a-tD7SwjGk">Pipecat TV · Getting Started</a>
+<a type="url-preview" href="https://www.youtube.com/watch?v=c8gQYxchU9g">Pipecat TV · Smart Turn v3</a>
+<a type="url-preview" href="https://www.youtube.com/watch?v=Df0DV3lzgUM">Pipecat TV · PhoneLLM</a>
+<a type="url-preview" href="https://voicebenchmarks.com/">Voice AI Benchmarks</a>

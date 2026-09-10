@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 740,
+  "title": "Two axes: where it runs vs how dialogue is organized",
+  "subtitle": "Local vs remote is placement. Cascade vs Realtime is organization. Gateway still owns tasks, ACL, memory",
+  "containers": [
+    {
+      "id": "place",
+      "x": 40,
+      "y": 118,
+      "width": 660,
+      "height": 280,
+      "label": "Placement"
+    },
+    {
+      "id": "org",
+      "x": 740,
+      "y": 118,
+      "width": 660,
+      "height": 280,
+      "label": "Dialogue organization"
+    },
+    {
+      "id": "base",
+      "x": 40,
+      "y": 438,
+      "width": 1360,
+      "height": 160,
+      "label": "Same Gateway base"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pl",
+      "kind": "rect",
+      "x": 60,
+      "y": 168,
+      "width": 280,
+      "height": 80,
+      "label": "Local audio",
+      "sublabel": "mic, say, optional whisper",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "pr",
+      "kind": "rect",
+      "x": 380,
+      "y": 168,
+      "width": 280,
+      "height": 80,
+      "label": "Remote service",
+      "sublabel": "DashScope / other APIs",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "pn",
+      "kind": "rect",
+      "x": 60,
+            "y": 288,
+      "width": 280,
+      "height": 80,
+      "label": "Not all-offline",
+      "sublabel": "text may still go cloud",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "pw",
+      "kind": "rect",
+      "x": 380,
+            "y": 288,
+      "width": 280,
+      "height": 80,
+      "label": "Keys on device",
+      "sublabel": "user config, restart GW",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "oc",
+      "kind": "rect",
+      "x": 760,
+      "y": 168,
+      "width": 280,
+      "height": 80,
+      "label": "Cascade",
+      "sublabel": "replace ASR/LLM/TTS",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "or_",
+      "kind": "rect",
+      "x": 1080,
+      "y": 168,
+      "width": 280,
+      "height": 80,
+      "label": "Realtime",
+      "sublabel": "welded audio pipe",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "ox",
+      "kind": "rect",
+      "x": 760,
+            "y": 288,
+      "width": 280,
+      "height": 80,
+      "label": "One path live",
+      "sublabel": "config, not a product",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "os",
+      "kind": "rect",
+      "x": 1080,
+            "y": 288,
+      "width": 280,
+      "height": 80,
+      "label": "Studio / clone",
+      "sublabel": "always cascade",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "b1",
+      "kind": "rect",
+      "x": 80,
+      "y": 478,
+      "width": 280,
+      "height": 70,
+      "label": "Tasks",
+      "sublabel": "spawn + journal",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "b2",
+      "kind": "rect",
+      "x": 420,
+      "y": 478,
+      "width": 300,
+      "height": 70,
+      "label": "Permissions",
+      "sublabel": "authorize remote",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "b3",
+      "kind": "rect",
+      "x": 780,
+      "y": 478,
+      "width": 300,
+      "height": 70,
+      "label": "Memory",
+      "sublabel": "docs + optional bridge",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "b4",
+      "kind": "rect",
+      "x": 1140,
+      "y": 478,
+      "width": 220,
+      "height": 70,
+      "label": "Not 3rd agent",
+      "sublabel": "protocol seam only",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "t1",
+      "source": "pl",
+      "target": "pr",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "t2",
+      "source": "oc",
+      "target": "or_",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "t3",
+      "source": "b1",
+      "target": "b2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "t4",
+      "source": "b2",
+      "target": "b3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "t5",
+      "source": "b3",
+      "target": "b4",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 620,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "same-layer choice"
+    }
+  ],
+  "footer": "MLX Audio can feed cascade locally. Local audio + cloud text is not a fully offline product.",
+  "footer_x": 48,
+  "footer_y": 680
+}

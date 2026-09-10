@@ -1,0 +1,22 @@
+.voice-design-panel .voice-field textarea {
+  width: 100%; min-height: 110px; box-sizing: border-box;
+  resize: vertical; padding: var(--space-3); border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--control-radius); background: var(--color-bg-surface); color: var(--color-text-primary);
+  font: var(--control-font-size)/var(--control-line-height) var(--font-sans); line-height: 1.6; font-size: var(--control-font-size);
+}
+.voice-design-panel .voice-field textarea:focus-visible { outline: var(--control-focus-width) solid var(--color-focus-ring); outline-offset: 2px; }
+.voice-design-panel .voice-field textarea::placeholder { color: var(--color-text-primary); }
+.voice-design-panel .settings-error { overflow-wrap: anywhere; }
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 */
+.design-workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.voice-design-panel .design-input { display: flex; flex-direction: column; min-width: 0; gap: var(--space-4); }
+.design-workspace h3 { margin: 0; font-size: var(--font-size-ui); }
+.design-result { min-width: 0; padding: var(--space-4); background: var(--color-bg-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.design-result .environment-checks { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.design-result .environment-checks > p, .design-result audio { width: 100%; }
+.design-preview-settings, .design-service-details { font-size: var(--font-size-body); color: var(--color-text-secondary); }
+.design-service-details { margin-bottom: var(--space-4); }
+.design-preview-settings summary, .design-service-details summary { cursor: pointer; padding: var(--space-2) 0; }
+.design-action-bar { position: sticky; bottom: 0; background: var(--color-bg-surface); border-top: 1px solid var(--color-border); padding: var(--space-3) 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.design-action-bar small { flex: 1 1 160px; color: var(--color-text-secondary); }
+@media (max-width: 768px) { .design-workspace { grid-template-columns: minmax(0, 1fr); } }

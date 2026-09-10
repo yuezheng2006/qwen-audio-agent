@@ -1,0 +1,34 @@
+const file = (name, label, kind = 'text') => ({ path: `text/${name}`, label, kind })
+const faq = file('01-qinghe-faq.md', '活动资料')
+const notice = file('02-qinghe-notice.md', '补充通知')
+const registrations = file('03-qinghe-registrations.csv', '报名表')
+const expected = file('04-qinghe-expected-summary.md', '核对答案')
+const book = file('05-qinghe-short-book.md', '两章原创短书')
+const story = file('06-qinghe-two-voices.txt', '双角色脚本')
+const narration = file('07-qinghe-narration.txt', '中文配音稿')
+const design = file('08-qinghe-voice-design.txt', '声音设计提示')
+const audio = { path: 'media/voice-agent-demo.wav', label: '普通话录音样本 · 系统合成', kind: 'audio' }
+const video = { path: 'media/voice-agent-demo.mp4', label: '短视频样本', kind: 'video' }
+const transcript = { path: 'media/transcript.txt', label: '录音原文', kind: 'text' }
+const subtitles = { path: 'media/subtitles.srt', label: '句级参考字幕', kind: 'text' }
+
+export const DEMO_SCENARIOS = [
+  { id: 'workbench', title: "让一段中文变成声音", summary: "把提供的配音稿放进合成，生成并下载第一段语音。", duration: "约2分钟", difficulty: "入门", recommended: true, fallback: "没有可用声音时，先打开“听听已有声音”；本机系统语音也需当前设备支持。", group: '声音创作', target: 'launchpad', requirement: '需要一个可用声音。支持系统朗读的设备可先用本机声音；其他声音需先完成服务配置。', files: [narration], appendFile: narration.path, steps: ['点击“带入文稿开始”，样本会追加到合成；也可先在下方预览。', '选择可用声音后主动生成，试听语气、数字和停顿。', '保存生成结果，用同一文稿比较其他声音。'], expected: '文稿只追加，不自动生成；实际音频与文稿对应，可播放、可下载。' },
+  { id: 'library', title: "听听已有声音", summary: "试听已就绪的声音，找一个适合活动通知的音色。", duration: "约1分钟", difficulty: "入门", recommended: true, fallback: "声音库为空或试听失败时，先试听转录示例自带的系统合成录音，无需生成。", group: '声音创作', target: 'gallery', requirement: '需要声音库里已有可试听的音色。若还没有，可先体验自带的录音样本。', files: [narration], steps: ['打开声音库，找到已就绪声音，点击试听；打开页面不会自动播放。', '喜欢这个声音时，点击“用于合成”；只有点击“设为对话音色”才会改变聊天的默认声音。'], expected: '同一个声音资产在不同创作页面复用；未就绪声音不伪装可用。' },
+  { id: 'transcription', title: "把录音变成文字", summary: "用一段短录音检查转录结果，再下载文稿或字幕。", duration: "约3分钟", difficulty: "入门", recommended: true, fallback: "识别引擎未配置时，先试听样本并查看录音原文和参考字幕；这些参考文件不是现场识别结果。", group: '音视频处理', target: 'transcribe', requirement: '样本可以直接试听。要生成文字，需要先在设置中准备好语音识别服务。', files: [audio, transcript, subtitles], steps: ['下载普通话WAV，在音频转录页上传。', '主动执行转录，与录音原文对照数字和标点。', '下载字幕检查时间顺序；参考SRT为句级合成边界。'], expected: '仅做识别不额外调用推理或TTS；合成清晰音频不能代表方言、噪声和真人识别效果。' },
+  { id: 'conversation', title: "让助手接任务，再继续聊天", summary: "用报名表练习委派任务，观察回复和后台进度是否互不阻塞。", duration: "约5分钟", difficulty: "进阶", recommended: false, fallback: "执行端不可用时，先做合成示例；不要把助手口头答应当作任务已经执行。", group: '对话与行动', target: 'conversation', requirement: '需要语音连接；委派文件任务还需要可用的执行端。', files: [registrations], prompt: '我想整理青禾书屋的报名表。请先问我演示报名表的本地路径，只读取这份表，统计已确认人数和实收金额，先把结果展示给我，不修改原文件。', steps: ['下载报名表CSV，放到自己知道位置的演示目录；单个CSV无需解压。', '点击填入对话后不会自动发送；按提示复制CSV的实际完整路径，再发送任务。', '任务执行时继续提问，观察进度与结果回流；播放回复时尝试打断。'], expected: '先受理任务再继续对话；打断后旧回复不恢复播放。实际全双工与延迟需现场观察。' },
+  { id: 'files', title: "算清报名人数和实收金额", summary: "让本地助手读取一份小表格，并用标准答案核对计算。", duration: "约4分钟", difficulty: "进阶", recommended: false, fallback: "执行端或文件权限未就绪时，可直接打开CSV和核对答案，先理解统计口径。", group: '对话与行动', target: 'conversation', requirement: '需要可用的本地执行端及演示目录读取权限。', files: [registrations, expected], prompt: '请先问我青禾书屋演示报名表的绝对路径。读取CSV，按报名状态统计人数，计算已确认实收金额和剩余名额（总容量20人）。先展示结果和计算依据，不修改源文件；若要保存报告，先问我输出路径。', steps: ['把报名表放入自己的演示目录。', '点击填入对话，按提示提供已下载CSV的实际完整路径后发送；下载不会自动导入。', '用核对答案检查结果；只在明确指定的目录保存报告。'], expected: '8条记录，已确认10人、实收160元、剩余10席；不将待付和取消计入实收。' },
+  { id: 'knowledge', title: "让回答带上资料出处", summary: "导入两份活动资料，检查助手能否回答有依据的问题，并承认资料未说明的内容。", duration: "约5分钟", difficulty: "进阶", recommended: false, fallback: "资料导入或推理服务不可用时，先下载阅读两份资料；不会自动创建资料库。", group: '对话与行动', target: 'library', requirement: '导入资料需要网关；回答需要可用的推理服务。', files: [faq, notice], prompt: '请根据已导入的青禾书屋活动资料回答：几点签到？学生票多少钱？每轮朗读最多几分钟？请分别给出资料来源。另问：现场停车是否免费？没有依据时明确说资料未说明。', steps: ['下载并查看两份资料；进入资料库，按导入入口逐份选择文件或填写实际路径。', '回到此处填入对话并发送问题。', '检查跨资料引用，并追问资料中没有的停车问题。'], expected: '13:40签到、学生票10元、每轮最多3分钟；停车是否免费应回答“资料未说明”。' },
+  { id: 'memory', title: "让助手记住一条演示偏好", summary: "保存、检查、跨会话验证，再删除一条专用于演示的偏好。", duration: "约4分钟", difficulty: "进阶", recommended: false, fallback: "记忆服务未就绪时停止此例；普通聊天回复“记住了”不能证明保存成功。", group: '对话与行动', target: 'conversation', requirement: '需要已配置的记忆服务；此例会在发送后请求保存一条演示偏好。', files: [], prompt: '这是一条演示偏好：讨论青禾书屋活动时，请先给出时间、地点和报名状态，再补充细节。请保存为记忆并告诉我是否成功；如果记忆服务不可用，请明确说明，不要假装保存。', steps: ['填入对话，检查内容后发送。', '打开“查看记忆”，确认真实保存结果，再开新会话检查召回。', '演示结束后要求删除这条青禾书屋演示偏好，并再次查看确认。'], expected: '保存成功才能声称记住；清理仅针对这条演示偏好，不删除其他记忆。' },
+  { id: 'design', title: "用文字描述一个新声音", summary: "描述声音特点，创建并保存设计，再审核和试听结果。", duration: "约5分钟", difficulty: "进阶", recommended: false, fallback: "设计服务未配置时，先用声音库中的已就绪音色完成配音。", group: '声音创作', target: 'design', requirement: '需要支持声音设计的服务及用户自己的凭据。', files: [design, narration], steps: ['复制设计提示，打开声音设计并填写。', '填写完成后点击创建并保存，等待设计任务完成。', '到声音库审核新声音，再主动试听；确认效果后用于配音。'], expected: '创建并保存后进入审核和试听；失败时应看到错误状态，不会得到可用新声音。' },
+  { id: 'clone', title: "用自己的录音创建声音", summary: "先录制自己的声音，再按当前克隆服务的要求制作音色。", duration: "约10分钟", difficulty: "进阶", recommended: false, fallback: "没有符合要求的本人或获许可录音时，改做合成；不要拿包内合成录音冒充真人样本。", group: '声音创作', target: 'clone', requirement: '需本人或已获许可的真人录音，以及支持克隆的服务。', files: [narration], steps: ['用这份稿件录制自己清晰、无背景音乐的声音。', '按当前服务要求上传、裁剪并试听，再主动提交克隆。', '使用新声音朗读另一段文本，检查音色与稳定性。'], expected: '本包不提供真人克隆样本；系统合成的ASR音频不作为真人授权样本。' },
+  { id: 'story', title: "让两个角色轮流讲故事", summary: "把短脚本分段填入故事页面，为不同角色分配声音。", duration: "约5分钟", difficulty: "进阶", recommended: false, fallback: "缺少两个可用声音时，先用一个声音在合成页朗读稿件，不当作双角色生成结果。", group: '声音创作', target: 'stories', requirement: '需要故事页面支持的两个可用声音。', files: [story], steps: ['查看脚本，逐段填写角色与正文。', '为两个角色分别选择声音，再主动生成故事。', '检查段落次序、角色对应与导出。'], expected: '脚本按段手动填写；不宣称支持脚本文件自动解析导入。' },
+  { id: 'reading', title: "把短书读给我听", summary: "导入两章短书，选一章朗读，并下载本章音频。", duration: "约4分钟", difficulty: "入门", recommended: false, fallback: "朗读服务未配置时，仍可查看短书原文；章节音频需生成成功后才能下载。", group: '声音创作', target: 'reading', requirement: '导入需网关；章节朗读需可用TTS。', files: [book], steps: ['先下载短书，再到有声读物的导入页选择文件；检查是否出现两章内容。', '选择一章朗读并下载本章音频。', '切换章节、恢复阅读进度。'], expected: '章节可选、播放与下载有效；此例不代表整书M4B、封面和角色编排已完成。' },
+  { id: 'dubbing', title: "给短视频换一段配音", summary: "上传样本视频，生成配音后检查画面、声音和长度。", duration: "约5分钟", difficulty: "进阶", recommended: false, fallback: "处理环境或服务未配置时，先播放原视频、查看参考字幕，再完成较简单的转录示例。", group: '音视频处理', target: 'dub', requirement: '需要媒体处理、ASR与TTS；翻译另需对应服务。', files: [video, transcript, subtitles], steps: ['下载MP4，在视频配音页上传。', '选择可用声音，由你主动执行。', '下载结果，核对画面保留、音轨可听及长度。'], expected: '真实音视频文件可完整解码；此例不测试口型同步、说话人分离或专业混音。' },
+  { id: 'models', title: "看看哪些模型能做什么", summary: "按识别、合成、实时对话查看模型，再确认运行条件。", duration: "约2分钟", difficulty: "入门", recommended: false, fallback: "暂不安装也可以浏览模型说明；要实际运行，再到全局设置检查服务配置。", group: '模型与环境', target: 'catalogue', requirement: '查看目录不需要下载模型；实际运行另需配置和资源。', files: [], steps: ['分别查找识别、合成与实时对话能力。', '查看运行位置、语言、许可和配置要求。', '检查本机环境，区分收录、配置与真正可运行。'], expected: '不自动下载权重、不调用第三方服务，不把目录记录当作已安装模型。' },
+]
+
+export function demoAssetUrl(path) {
+  if (!/^(?:text|media)\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(path)) throw new Error('无效样本路径')
+  return `/demos/lingora/${path}`
+}

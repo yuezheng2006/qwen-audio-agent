@@ -17,14 +17,15 @@ export function createMediaOrchestrator({
   now,
 } = {}) {
   async function execute(input = {}) {
+    const transcriptionOnly = input.mode === 'transcribe'
     const job = createMediaJob({
       id: input.jobId,
       ownerId: input.ownerId,
       sourceRef: input.sourceRef,
       sourceLanguage: input.sourceLanguage,
-      targetLanguage: input.targetLanguage,
+      targetLanguage: transcriptionOnly ? clean(input.sourceLanguage, 'auto') : input.targetLanguage,
       options: input.options,
-      phases: [
+      phases: transcriptionOnly ? ['inspect', 'extract_audio', 'transcribe_aligned'] : [
         'inspect', 'extract_audio', 'transcribe_aligned', 'translate',
         'synthesize_segments', 'fit_timing', 'remux',
       ],
@@ -39,55 +40,66 @@ export function createMediaOrchestrator({
     const outputDir = clean(input.outputDir, 'media-output')
     try {
       await mkdir(outputDir, { recursive: true })
+      input.signal?.throwIfAborted()
       job.startPhase('inspect')
       emit('media.phase.started', { phase: 'inspect' })
-      artifacts.inspect = await requiredAdapter(adapters, 'ffmpeg').inspect(input.sourceRef)
+      artifacts.inspect = await requiredAdapter(adapters, 'ffmpeg').inspect(input.sourceRef, { signal: input.signal })
       job.completePhase('inspect', { artifactIds: [artifacts.inspect.artifactId] })
       emit('media.phase.completed', { phase: 'inspect', artifact: artifacts.inspect })
 
+      input.signal?.throwIfAborted()
       job.startPhase('extract_audio')
       emit('media.phase.started', { phase: 'extract_audio' })
       artifacts.audio = await requiredAdapter(adapters, 'ffmpeg').extractAudio(
         input.sourceRef,
         `${outputDir}/source.wav`,
-        input.audioOptions,
+        { ...input.audioOptions, signal: input.signal },
       )
       job.completePhase('extract_audio', { artifactIds: [artifacts.audio.artifactId] })
       emit('media.phase.completed', { phase: 'extract_audio', artifact: artifacts.audio })
 
+      input.signal?.throwIfAborted()
       job.startPhase('transcribe_aligned')
       emit('media.phase.started', { phase: 'transcribe_aligned' })
       artifacts.transcript = await requiredAdapter(adapters, 'transcription').transcribeAligned({
+        ...(input.transcriptionOptions || {}),
         audioRef: artifacts.audio.outputRef,
         language: input.sourceLanguage,
-        ...(input.transcriptionOptions || {}),
       })
       job.completePhase('transcribe_aligned', { artifactIds: [artifacts.transcript.artifactId] })
       emit('media.phase.completed', { phase: 'transcribe_aligned', artifact: artifacts.transcript })
 
+      input.signal?.throwIfAborted()
+      if (transcriptionOnly) {
+        return { job: { ...job.snapshot(), mode: 'transcribe', transcript: artifacts.transcript }, artifacts }
+      }
+
+      input.signal?.throwIfAborted()
       job.startPhase('translate')
       emit('media.phase.started', { phase: 'translate' })
       artifacts.translation = await requiredAdapter(adapters, 'translation').translateSegments({
+        ...(input.translationOptions || {}),
         segments: artifacts.transcript.segments,
         sourceLanguage: artifacts.transcript.language,
         targetLanguage: input.targetLanguage,
-        ...(input.translationOptions || {}),
       })
       job.completePhase('translate', { artifactIds: [artifacts.translation.artifactId] })
       emit('media.phase.completed', { phase: 'translate', artifact: artifacts.translation })
 
+      input.signal?.throwIfAborted()
       job.startPhase('synthesize_segments')
       emit('media.phase.started', { phase: 'synthesize_segments' })
       artifacts.synthesis = await requiredAdapter(adapters, 'synthesis').synthesizeSegments({
+        ...(input.synthesisOptions || {}),
         segments: artifacts.translation.segments,
         voiceProfileId: input.voiceProfileId,
         ownerId: input.ownerId,
         outputDir,
-        ...(input.synthesisOptions || {}),
       })
       job.completePhase('synthesize_segments', { artifactIds: [artifacts.synthesis.artifactId] })
       emit('media.phase.completed', { phase: 'synthesize_segments', artifact: artifacts.synthesis })
 
+      input.signal?.throwIfAborted()
       job.startPhase('fit_timing')
       emit('media.phase.started', { phase: 'fit_timing' })
       const timedSegments = []
@@ -104,6 +116,7 @@ export function createMediaOrchestrator({
       job.completePhase('fit_timing', { artifactIds: [artifacts.timing.artifactId] })
       emit('media.phase.completed', { phase: 'fit_timing', artifact: artifacts.timing })
 
+      input.signal?.throwIfAborted()
       job.startPhase('remux')
       emit('media.phase.started', { phase: 'remux' })
       artifacts.audioTimeline = await requiredAdapter(adapters, 'audioCompose').compose({

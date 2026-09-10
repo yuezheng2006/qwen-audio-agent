@@ -1,18 +1,14 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import {
   resolveCascadeTtsProviderId,
   resolvePreservedCascadeTtsEnv,
 } from '../../shared/cascade-tts-plugins.mjs'
-import { userConfigDirectory } from '../../shared/runtime-environment.mjs'
+import { userDataDirectory } from '../../shared/runtime-environment.mjs'
 import { resolveGatewayMode, resolveGatewayModeEnv } from './gateway-mode.mjs'
 
 export function resolveUserConfigPath(env = process.env) {
-  if (env.QWAUDIO_CONFIG_DIR) {
-    return resolve(env.QWAUDIO_CONFIG_DIR, 'config.env')
-  }
-  return resolve(userConfigDirectory(env, homedir()), 'config.env')
+  return resolve(userDataDirectory(env), 'config.env')
 }
 
 export function upsertEnvFile(filePath, updates) {

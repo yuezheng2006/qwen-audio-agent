@@ -16,7 +16,7 @@
 const DEFAULT_BASE_URL = 'https://api.fish.audio'
 const DEFAULT_MODEL = 's2.1-pro-free'
 const PUNCT_ONLY = new Set(
-  [...'。！？；!?;，,、…~～—-·.\"\'“”‘’（）()[]【】 \t\n'],
+  [...'。！？；!?;，,、…~～—-·."\'“”‘’（）()[]【】 \t\n'],
 )
 
 export function normalizeFishProvider(raw) {

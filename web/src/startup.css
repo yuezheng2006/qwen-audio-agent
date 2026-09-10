@@ -1,0 +1,8 @@
+@import '../../tokens.css';
+/* Startup UI is deliberately independent of the application JavaScript. */
+html, body { background: var(--color-bg-canvas); }
+.startup-recovery { box-sizing: border-box; max-width: 560px; margin: 12vh auto; padding: var(--space-5); color: var(--color-text-primary); font-family: var(--font-sans); line-height: var(--line-body); }
+.startup-recovery h1 { font-size: var(--font-size-title); }
+.startup-recovery p { color: var(--color-text-secondary); }
+.startup-recovery button { height: var(--control-height-primary); padding-inline: var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--control-radius); background: var(--color-primary); color: var(--color-primary-ink); cursor: pointer; }
+.startup-recovery button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

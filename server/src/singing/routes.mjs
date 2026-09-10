@@ -1,0 +1,98 @@
+import { mkdir, writeFile, readFile } from 'node:fs/promises'
+import { resolve, extname } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { singingConfig, singingCapabilities, generateSong, convertSong, generateMinimaxSong, generateMurekaSong } from './providers.mjs'
+
+export function registerSingingRoutes(app, { directory, config = singingConfig(), generate = generateSong, convert = convertSong, minimax = generateMinimaxSong, mureka = generateMurekaSong } = {}) {
+  if (!directory) throw new Error('Singing directory required')
+  const root = resolve(directory)
+  const jobs = new Map()
+  const assets = new Map()
+  const publicJob = job => ({ id: job.id, mode: job.mode, provider: job.provider, status: job.status, error: job.error || null, ...(job.status === 'completed' ? { output_url: `/api/singing/jobs/${job.id}/output`, outputs: (job.outputs || []).map((output, index) => ({ index, title: output.title || `歌曲 ${index + 1}`, ext: output.ext, mime: output.mime, output_url: `/api/singing/jobs/${job.id}/output?index=${index}` })) } : {}), ...(job.status === 'cancelled' && job.mode === 'generate' ? { notice: job.provider === 'ace-step' ? '已停止等待；ACE-Step 本机引擎可能仍在生成。' : '已停止本地等待；在线服务可能继续生成并计费，请在服务控制台确认。' } : {}) })
+  const owned = req => { const job = jobs.get(req.params.id); return job?.owner === req.identity.ownerId ? job : null }
+  app.get('/api/singing/capabilities', async (_req, res) => res.json(await singingCapabilities(config)))
+  app.post('/api/singing/assets', async (req, res) => {
+    const extension = extname(String(req.headers['x-media-filename'] || '')).toLowerCase()
+    if (!['.wav', '.mp3', '.flac', '.m4a', '.ogg'].includes(extension) || !Buffer.isBuffer(req.body) || !req.body.length || req.body.length > 64 * 1024 * 1024) return res.status(400).json({ error: '请选择不超过 64 MB 的非空音频文件。' })
+    const id = randomUUID()
+    const path = resolve(root, 'assets', id + extension)
+    await mkdir(resolve(root, 'assets'), { recursive: true, mode: 0o700 })
+    await writeFile(path, req.body, { mode: 0o600 })
+    assets.set(id, { owner: req.identity.ownerId, path })
+    res.status(201).json({ asset_id: id })
+  })
+  app.post('/api/singing/jobs', async (req, res) => {
+    const input = req.body || {}
+    if (!['generate', 'convert'].includes(input.mode)) return res.status(400).json({ error: '请选择歌曲生成或歌声转换。' })
+    if (input.mode === 'convert' && input.provider && input.provider !== 'seed-vc') return res.status(400).json({ error: '歌声转换仅支持 Seed-VC。' })
+    const provider = input.mode === 'convert' ? 'seed-vc' : input.provider
+    if (input.mode === 'generate' && !['ace-step', 'minimax-music', 'mureka'].includes(provider)) return res.status(400).json({ error: '请明确选择歌曲生成服务。' })
+    const capabilities = await singingCapabilities(config)
+    if (!capabilities.providers.find(item => item.id === provider)?.configured) return res.status(503).json({ error: ['minimax-music', 'mureka'].includes(provider) ? '在线歌曲服务未配置，请检查密钥与服务区域。' : '此歌曲引擎未配置，请先完成本机安装和设置。' })
+    let normalized
+    if (input.mode === 'generate') {
+      const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
+      const lyrics = typeof input.lyrics === 'string' ? input.lyrics.trim() : ''
+      const duration = Number(input.duration ?? 30)
+      if (!prompt || prompt.length > (provider === 'mureka' ? 1024 : 2000) || !lyrics || lyrics.length > (provider === 'minimax-music' ? 3500 : provider === 'mureka' ? 5000 : 10000) || (provider === 'ace-step' && (!Number.isFinite(duration) || duration < 5 || duration > 180))) return res.status(400).json({ error: provider === 'ace-step' ? '请填写风格、歌词及 5–180 秒的时长。' : `请检查风格与歌词长度：${provider === 'mureka' ? '风格最多 1024、歌词最多 5000' : '风格最多 2000、歌词最多 3500'} 字符。` })
+      const n = Number(input.n ?? 1)
+      if (!Number.isInteger(n) || n < 1 || n > (provider === 'mureka' ? 3 : 1)) return res.status(400).json({ error: '生成首数无效；Mureka 可选 1–3 首并按首计费。' })
+      normalized = { prompt, lyrics, duration, n }
+    } else {
+      const source = assets.get(input.source_asset_id)
+      const reference = assets.get(input.reference_asset_id)
+      if (!source || !reference || source.owner !== req.identity.ownerId || reference.owner !== req.identity.ownerId) return res.status(404).json({ error: '未找到当前用户上传的音频。' })
+      const semitone_shift = Number(input.semitone_shift ?? 0)
+      if (!Number.isInteger(semitone_shift) || Math.abs(semitone_shift) > 12) return res.status(400).json({ error: '变调范围为 -12 到 12 个半音。' })
+      normalized = { source: source.path, reference: reference.path, semitone_shift }
+    }
+    if ([...jobs.values()].some(job => job.owner === req.identity.ownerId && ['queued', 'running'].includes(job.status))) return res.status(409).json({ error: '请等待当前歌曲任务完成或取消后重试。' })
+    const job = { id: randomUUID(), owner: req.identity.ownerId, mode: input.mode, provider, status: 'queued', controller: new AbortController() }
+    jobs.set(job.id, job)
+    res.status(202).json({ job: publicJob(job) })
+    const taskDirectory = resolve(root, 'jobs', job.id)
+    job.work = (async () => {
+      const timeout = setTimeout(() => job.controller.abort(new Error('歌曲任务超时')), 20 * 60 * 1000)
+      timeout.unref?.()
+      try {
+        await mkdir(taskDirectory, { recursive: true, mode: 0o700 })
+        job.controller.signal.throwIfAborted()
+        job.status = 'running'
+        const result = await ({ 'ace-step': generate, 'seed-vc': convert, 'minimax-music': minimax, mureka }[provider])(config, normalized, { signal: job.controller.signal, directory: taskDirectory })
+        job.controller.signal.throwIfAborted()
+        const outputs = Buffer.isBuffer(result) ? [{ bytes: result, mime: 'audio/wav', ext: 'wav' }] : result
+        if (!Array.isArray(outputs) || !outputs.length || outputs.length > 3) throw new Error('歌曲引擎未返回有效输出')
+        job.outputs = []
+        for (const [index, output] of outputs.entries()) {
+          if (!['mp3', 'wav'].includes(output.ext)) throw new Error('无效歌曲输出格式')
+          const path = resolve(taskDirectory, `result-${index}.${output.ext}`)
+          await writeFile(path, output.bytes, { mode: 0o600 })
+          job.outputs.push({ path, ext: output.ext, mime: output.mime, title: output.title })
+        }
+        job.controller.signal.throwIfAborted()
+        job.status = 'completed'
+      } catch (error) {
+        if (job.status !== 'cancelled') { job.status = 'failed'; job.error = error.message || '歌曲任务失败' }
+      } finally { clearTimeout(timeout) }
+    })()
+  })
+  app.get('/api/singing/jobs/:id', (req, res) => { const job = owned(req); return job ? res.json({ job: publicJob(job) }) : res.status(404).json({ error: '任务不存在。' }) })
+  app.post('/api/singing/jobs/:id/cancel', (req, res) => {
+    const job = owned(req)
+    if (!job) return res.status(404).json({ error: '任务不存在。' })
+    if (['queued', 'running'].includes(job.status)) { job.status = 'cancelled'; job.controller.abort(new Error('已取消')) }
+    return res.json({ job: publicJob(job) })
+  })
+  app.get('/api/singing/jobs/:id/output', async (req, res) => {
+    const job = owned(req)
+    if (!job) return res.status(404).json({ error: '任务不存在。' })
+    if (job.status !== 'completed') return res.status(409).json({ error: '歌曲结果尚未就绪。' })
+    const index = Number(req.query.index ?? 0)
+    if (!Number.isInteger(index) || index < 0 || !job.outputs[index]) return res.status(404).json({ error: '歌曲输出不存在。' })
+    const output = job.outputs[index]
+    res.setHeader('Content-Type', output.mime)
+    if (req.query.download === '1') res.setHeader('Content-Disposition', `attachment; filename="song-${index + 1}.${output.ext}"`)
+    res.send(await readFile(output.path))
+  })
+  return { close: async () => { for (const job of jobs.values()) if (['queued', 'running'].includes(job.status)) job.controller.abort(new Error('Gateway 已关闭')); await Promise.all([...jobs.values()].map(job => job.work)) } }
+}

@@ -1,0 +1,31 @@
+.voice-studio-app .reading-embedded,
+.voice-studio-app .reading-content { width: 100%; min-width: 0; max-width: 100%; }
+.voice-studio-app .reading-content { display: grid; gap: 16px; }
+.voice-studio-app .reading-content > section { display: grid; gap: 14px; min-width: 0; }
+.voice-studio-app .reading-content .hint { margin: 0; color: var(--color-text-secondary); line-height: 1.7; }
+.voice-studio-app .reading-content .weread-tabs { margin: 0; flex-wrap: wrap; }
+.voice-studio-app .reading-content .memory-list { list-style: none; margin: 0; padding: 0; }
+.voice-studio-app .reading-content .memory-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--color-border); border-radius: 10px; }
+.voice-studio-app .reading-content .memory-list li > div { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.voice-studio-app .reading-content .memory-list b { padding: 0; border-radius: 0; background: transparent; font-size: var(--font-size-body); line-height: 1.6; color: var(--color-text-secondary); }
+.voice-studio-app .reading-content .memory-list span { font-size: var(--font-size-secondary); color: var(--color-text-secondary); }
+.voice-studio-app .reading-content button { flex-shrink: 0; }
+.voice-studio-app .reading-content .ghost { padding: 0 var(--control-padding-inline); border: var(--control-border-width) solid var(--color-border); border-radius: var(--control-radius); background: var(--color-bg-surface); color: var(--color-text-primary); font: var(--control-font-size)/var(--control-line-height) var(--font-sans); font-size: var(--control-font-size); cursor: pointer; min-height: var(--control-height-md); line-height: var(--control-line-height); }
+.voice-studio-app .reading-content .ghost:hover { background: var(--color-control-hover); border-color: var(--color-border); }
+.voice-studio-app .reading-content .ghost:disabled { opacity: var(--control-disabled-opacity); cursor: not-allowed; }
+.voice-studio-app .reading-content input,
+.voice-studio-app .reading-content textarea,
+.voice-studio-app .reading-content audio { min-width: 0; max-width: 100%; }
+.voice-studio-app .reading-content input[type='file'] { width: 100%; }
+.voice-studio-app .reading-content .weread-current-book { flex-wrap: wrap; overflow-wrap: anywhere; }
+.voice-studio-app .reading-content .weread-row-actions { flex-wrap: wrap; }
+.voice-studio-app .reading-audio-download { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--color-text-secondary); font-size: var(--font-size-body); overflow-wrap: anywhere; }
+.voice-studio-app .reading-audio-download a { color: var(--color-text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 */
+.reading-intro h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-title); }
+.reading-import h3 { margin: 0; font-size: var(--font-size-ui); }
+.reading-link-import { border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
+.reading-link-import summary { cursor: pointer; color: var(--color-text-secondary); padding: var(--space-2) 0; }
+.reading-player:not([hidden]) { position: sticky; bottom: 0; padding: var(--space-3); background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.reading-player audio { width: 100%; }
+.reading-import > .row-actions { position: sticky; bottom: 0; background: var(--color-bg-surface); padding: var(--space-3) 0; }

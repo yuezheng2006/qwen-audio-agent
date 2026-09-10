@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 740,
+  "title": "Talk continues while work runs behind Gateway",
+  "subtitle": "spawn_thinking returns a receipt immediately; results re-enter through a security window",
+  "containers": [
+    {
+      "id": "talk",
+      "x": 40,
+      "y": 118,
+      "width": 1360,
+      "height": 180,
+      "label": "Voice frontend \u00b7 conversation keeps moving"
+    },
+    {
+      "id": "work",
+      "x": 40,
+      "y": 338,
+      "width": 1360,
+      "height": 220,
+      "label": "Local AI Agent \u00b7 long job"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "t1",
+      "kind": "rect",
+      "x": 60,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "User turn",
+      "sublabel": "listen + short reply",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "t2",
+      "kind": "rect",
+      "x": 340,
+      "y": 158,
+      "width": 240,
+      "height": 70,
+      "label": "Receipt",
+      "sublabel": "accepted \u00b7 keep talking",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "t3",
+      "kind": "rect",
+      "x": 640,
+      "y": 158,
+      "width": 280,
+      "height": 70,
+      "label": "Dialogue continues",
+      "sublabel": "no wait on tools/files",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "t4",
+      "kind": "rect",
+      "x": 980,
+      "y": 158,
+      "width": 280,
+      "height": 70,
+      "label": "Later announce",
+      "sublabel": "voice summary + UI text",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "w1",
+      "kind": "rect",
+      "x": 340,
+      "y": 388,
+      "width": 240,
+      "height": 80,
+      "label": "spawn_thinking",
+      "sublabel": "task id \u00b7 ACL \u00b7 cancel",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "w2",
+      "kind": "rect",
+      "x": 640,
+      "y": 388,
+      "width": 280,
+      "height": 80,
+      "label": "Progress + auth",
+      "sublabel": "traceable \u00b7 permissioned",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "w3",
+      "kind": "rect",
+      "x": 980,
+      "y": 388,
+      "width": 280,
+      "height": 80,
+      "label": "Security window",
+      "sublabel": "safe re-entry only",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "s1",
+      "source": "t1",
+      "target": "t2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "s2",
+      "source": "t2",
+      "target": "t3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "s3",
+      "source": "t2",
+      "target": "w1",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "async"
+    },
+    {
+      "id": "s4",
+      "source": "w1",
+      "target": "w2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "s5",
+      "source": "w2",
+      "target": "w3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "s6",
+      "source": "w3",
+      "target": "t4",
+      "source_port": "top",
+      "target_port": "bottom",
+      "flow": "async"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 590,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "talk"
+    },
+    {
+      "flow": "async",
+      "label": "spawn / return"
+    },
+    {
+      "flow": "data",
+      "label": "job"
+    }
+  ],
+  "footer": "Parallel work is not full duplex. Duplex still depends on capture, AEC, and the live engine.",
+  "footer_x": 48,
+  "footer_y": 660
+}

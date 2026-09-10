@@ -1,3 +1,7 @@
+import { studioTtsConfig } from '../voice/studio/tts-config.mjs'
+import { VoiceDiagnostics, registerVoiceDiagnosticsRoutes } from '../diagnostics/voice-diagnostics.mjs'
+import { LocalResources } from '../resources/local-resources.mjs'
+import { registerLocalResourceRoutes } from '../resources/routes.mjs'
 import express from 'express'
 import { createServer } from 'http'
 import { randomUUID } from 'node:crypto'
@@ -87,6 +91,8 @@ import {
   GatewayEventRouter,
 } from '../client/client-event-router.mjs'
 import { registerVoiceRoutes } from './voice-routes.mjs'
+import { registerSingingRoutes } from '../singing/routes.mjs'
+import { registerStudioReadinessRoutes } from './studio-readiness.mjs'
 import { registerMediaRoutes } from './media-routes.mjs'
 import { registerCapabilityRoutes } from './capability-routes.mjs'
 import { createMediaOrchestrator } from '../media/media-orchestrator.mjs'
@@ -96,7 +102,8 @@ import { loadPresetCatalog } from '../voice/studio/preset-catalog.mjs'
 import { createVoiceCloneProviders } from '../voice/studio/providers/registry.mjs'
 import { createVoiceStudioService } from '../voice/studio/service.mjs'
 import { createSampleAssetStore } from '../voice/studio/sample-asset-store.mjs'
-import { persistCascadeTts } from '../../../scripts/lib/runtime-config-file.mjs'
+import { persistCascadeTts, upsertEnvFile } from '../../../scripts/lib/runtime-config-file.mjs'
+import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugins.mjs'
 import { restartGateway } from './restart-gateway.mjs'
 import {
   startCascadeServer,
@@ -137,7 +144,10 @@ export function createGatewayApplication({
   clientEventDefinitions = [],
   spawnThinkingDescription = '',
   mediaOrchestrator = null,
+  voiceDiagnostics = new VoiceDiagnostics(),
 } = {}) {
+const localResources = new LocalResources({ directory: resolve(config.dataDirectory || config.configDirectory, 'resource-grants') })
+const resourceToolsSupported = agent.setLocalResources?.(localResources) === true
 const workBackend = backendRuntime || new BackendWorkRuntime({ backend: agent })
 const sessionJournalRuntime = sessionJournal || defaultTaskSessionJournal
 const conversationHistoryRuntime = conversationHistory || new SessionConversationHistory({
@@ -435,6 +445,7 @@ const knowledgeProviderRuntime = knowledgeProvider
 const frontendKnowledgeRuntime = frontendKnowledge || (knowledgeProviderRuntime
   ? new FrontendKnowledgeRuntime({ provider: knowledgeProviderRuntime })
   : null)
+let cascadeEndpointPrepared = false
 let voiceSampleAssetStore = null
 const voiceStudioService = config.voiceStudioEnabled === false
   ? null
@@ -457,13 +468,28 @@ const voiceStudioService = config.voiceStudioEnabled === false
         fishApiKey: process.env.FISH_API_KEY,
         minimaxApiKey: process.env.MINIMAX_API_KEY,
       }),
-      isCascadeMode: realtimeProvider === 'cascade',
-      getActiveCascade: () => ({
-        provider: process.env.CASCADE_TTS_PROVIDER || 'dashscope',
-        model: process.env.CASCADE_TTS_MODEL || config.audioModel,
-        voice: process.env.CASCADE_TTS_VOICE_ID || config.audioVoice,
-      }),
-      persistCascadeTts,
+      // A saved studio voice selects the cascade frontend for future sessions.
+      isCascadeMode: true,
+      getActiveCascade: () => config.cascade.tts,
+      persistCascadeTts: async selection => {
+        // Prepare the local endpoint without touching an existing conversation.
+        // Each CascadeSession snapshots its settings at connection creation.
+        await startCascadeServer({ cascadeConfig: config.cascade, log: message => logger.info('cascade.server', { message }) })
+        cascadeEndpointPrepared = true
+        const configPath = resolve(config.dataDirectory || config.configDirectory, 'config.env')
+        const saved = persistCascadeTts({ model: config.cascade.tts.model, ...selection, configPath })
+        upsertEnvFile(configPath, { QWEN_AUDIO_REALTIME_PROVIDER: 'cascade' })
+        const next = resolveCascadeTtsPluginConfig({ ...process.env, ...saved.updates }, config.dashscopeApiKey)
+        config.cascade.tts = next
+        config.audioProvider = 'cascade'
+        realtimeProvider = 'cascade'
+        return {
+          applied_to: 'new_sessions',
+          reconnect_required: true,
+          realtime_provider: 'cascade',
+          voice_selection: { provider: next.provider, model: next.model, voice: next.voice, voiceLabel: next.voiceLabel },
+        }
+      },
       restartGateway: () => restartGateway({ root: config.root }),
       defaultProvider: process.env.CASCADE_TTS_PROVIDER || 'dashscope',
       sampleAssetStore: voiceSampleAssetStore,
@@ -621,10 +647,12 @@ app.use((req, res, next) => {
   next()
 })
 app.use('/api/media/assets', express.raw({ type: 'application/octet-stream', limit: '256mb' }))
+app.use('/api/singing/assets', express.raw({ type: 'application/octet-stream', limit: '64mb' }))
 app.use(express.json({ limit: '8mb' }))
 
 registerVoiceRoutes(app, {
   voiceStudioService,
+  getStudioTts: () => studioTtsConfig(config),
   voiceProfileDir: config.voiceProfileDir
     || resolve(config.configDirectory || config.dataDirectory || process.cwd(), 'voice-profiles'),
   sampleAssetStore: voiceSampleAssetStore,
@@ -635,6 +663,14 @@ registerVoiceRoutes(app, {
     voice: process.env.CASCADE_TTS_VOICE_ID || config.audioVoice,
     sampleRate: 24000,
   }),
+})
+
+registerStudioReadinessRoutes(app, { config })
+registerVoiceDiagnosticsRoutes(app, { diagnostics: voiceDiagnostics })
+registerLocalResourceRoutes(app, { resources: localResources, toolsSupported: resourceToolsSupported })
+
+const singingRuntime = registerSingingRoutes(app, {
+  directory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'singing'),
 })
 
 registerMediaRoutes(app, {
@@ -690,6 +726,13 @@ app.get('/api/health', (req, res) => {
     inputSuspension: inputArbitration.status(),
     voiceConfigured: realtime.configured,
     realtimeProvider: realtime.provider,
+    frontendMode: realtime.provider === 'cascade' ? 'cascade' : 's2s',
+    cascade: {
+      ttsProvider: config.cascade.tts.provider,
+      tts: config.cascade.tts.model,
+      voice: config.cascade.tts.voice,
+      voiceLabel: config.cascade.tts.voiceLabel || null,
+    },
     realtimeLabel: realtime.label,
     realtimeModel: realtime.model,
     realtimeModelProfile: realtime.modelProfile,
@@ -962,10 +1005,30 @@ app.get('/api/sessions/:sessionId/replay', async (req, res, next) => {
   }
 })
 
+// Conversation history is independent of task records and global memory.
+app.get('/api/conversations', async (req, res, next) => {
+  try {
+    res.json({ conversations: await conversationHistoryRuntime.list({ ownerId: req.identity.ownerId }) })
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/conversations/:sessionId', async (req, res, next) => {
+  try {
+    const ownerId = req.identity.ownerId
+    const sessionId = req.params.sessionId
+    const active = taskManager.list({ ownerId, sessionId }).some(task => !['completed', 'failed', 'cancelled'].includes(task.status))
+    if (active) return res.status(409).json({ error: 'conversation_has_active_tasks', message: '该对话仍有任务，请先完成或取消任务再删除。' })
+    const removed = await conversationHistoryRuntime.remove({ ownerId, sessionId })
+    if (!removed) return res.status(404).json({ error: 'conversation_not_found' })
+    res.json({ deleted: true, id: sessionId, scope: 'conversation_history' })
+  } catch (error) { next(error) }
+})
+
 // Stable, bounded UI projection. Clients never depend on Session Journal
 // records or diagnostic logs, and Realtime consumes this same projection.
 app.get('/api/conversations/:sessionId/messages', async (req, res, next) => {
   try {
+    if (conversationHistoryRuntime.isDeleted?.({ ownerId: req.identity.ownerId, sessionId: req.params.sessionId })) return res.status(410).json({ error: 'conversation_deleted' })
     const messages = await runtimeCommands.history({
       session_id: req.params.sessionId,
     }, { ownerId: req.identity.ownerId })
@@ -1097,6 +1160,7 @@ const backendAvailability = new BackendAvailability({
 })
 backendAvailability.refresh()
 realtimeGateway = attachRealtimeGateway(server, {
+  voiceDiagnostics,
   identityManager,
   memoryService: frontendMemoryRuntime,
   memoryExtractor,
@@ -1118,7 +1182,7 @@ realtimeGateway = attachRealtimeGateway(server, {
   inputAssets: inputAssetRegistry,
   inputArbitration,
   realtimeProviderRegistry,
-  defaultRealtimeProvider: realtimeProvider,
+  defaultRealtimeProvider: () => realtimeProvider,
   frontendRetrieval: retrievalRuntime,
   frontendKnowledge: frontendKnowledgeRuntime,
   frontendToolSources,
@@ -1174,6 +1238,7 @@ let closePromise = null
 const close = () => {
   if (closePromise) return closePromise
   closePromise = Promise.resolve().then(async () => {
+    await singingRuntime.close()
     backendAvailability.close()
     unsubscribeOfflineNotifications?.()
     reminderScheduler?.close()
@@ -1185,7 +1250,7 @@ const close = () => {
     await frontendOpenApiRuntime?.close?.()
     await frontendKnowledgeRuntime?.close?.()
     await frontendMemoryRuntime?.close?.()
-    if (realtimeProvider === 'cascade') stopCascadeServer()
+    if (realtimeProvider === 'cascade' || cascadeEndpointPrepared) stopCascadeServer()
     unsubscribeSessionTaskJournal?.()
     conversationHistoryRuntime.close?.()
     await sessionJournalRuntime.flush()

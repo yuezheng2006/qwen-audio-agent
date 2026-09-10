@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { permissionReference } from './permission-reference.mjs'
+import { workspaceSpec } from '../../conversation/workspace.mjs'
 import {
   PERMISSION_RESPONSE_CAPABILITY,
   BACKEND_INPUT_RESPONSE_CAPABILITY,
@@ -1107,6 +1108,10 @@ export class ToolCallHandler {
     if (this.isStale(turnId, generation)) {
       await this.closeStaleCall(callId, turnId)
       return
+    }
+    const workspace = workspaceSpec(this.getWorkspace())
+    if (workspace && !workspace.toolAllowlist.has(toolName)) {
+      return this.sendOutput(callId, failure('workspace_tool_denied', '当前工作区不允许调用此工具。'), turnId)
     }
 
     const executionName = toolName === KNOWLEDGE_SEARCH_TOOL_NAME

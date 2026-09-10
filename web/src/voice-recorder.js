@@ -89,3 +89,14 @@ export function blobToDataUrl(blob) {
   })
 }
 
+
+export async function decodeAudioClip(blob, start, end, AudioContextCtor = globalThis.AudioContext || globalThis.webkitAudioContext) {
+  if (!AudioContextCtor) throw new Error('audio_context_unavailable')
+  const context = new AudioContextCtor()
+  try {
+    const buffer = await context.decodeAudioData(await blob.arrayBuffer())
+    return encodeWav(buffer, start, end)
+  } finally {
+    await context.close()
+  }
+}

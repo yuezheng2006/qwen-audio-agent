@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 9,
+  "semantic_profile": "c4-review",
+  "diagram_type": "c4",
+  "c4_level": "container",
+  "review_state": "LOCKED",
+  "rough_seed": 20260908,
+  "scope": "Lingora",
+  "quality_profile": "showcase",
+  "text_policy": "strict",
+  "width": 1100,
+  "height": 700,
+  "title": "Lingora · Container Review",
+  "subtitle": "Voice Agent lives in the local gateway; Local AI Agent attaches behind it",
+  "containers": [
+    {
+      "id": "lingora-boundary",
+      "x": 240,
+      "y": 148,
+      "width": 580,
+      "height": 404,
+      "label": "Lingora",
+      "subtitle": "C4 container boundary · local-first"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "user",
+      "kind": "review_card",
+      "c4_type": "person",
+      "x": 48,
+      "y": 210,
+      "width": 150,
+      "height": 76,
+      "label": "User",
+      "description": "speaks and delegates work",
+      "stroke": "#356a8a"
+    },
+    {
+      "id": "client",
+      "kind": "review_card",
+      "c4_type": "container",
+      "parent": "lingora-boundary",
+      "x": 280,
+      "y": 200,
+      "width": 200,
+      "height": 96,
+      "label": "Lingora Client",
+      "description": "window, mic, playback; not memory authority",
+      "technology": "Tauri + WebView"
+    },
+    {
+      "id": "gateway",
+      "kind": "review_card",
+      "c4_type": "container",
+      "parent": "lingora-boundary",
+      "x": 600,
+      "y": 200,
+      "width": 200,
+      "height": 96,
+      "label": "Local Gateway",
+      "description": "voice frontend + control plane; not a third agent",
+      "technology": "Node.js Gateway",
+      "stroke": "#a44a3f"
+    },
+    {
+      "id": "backend",
+      "kind": "review_card",
+      "c4_type": "container",
+      "parent": "lingora-boundary",
+      "x": 600,
+      "y": 420,
+      "width": 200,
+      "height": 96,
+      "label": "Backend Agent",
+      "description": "tools, files, multi-step jobs; Local AI Agent",
+      "technology": "ACP / A2A",
+      "stroke": "#c06b35"
+    },
+    {
+      "id": "speech",
+      "kind": "review_card",
+      "c4_type": "external_system",
+      "x": 900,
+      "y": 210,
+      "width": 150,
+      "height": 76,
+      "label": "Speech Engines",
+      "description": "ASR, TTS, or Realtime",
+      "stroke": "#7a5c99"
+    }
+  ],
+  "arrows": [
+    {
+      "id": "speak",
+      "source": "user",
+      "target": "client",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "read",
+      "label": "speak",
+      "protocol": "Audio"
+    },
+    {
+      "id": "session",
+      "source": "client",
+      "target": "gateway",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control",
+      "label": "session",
+      "protocol": "WS"
+    },
+    {
+      "id": "speech-io",
+      "source": "gateway",
+      "target": "speech",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control",
+      "label": "speech",
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "spawn",
+      "source": "gateway",
+      "target": "backend",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "async",
+      "label": "spawn",
+      "protocol": "BackendPort"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 620,
+  "legend_locked": true,
+  "legend": [
+    { "flow": "control", "label": "request" },
+    { "flow": "async", "label": "delegate" },
+    { "flow": "read", "label": "input" }
+  ],
+  "footer": "Style 9 · C4 Review Canvas · container level · Gateway is not a third agent",
+  "footer_x": 48,
+  "footer_y": 680
+}

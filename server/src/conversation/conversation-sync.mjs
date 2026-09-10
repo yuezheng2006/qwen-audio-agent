@@ -63,6 +63,14 @@ export class ConversationSync {
     return this
   }
 
+  setRecordFilter(filter) {
+    this.recordFilter = typeof filter === 'function' ? filter : null
+  }
+
+  clear({ ownerId, sessionId }) {
+    this.sessions.delete(sessionKey(ownerId, sessionId))
+  }
+
   state(ownerId, sessionId) {
     this.prune()
     const key = sessionKey(ownerId, sessionId)
@@ -111,6 +119,7 @@ export class ConversationSync {
     citations = [],
     createdAt = null,
   }, { notify = true } = {}) {
+    if (this.recordFilter && !this.recordFilter({ ownerId, sessionId })) return null
     const normalized = clean(content)
     if (!id || !normalized) return null
     const state = this.state(ownerId, sessionId)

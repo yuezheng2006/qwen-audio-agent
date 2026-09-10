@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 720,
+  "title": "Five beats: listen \u00b7 understand \u00b7 think \u00b7 speak \u00b7 remember",
+  "subtitle": "Think is the fork: answer now, or spawn work. Memory writes do not block speech",
+  "containers": [
+    {
+      "id": "beats",
+      "x": 40,
+      "y": 118,
+      "width": 1360,
+      "height": 180,
+      "label": "Voice Agent path"
+    },
+    {
+      "id": "fork",
+      "x": 40,
+      "y": 338,
+      "width": 1360,
+      "height": 220,
+      "label": "Think fork"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "b1",
+      "kind": "rect",
+      "x": 60,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "Listen",
+      "sublabel": "VAD + ASR or realtime in",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "b2",
+      "kind": "rect",
+      "x": 320,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "Understand",
+      "sublabel": "transcript / audio intent",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "b3",
+      "kind": "double_rect",
+      "x": 580,
+      "y": 158,
+      "width": 260,
+      "height": 70,
+      "label": "Think",
+      "sublabel": "frontend short brain",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "b4",
+      "kind": "rect",
+      "x": 880,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "Speak",
+      "sublabel": "TTS or realtime out",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "b5",
+      "kind": "rect",
+      "x": 1140,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "Remember",
+      "sublabel": "docs + turn context",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "f1",
+      "kind": "rect",
+      "x": 320,
+      "y": 388,
+      "width": 280,
+      "height": 90,
+      "label": "Answer now",
+      "sublabel": "greeting, status, short Q",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "f2",
+      "kind": "rect",
+      "x": 640,
+      "y": 388,
+      "width": 300,
+      "height": 90,
+      "label": "spawn_thinking",
+      "sublabel": "files \u00b7 tools \u00b7 long jobs",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "f3",
+      "kind": "rect",
+      "x": 980,
+      "y": 388,
+      "width": 280,
+      "height": 90,
+      "label": "Keep the turn",
+      "sublabel": "do not stall the mic",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "k1",
+      "source": "b1",
+      "target": "b2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "k2",
+      "source": "b2",
+      "target": "b3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "k3",
+      "source": "b3",
+      "target": "b4",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "k4",
+      "source": "b4",
+      "target": "b5",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "k7",
+      "source": "f1",
+      "target": "f2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "k8",
+      "source": "f2",
+      "target": "f3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "async"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 590,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "data",
+      "label": "turn data"
+    },
+    {
+      "flow": "control",
+      "label": "speak"
+    },
+    {
+      "flow": "async",
+      "label": "fork"
+    }
+  ],
+  "footer": "Realtime still has these five beats; they are inside one engine. Cascade exposes them as replaceable stages.",
+  "footer_x": 48,
+  "footer_y": 660
+}

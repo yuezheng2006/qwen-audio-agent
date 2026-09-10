@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process'
 const DEFAULT_BASE_URL = 'https://api.marswave.ai'
 const DEFAULT_MODEL = 'flowtts'
 const PUNCT_ONLY = new Set(
-  [...'。！？；!?;，,、…~～—-·.\"\'“”‘’（）()[]【】 \t\n'],
+  [...'。！？；!?;，,、…~～—-·."\'“”‘’（）()[]【】 \t\n'],
 )
 
 export function normalizeListenHubProvider(raw) {

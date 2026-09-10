@@ -15,6 +15,13 @@ import { conversationSync } from '../conversation/conversation-sync.mjs'
 import { InputAssetRegistry } from './input-asset-registry.mjs'
 import { normalizeClientContext } from '../conversation/frontend-agent-context.mjs'
 import {
+  advertisedWorkspaceMatches,
+  normalizeWorkspace,
+  verifyInboundToken,
+  workspaceConnectContext,
+  workspaceOwnerId,
+} from '../conversation/workspace.mjs'
+import {
   defaultRealtimeProviderRegistry,
   realtimeEventErrorMessage,
 } from './realtime-provider.mjs'
@@ -150,6 +157,7 @@ function clientDescriptor(event = {}) {
 }
 
 export function attachRealtimeGateway(server, {
+  voiceDiagnostics = null,
   identityManager,
   memoryService,
   memoryExtractor = null,
@@ -178,6 +186,7 @@ export function attachRealtimeGateway(server, {
   contentStore = null,
   readerProgressByOwner = null,
   readerSessionsByOwner = null,
+  supportInboundToken = process.env.SUPPORT_INBOUND_TOKEN,
 }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 20 * 1024 * 1024 })
   const supportedClientCapabilities = GATEWAY_CLIENT_IMPLEMENTED_CAPABILITIES
@@ -245,14 +254,23 @@ export function attachRealtimeGateway(server, {
       rejectUpgrade(socket, '401 Unauthorized', 'identity required')
       return
     }
+    const checked = verifyInboundToken(url.searchParams.get('workspace'), url.searchParams.get('token'), {
+      support: supportInboundToken,
+    })
+    if (!checked.ok) {
+      rejectUpgrade(socket, '401 Unauthorized', 'workspace access denied')
+      return
+    }
     wss.handleUpgrade(request, socket, head, ws => {
       wss.emit('connection', ws, url, identity)
     })
   })
 
   wss.on('connection', (ws, url, identity) => {
-    const ownerId = identity.ownerId
+    const workspace = normalizeWorkspace(url.searchParams.get('workspace'))
+    const ownerId = workspaceOwnerId(identity.ownerId, workspace)
     const sessionId = url.searchParams.get('sessionId') || 'main'
+    const observeVoice = voiceDiagnostics?.observe(identity.ownerId, sessionId)
     const replayKey = `${ownerId}\u0000${sessionId}`
     let replayBuffer = replayBuffers.get(replayKey)
     if (!replayBuffer) {
@@ -358,6 +376,7 @@ export function attachRealtimeGateway(server, {
       conversationSync.frontendContext({ ownerId, sessionId }),
     )
     const getAgentContext = () => ({
+      ...workspaceConnectContext(workspace),
       client: clientContext,
       frontend: {
         ...(spawnThinkingDescription ? { spawnThinkingDescription } : {}),
@@ -572,7 +591,7 @@ export function attachRealtimeGateway(server, {
     }
     realtimeSession = new RealtimeProviderSession({
       providerRegistry: realtimeProviderRegistry,
-      defaultProvider: defaultRealtimeProvider,
+      defaultProvider: typeof defaultRealtimeProvider === 'function' ? defaultRealtimeProvider() : defaultRealtimeProvider,
       getAgentContext,
       getSessionOptions: () => ({
         ...(sessionOutputVoice ? { voice: sessionOutputVoice } : {}),
@@ -720,6 +739,7 @@ export function attachRealtimeGateway(server, {
       memoryService,
       notesStore,
       getClientContext: () => clientContext,
+      getWorkspace: () => workspace,
       getConversationContext: () => conversationSync.frontendContext({
         ownerId,
         sessionId,
@@ -892,15 +912,14 @@ export function attachRealtimeGateway(server, {
       task,
     })
 
-    const claimPendingNotifications = (
-      taskIds,
-      { includeOtherSessions = !taskIds?.length } = {},
-    ) => {
+    // Reconnecting or waking a conversation must not claim another session's
+    // background work, even when both sessions belong to the same owner.
+    const claimPendingNotifications = taskIds => {
       if (!outputEnabled || !realtimeSession.ready) return
       const claimed = taskManager.claimNotifications({
         ownerId,
         sessionId,
-        includeOtherSessions,
+        includeOtherSessions: false,
         claimantId: notificationClaimantId,
         taskIds,
       })
@@ -912,7 +931,7 @@ export function attachRealtimeGateway(server, {
 
     const unsubscribeTasks = taskManager.subscribe(event => {
       const task = event.task
-      if (event.ownerId !== ownerId) return
+      if (event.ownerId !== ownerId || task.sessionId !== sessionId) return
       if (event.type === TaskDomainEvent.NOTIFICATION_PENDING) {
         if (sleeping) {
           wakeFromSleep()
@@ -1008,6 +1027,7 @@ export function attachRealtimeGateway(server, {
     })
 
     const handleEvent = event => {
+      observeVoice?.(event)
       if (isSleepActivityEvent(event)) sleepController?.recordActivity()
       if (isResponseActivityEvent(event)) presentationRuntime.begin(event)
       if (inputs.handleProviderEvent(event)) return
@@ -1453,6 +1473,10 @@ export function attachRealtimeGateway(server, {
       event = negotiatedEvent
       if (!event) return
       if (event.type === GatewayClientEvent.CONNECT) {
+        if (!advertisedWorkspaceMatches(event.workspace, workspace)) {
+          ws.close(1008, 'workspace mismatch')
+          return
+        }
         descriptor = clientDescriptor(event)
         voiceClient.descriptor = descriptor
         connectionLogger.info('voice_client.configured', {
@@ -1625,6 +1649,7 @@ export function attachRealtimeGateway(server, {
           active: activeVoiceClients.isActive(ownerId, voiceClient),
           responseKnown: presentationRuntime.has(id),
         })) {
+          observeVoice?.({ type: 'client.playback.started', response_id: id })
           connectionLogger.info('realtime.playback.started', {
             responseId: id,
             turnId: playbackContext?.turnId || '',

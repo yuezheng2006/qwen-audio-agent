@@ -1,0 +1,237 @@
+{
+  "canvas": {
+    "height": 740.0,
+    "width": 1440.0
+  },
+  "composition": {
+    "limits": {
+      "max_bends_per_edge": 2,
+      "max_bridged_crossings": 0,
+      "max_route_stretch": 1.35,
+      "max_total_bends": 8,
+      "min_container_gutter": 20.0,
+      "min_label_clearance": 4.0,
+      "min_node_gap": 40.0,
+      "min_segment_length": 16.0,
+      "profile": "showcase"
+    },
+    "metrics": {
+      "bridged_crossings": 0,
+      "max_route_stretch": 1.0,
+      "minimum_container_gutter": 20.0,
+      "minimum_node_gap": 40.0,
+      "shortest_segment": 40.0,
+      "total_bends": 0
+    },
+    "ok": true,
+    "profile": "showcase",
+    "score": 100,
+    "violations": []
+  },
+  "edges": [
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "t1",
+      "length": 40.0,
+      "route": [
+        [
+          340.0,
+          208.0
+        ],
+        [
+          380.0,
+          208.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "pl",
+      "source_port": [
+        340.0,
+        208.0
+      ],
+      "target": "pr",
+      "target_port": [
+        380.0,
+        208.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "t2",
+      "length": 40.0,
+      "route": [
+        [
+          1040.0,
+          208.0
+        ],
+        [
+          1080.0,
+          208.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "oc",
+      "source_port": [
+        1040.0,
+        208.0
+      ],
+      "target": "or_",
+      "target_port": [
+        1080.0,
+        208.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "t3",
+      "length": 60.0,
+      "route": [
+        [
+          360.0,
+          513.0
+        ],
+        [
+          420.0,
+          513.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b1",
+      "source_port": [
+        360.0,
+        513.0
+      ],
+      "target": "b2",
+      "target_port": [
+        420.0,
+        513.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "t4",
+      "length": 60.0,
+      "route": [
+        [
+          720.0,
+          513.0
+        ],
+        [
+          780.0,
+          513.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b2",
+      "source_port": [
+        720.0,
+        513.0
+      ],
+      "target": "b3",
+      "target_port": [
+        780.0,
+        513.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "t5",
+      "length": 60.0,
+      "route": [
+        [
+          1080.0,
+          513.0
+        ],
+        [
+          1140.0,
+          513.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b3",
+      "source_port": [
+        1080.0,
+        513.0
+      ],
+      "target": "b4",
+      "target_port": [
+        1140.0,
+        513.0
+      ],
+      "waypoints": []
+    }
+  ],
+  "input_schema": "v1",
+  "issues": [],
+  "mode": "architecture",
+  "ok": true,
+  "palette": {
+    "below_target": [],
+    "minimum_target": 4.5,
+    "ratios": {
+      "section_sub_fill": 4.76,
+      "text_muted": 4.76,
+      "text_primary": 17.74,
+      "text_secondary": 4.83
+    },
+    "scope": "default opaque canvas text tokens; not a full rendered accessibility audit",
+    "unsupported_tokens": []
+  },
+  "placements": {
+    "legend": {
+      "actual": [
+        48.0,
+        620.0
+      ],
+      "bounds": [
+        38.0,
+        606.0,
+        217.44,
+        652.0
+      ],
+      "moved": false,
+      "requested": [
+        48.0,
+        620.0
+      ]
+    }
+  },
+  "schema_version": 1,
+  "semantics": {
+    "details": {},
+    "ok": true,
+    "profile": "generic",
+    "style": 1,
+    "visual_theme": "Flat Icon"
+  },
+  "style": {
+    "id": 1,
+    "name": "Flat Icon"
+  },
+  "summary": {
+    "bridged_crossings": 0,
+    "edges": 5,
+    "nodes": 12
+  },
+  "text_metrics": "heuristic-v1",
+  "typography": {
+    "complete_text": true,
+    "hint": null,
+    "metrics": "heuristic widths; inspect the actual rendered font",
+    "truncated": []
+  }
+}

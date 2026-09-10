@@ -31,6 +31,20 @@ function errorResult(error) {
 }
 
 function registerTools(server, context) {
+  if (context.listResources) {
+    for (const [name, method, inputSchema] of [
+      ['qwen_audio_agent_resources_list', 'listResources', {}],
+      ['qwen_audio_agent_resource_list', 'listResourceEntries', { resource_id: z.string().min(1), relative_path: z.string().optional() }],
+      ['qwen_audio_agent_resource_read', 'readResource', { resource_id: z.string().min(1), relative_path: z.string().optional() }],
+    ]) server.registerTool(name, {
+      description: 'Read-only user-granted local resources. Owner identity is bound by Gateway. Use resource IDs and relative child paths only. Reads support bounded UTF-8 text, not binary documents. This does not restrict native Agent shell tools.',
+      inputSchema,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, async input => {
+      try { return jsonResult(await context[method](input)) } catch (error) { return errorResult(error) }
+    })
+  }
+
   server.registerTool(
     'qwen_audio_agent_sessions_list',
     {

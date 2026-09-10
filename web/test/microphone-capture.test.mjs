@@ -2,9 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   createMicrophoneCaptureLifecycle,
-  microphoneErrorKind,
   recoverableMicrophoneError,
-} from '../src/realtime/microphone-capture.js'
+  microphoneErrorMessage,
+} from '../src/microphone-capture.js'
+
+test('microphone errors distinguish native permission, browser permission and device failures', () => {
+  assert.match(microphoneErrorMessage({ name: 'NotAllowedError', message: 'Permission denied' }, { native: true }), /系统设置.*Lingora/)
+  assert.match(microphoneErrorMessage({ name: 'NotAllowedError' }), /浏览器/)
+  assert.match(microphoneErrorMessage({ name: 'NotFoundError' }), /未检测到麦克风/)
+  assert.match(microphoneErrorMessage({ name: 'NotReadableError' }), /输入设备/)
+  assert.equal(microphoneErrorMessage(new Error('具体错误')), '具体错误')
+})
 
 class FakeEventTarget {
   constructor() {
@@ -224,14 +232,4 @@ test('treats denied permission as terminal and device absence as recoverable', a
   assert.deepEqual(target.fatal, [denied])
   assert.equal(target.clock.size(), 0)
   target.lifecycle.stop()
-})
-
-test('normalizes native WebView microphone failures', () => {
-  assert.equal(
-    microphoneErrorKind({ name: 'NotAllowedError', message: 'Permission denied' }),
-    'permission_denied',
-  )
-  assert.equal(microphoneErrorKind(new Error('permission denied')), 'permission_denied')
-  assert.equal(microphoneErrorKind({ name: 'NotFoundError' }), 'device_missing')
-  assert.equal(microphoneErrorKind({ name: 'NotReadableError' }), 'device_unavailable')
 })

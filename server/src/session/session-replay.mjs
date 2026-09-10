@@ -11,8 +11,9 @@ export function replaySession(records, { sessionId } = {}) {
   const messageIndexes = new Map()
   const tasks = new Map()
   const deliveries = []
+  const conversationDeleted = events.some(event => event.type === 'qwaudio/conversation/deleted')
   for (const event of events) {
-    if (event.type === 'user/message' || event.type === 'assistant/message') {
+    if (!conversationDeleted && (event.type === 'user/message' || event.type === 'assistant/message')) {
       const messageId = String(event.payload?.messageId || '')
       const message = {
         id: messageId || `journal:${event.seq}`,

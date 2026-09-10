@@ -1,0 +1,266 @@
+{
+  "canvas": {
+    "height": 720.0,
+    "width": 1440.0
+  },
+  "composition": {
+    "limits": {
+      "max_bends_per_edge": 2,
+      "max_bridged_crossings": 0,
+      "max_route_stretch": 1.35,
+      "max_total_bends": 8,
+      "min_container_gutter": 20.0,
+      "min_label_clearance": 4.0,
+      "min_node_gap": 40.0,
+      "min_segment_length": 16.0,
+      "profile": "showcase"
+    },
+    "metrics": {
+      "bridged_crossings": 0,
+      "max_route_stretch": 1.0,
+      "minimum_container_gutter": 20.0,
+      "minimum_node_gap": 40.0,
+      "shortest_segment": 40.0,
+      "total_bends": 0
+    },
+    "ok": true,
+    "profile": "showcase",
+    "score": 100,
+    "violations": []
+  },
+  "edges": [
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "k1",
+      "length": 40.0,
+      "route": [
+        [
+          280.0,
+          193.0
+        ],
+        [
+          320.0,
+          193.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b1",
+      "source_port": [
+        280.0,
+        193.0
+      ],
+      "target": "b2",
+      "target_port": [
+        320.0,
+        193.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "k2",
+      "length": 40.0,
+      "route": [
+        [
+          540.0,
+          193.0
+        ],
+        [
+          580.0,
+          193.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b2",
+      "source_port": [
+        540.0,
+        193.0
+      ],
+      "target": "b3",
+      "target_port": [
+        580.0,
+        193.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "k3",
+      "length": 40.0,
+      "route": [
+        [
+          840.0,
+          193.0
+        ],
+        [
+          880.0,
+          193.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b3",
+      "source_port": [
+        840.0,
+        193.0
+      ],
+      "target": "b4",
+      "target_port": [
+        880.0,
+        193.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "k4",
+      "length": 40.0,
+      "route": [
+        [
+          1100.0,
+          193.0
+        ],
+        [
+          1140.0,
+          193.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "b4",
+      "source_port": [
+        1100.0,
+        193.0
+      ],
+      "target": "b5",
+      "target_port": [
+        1140.0,
+        193.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "k7",
+      "length": 40.0,
+      "route": [
+        [
+          600.0,
+          433.0
+        ],
+        [
+          640.0,
+          433.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "f1",
+      "source_port": [
+        600.0,
+        433.0
+      ],
+      "target": "f2",
+      "target_port": [
+        640.0,
+        433.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "k8",
+      "length": 40.0,
+      "route": [
+        [
+          940.0,
+          433.0
+        ],
+        [
+          980.0,
+          433.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "f2",
+      "source_port": [
+        940.0,
+        433.0
+      ],
+      "target": "f3",
+      "target_port": [
+        980.0,
+        433.0
+      ],
+      "waypoints": []
+    }
+  ],
+  "input_schema": "v1",
+  "issues": [],
+  "mode": "architecture",
+  "ok": true,
+  "palette": {
+    "below_target": [],
+    "minimum_target": 4.5,
+    "ratios": {
+      "section_sub_fill": 4.76,
+      "text_muted": 4.76,
+      "text_primary": 17.74,
+      "text_secondary": 4.83
+    },
+    "scope": "default opaque canvas text tokens; not a full rendered accessibility audit",
+    "unsupported_tokens": []
+  },
+  "placements": {
+    "legend": {
+      "actual": [
+        48.0,
+        590.0
+      ],
+      "bounds": [
+        38.0,
+        576.0,
+        366.64,
+        622.0
+      ],
+      "moved": false,
+      "requested": [
+        48.0,
+        590.0
+      ]
+    }
+  },
+  "schema_version": 1,
+  "semantics": {
+    "details": {},
+    "ok": true,
+    "profile": "generic",
+    "style": 1,
+    "visual_theme": "Flat Icon"
+  },
+  "style": {
+    "id": 1,
+    "name": "Flat Icon"
+  },
+  "summary": {
+    "bridged_crossings": 0,
+    "edges": 6,
+    "nodes": 8
+  },
+  "text_metrics": "heuristic-v1",
+  "typography": {
+    "complete_text": true,
+    "hint": null,
+    "metrics": "heuristic widths; inspect the actual rendered font",
+    "truncated": []
+  }
+}

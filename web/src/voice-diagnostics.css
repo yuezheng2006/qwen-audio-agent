@@ -1,0 +1,22 @@
+.voice-diagnostics { min-width: 0; }
+.diagnostic-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); }
+.diagnostic-heading h2 { margin: 0; font-size: var(--font-size-ui); }
+.diagnostic-heading p { margin-block: var(--space-1) var(--space-4); }
+.diagnostic-state { color: var(--color-text-secondary); font-size: var(--font-size-caption); white-space: nowrap; }
+.diagnostic-state.error,.diagnostic-level.error { color: var(--color-danger); }
+.diagnostic-toolbar { display: flex; align-items: end; gap: var(--space-2); flex-wrap: wrap; }
+.diagnostic-toolbar label { display: grid; gap: var(--space-1); font-size: var(--font-size-caption); color: var(--color-text-secondary); }
+.diagnostic-search { flex: 1; min-width: 160px; }
+.diagnostic-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.diagnostic-caption { display: flex; justify-content: space-between; gap: var(--space-2); margin-block: var(--space-3) var(--space-2); font-size: var(--font-size-caption); color: var(--color-text-tertiary); }
+.diagnostic-list { max-height: min(48dvh, 520px); min-height: 120px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-canvas); }
+.diagnostic-row { display: grid; grid-template-columns: 70px 40px minmax(0,1fr) auto; gap: var(--space-3); padding: var(--space-3); border-bottom: 1px solid var(--color-border); align-items: start; }
+.diagnostic-row:last-child { border-bottom: 0; }
+.diagnostic-row time,.diagnostic-level,.diagnostic-duration { font-size: var(--font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.diagnostic-level { color: var(--color-text-secondary); }
+.diagnostic-level.warn { color: var(--color-warning); }
+.diagnostic-message { display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
+.diagnostic-message strong { font-size: var(--font-size-secondary); font-weight: var(--font-weight-medium); }
+.diagnostic-message small,.diagnostic-footnote { color: var(--color-text-tertiary); font-size: var(--font-size-caption); }
+.diagnostic-empty { padding: var(--space-4); color: var(--color-text-secondary); }
+@media(max-width:700px) { .diagnostic-row { grid-template-columns: 60px minmax(0,1fr) auto; gap: var(--space-2); }.diagnostic-level { grid-row:2; }.diagnostic-message { grid-column:2; grid-row:1 / 3; }.diagnostic-duration { grid-column:3; grid-row:1 / 3; }.diagnostic-heading { flex-wrap:wrap; } }

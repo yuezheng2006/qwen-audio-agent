@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 780,
+  "title": "Lingora: two agents, one local Gateway",
+  "subtitle": "Voice Agent lives in Gateway; Local AI Agent attaches behind it; Gateway is not a third agent",
+  "containers": [
+    {
+      "id": "machine",
+      "x": 40,
+      "y": 118,
+      "width": 1360,
+      "height": 300,
+      "label": "This machine \u00b7 Client and Gateway"
+    },
+    {
+      "id": "agent",
+      "x": 40,
+      "y": 458,
+      "width": 1360,
+      "height": 180,
+      "label": "Local AI Agent \u00b7 behind Gateway"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "user",
+      "kind": "user_avatar",
+      "x": 60,
+      "y": 168,
+      "width": 140,
+      "height": 64,
+      "label": "User",
+      "sublabel": "barge-in",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "client",
+      "kind": "rect",
+      "x": 240,
+      "y": 168,
+      "width": 180,
+      "height": 64,
+      "label": "Client",
+      "sublabel": "Tauri / Web \u00b7 window",
+      "fill": "#ffffff",
+      "stroke": "#cbd5e1",
+      "flat": true
+    },
+    {
+      "id": "voice",
+      "kind": "double_rect",
+      "x": 460,
+      "y": 168,
+      "width": 200,
+      "height": 64,
+      "label": "Voice Agent",
+      "sublabel": "listen \u00b7 speak \u00b7 interrupt",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "ctrl",
+      "kind": "double_rect",
+      "x": 700,
+      "y": 168,
+      "width": 200,
+      "height": 64,
+      "label": "Control plane",
+      "sublabel": "tasks \u00b7 ACL \u00b7 no LLM route",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "speech",
+      "kind": "rect",
+      "x": 940,
+      "y": 168,
+      "width": 220,
+      "height": 64,
+      "label": "Speech XOR",
+      "sublabel": "Cascade or Realtime",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "cas",
+      "kind": "rect",
+      "x": 60,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Cascade",
+      "sublabel": "ASR + LLM + TTS swap",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "rt",
+      "kind": "rect",
+      "x": 290,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Realtime",
+      "sublabel": "audio in / audio out",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "docs",
+      "kind": "rect",
+      "x": 520,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Memory docs",
+      "sublabel": "USER.md / MEMORY.md",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "perm",
+      "kind": "rect",
+      "x": 750,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Permissions",
+      "sublabel": "explicit remote auth",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "cfg",
+      "kind": "rect",
+      "x": 980,
+      "y": 272,
+      "width": 180,
+      "height": 80,
+      "label": "User config",
+      "sublabel": "keys not in installer",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "mem",
+      "kind": "rect",
+      "x": 480,
+      "y": 508,
+      "width": 180,
+      "height": 70,
+      "label": "Memory",
+      "sublabel": "list / remember / forget",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "back",
+      "kind": "rect",
+      "x": 700,
+      "y": 508,
+      "width": 220,
+      "height": 70,
+      "label": "Backend Agent",
+      "sublabel": "tools \u00b7 files \u00b7 long jobs",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "tools",
+      "kind": "rect",
+      "x": 960,
+      "y": 508,
+      "width": 200,
+      "height": 70,
+      "label": "Tools",
+      "sublabel": "MCP \u00b7 files \u00b7 shell",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "studio",
+      "kind": "rect",
+      "x": 1200,
+      "y": 508,
+      "width": 160,
+      "height": 70,
+      "label": "Studio",
+      "sublabel": "clone \u00b7 story \u00b7 read",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "a1",
+      "source": "user",
+      "target": "client",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "a2",
+      "source": "client",
+      "target": "voice",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "a3",
+      "source": "voice",
+      "target": "ctrl",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "a4",
+      "source": "ctrl",
+      "target": "speech",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "a6",
+      "source": "back",
+      "target": "mem",
+      "source_port": "left",
+      "target_port": "right",
+      "flow": "data"
+    },
+    {
+      "id": "a7",
+      "source": "back",
+      "target": "tools",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "a8",
+      "source": "tools",
+      "target": "studio",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 660,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "voice session"
+    },
+    {
+      "flow": "async",
+      "label": "spawn_thinking"
+    },
+    {
+      "flow": "data",
+      "label": "agent work"
+    }
+  ],
+  "footer": "Dialogue never waits on long jobs. Remote engines need explicit auth. Studio uses cascade, not realtime.",
+  "footer_x": 48,
+  "footer_y": 730
+}

@@ -1,0 +1,53 @@
+先读取并严格遵守下面的 Character Lock / 2D Flat Lock / Limbs Lock。
+
+Character Lock（本批 7 张必须同一小石头）：
+- 名称：小石头 / Little Stone
+- 形体：flat 2D 圆角竖胶囊，宽:高 ≈ 1:1.3–1.6，实心均匀 #f39800，无渐变/高光/体积阴影
+- 眼睛：两只平面白圆眼 + 可选 tiny 黑瞳点
+- 无嘴、无牙、无唇线；情绪靠动作，最多 0–1 汗滴
+- 细黑线 2 臂 2 腿：臂从体侧上 1/3，腿从底缘向下；末端小掌 + 2–3 短指
+- 胶囊必须有连续可见细黑边（与肢同级，不要马克笔加粗、不要矩形贴纸框）
+- 气质：认真、靠谱、略笨、有点倔；必须做核心动作，禁止站桩吉祥物
+- 身上禁止任何 Logo / 品牌名 / Lingora / 聆界 字样
+
+2D Flat Lock:
+- Little Stone = flat 2D sticker / paper cutout / simple vector illustration
+- Body = solid #f39800, no gradient, no highlight, no clay / vinyl / Pixar texture
+- Eyes = flat white circles + optional tiny dots, not glossy 3D eyeballs
+- No mouth, no teeth, no lip line
+- Limbs = thin black lines, not 3D tubes
+- Outline Lock: continuous thin black ink edge around capsule
+
+Limbs Lock:
+- 2 arms + 2 legs per individual, continuous from correct anchors
+- Pose Budget: 1 primary verb; ≤2 arm-jobs; ≤1 gripped prop
+- Hard negative: extra arm, floating phantom hand, rope merged as third arm
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张手绘图。对照已附加的小石头设定图。只生成这一张。保存为：
+
+05-two-agents-seam.png
+
+模式：手绘图 16:9，纯白 #FFFFFF，黑色手绘线稿，少量红橙蓝批注。
+结构类型：系统局部
+核心意思：Voice Agent 管听与说，Local AI Agent 管理解记忆工具任务；中间是确定性网关闸门，不让 LLM 乱路由。
+画面结构：左一个耳机/喇叭模块箱「Voice Agent」；右一个任务盒+记忆卡片「Local Agent」；中间一座细线闸门「网关」。小石头站在闸门旁守闸，把一张任务卡从左递到右，但对话管仍从闸门上方绕过去不断。
+主角色动作：守闸并递卡（一手扶闸，一手递卡）。
+中文批注（最多 8 处）：
+- Voice Agent
+- 听与说
+- 网关
+- 不走模型
+- Local Agent
+- 记忆工具
+- 任务
+- 协议接缝
+
+禁止：复杂多层架构、真实 UI、Logo、3D小石头、有嘴、第三只手、PPT分层金字塔。
+
+完成后保存为 05-two-agents-seam.png。

@@ -83,7 +83,7 @@ test('evermind search merges remote episodes into list results', async () => {
     apiKey: 'test-key',
     baseUrl: 'https://api.evermind.test',
     memoriesDir: join(dir, 'memories'),
-    fetchImpl: async (url, options = {}) => {
+    fetchImpl: async (url, _options = {}) => {
       if (String(url).includes('/memories/search')) {
         return {
           ok: true,

@@ -27,6 +27,7 @@ function harness({
   frontendToolSources,
   disabledTools,
   getTurnId = () => 'turn-one',
+  getWorkspace = () => '',
 } = {}) {
   const outputs = []
   const toolResultsReady = []
@@ -43,6 +44,7 @@ function harness({
     transcripts,
     getFrontend: () => frontend,
     getTurnId,
+    getWorkspace,
     getTurnGeneration: () => 1,
     backendRuntime: coordinator || {
       run: async () => ({ content: '完成', metadata: {} }),
@@ -80,6 +82,17 @@ function harness({
     handler,
   }
 }
+
+test('support rejects unadvertised personal-memory tools before execution', async () => {
+  let touched = false
+  const kit = harness({
+    getWorkspace: () => 'support',
+    memoryStore: { list: () => { touched = true; return [] } },
+  })
+  await kit.handler.handle({ call_id: 'support-memory', name: 'memory', arguments: '{"action":"list"}' })
+  assert.equal(touched, false)
+  assert.equal(kit.outputs[0][1].error_code, 'workspace_tool_denied')
+})
 
 test('executes discovered external tools through the shared boundary', async () => {
   const calls = []

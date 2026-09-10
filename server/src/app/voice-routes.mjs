@@ -73,6 +73,7 @@ async function withPreviewLock(fn) {
 export function registerVoiceRoutes(app, {
   voiceStudioService,
   getCascadeTts = () => ({}),
+  getStudioTts = getCascadeTts,
   synthesizePreview = synthesizeVoicePreview,
   synthesizeNarrationFn = synthesizeNarration,
   synthesizeStoryFn = synthesizeStory,
@@ -232,6 +233,22 @@ export function registerVoiceRoutes(app, {
     }
   })
 
+  app.post('/api/voice/design', async (req, res) => {
+    if (!voiceStudioService?.design) return unavailable(res)
+    try {
+      const result = await voiceStudioService.design(req.identity?.ownerId, req.body || {})
+      return res.status(result.status === 'ok' ? 200 : 400).json(result.status === 'ok' ? result : { ...result, error: result.user_message })
+    } catch { return res.status(500).json({ error: '声音设计失败。' }) }
+  })
+
+  app.post('/api/voice/design/:profileId/status', async (req, res) => {
+    if (!voiceStudioService?.refreshDesign) return unavailable(res)
+    try {
+      const result = await voiceStudioService.refreshDesign(req.identity?.ownerId, req.params.profileId)
+      return res.status(result.status === 'ok' ? 200 : 400).json(result.status === 'ok' ? result : { ...result, error: result.user_message })
+    } catch { return res.status(500).json({ error: '音色状态检查失败。' }) }
+  })
+
   app.post('/api/voice/clone', async (req, res) => {
     if (!voiceStudioService) return unavailable(res)
     const sample = String(req.body?.sample_data_url || '').trim()
@@ -286,9 +303,12 @@ export function registerVoiceRoutes(app, {
         error_code: 'profile_not_found',
       })
     }
+    if (profile.source === 'design' && !['ready', 'confirmed'].includes(profile.status)) {
+      return res.status(409).json({ error: '设计音色尚未通过审核，请先检查音色状态。', error_code: 'voice_not_ready' })
+    }
     if (profile.provider !== 'dashscope') {
       return res.status(400).json({
-        error: '一期仅支持 DashScope 音色试听',
+        error: '当前仅支持通义语音 音色试听',
         error_code: 'preview_unsupported',
       })
     }
@@ -304,10 +324,11 @@ export function registerVoiceRoutes(app, {
         if (!force && cache?.has(profileId)) {
           return cache.read(profileId)
         }
-        const tts = getCascadeTts() || {}
+        const tts = getStudioTts() || {}
+        if (!tts.apiKey) throw Object.assign(new Error('请先配置通义语音密钥'), { status: 503, code: 'studio_tts_unconfigured' })
         const synthesized = await synthesizePreview({
           apiKey: tts.apiKey,
-          model: profile.target_model || tts.model,
+          model: profile.target_model || profile.targetModel || tts.model,
           voice: remote,
           sampleRate: tts.sampleRate || 24000,
         })
@@ -318,7 +339,7 @@ export function registerVoiceRoutes(app, {
       res.setHeader('Cache-Control', 'private, max-age=86400')
       res.send(wav)
     } catch (error) {
-      res.status(500).json({
+      res.status(error.status || 500).json({
         error: error.message || '试听失败',
         error_code: error.code || 'preview_failed',
       })
@@ -336,7 +357,7 @@ export function registerVoiceRoutes(app, {
       })
     }
     const profiles = listOwnerProfiles(voiceStudioService, ownerId)
-    const tts = getCascadeTts() || {}
+    const tts = getStudioTts() || {}
     const match = resolveAuthorVoice({
       author: req.body?.author,
       profiles,
@@ -357,17 +378,19 @@ export function registerVoiceRoutes(app, {
     }
     if (String(match.profile.provider || 'dashscope') !== 'dashscope') {
       return res.status(400).json({
-        error: '一期仅支持 DashScope 长文配音',
+        error: '当前仅支持通义语音 长文配音',
         error_code: 'narrate_unsupported',
       })
     }
     try {
+      if (!tts.apiKey) return res.status(503).json({ error: '请先配置通义语音密钥', error_code: 'studio_tts_unconfigured' })
       const result = await withPreviewLock(async () => synthesizeNarrationFn({
         text,
         apiKey: tts.apiKey,
         model: match.profile.target_model || match.profile.targetModel || tts.model,
         voice: remote,
         sampleRate: tts.sampleRate || 24000,
+        dashscopeWsUrl: tts.dashscopeWsUrl,
         joinPauseMs: req.body?.join_pause_ms,
         label: match.profile.label || '',
         profileId: match.profile.id || null,
@@ -407,7 +430,7 @@ export function registerVoiceRoutes(app, {
       })
     }
     const profiles = listOwnerProfiles(voiceStudioService, ownerId)
-    const tts = getCascadeTts() || {}
+    const tts = getStudioTts() || {}
     const segments = []
     for (const [index, input] of inputSegments.entries()) {
       const text = String(input?.text || '').trim()
@@ -446,6 +469,7 @@ export function registerVoiceRoutes(app, {
       })
     }
     try {
+      if (!tts.apiKey) return res.status(503).json({ error: '请先配置通义语音密钥', error_code: 'studio_tts_unconfigured' })
       const result = await withPreviewLock(async () => synthesizeStoryFn({
         segments,
         apiKey: tts.apiKey,

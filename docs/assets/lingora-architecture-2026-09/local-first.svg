@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 740" width="1440" height="740" data-generator="fireworks-tech-graph" data-schema-version="1" data-text-metrics="heuristic-v1" data-style-id="1" data-visual-theme="Flat Icon" data-diagram-type="architecture" data-motion-scene="" data-semantic-profile="generic" data-semantic-valid="true" data-quality-profile="showcase" data-max-bends-per-edge="2" data-max-total-bends="8" data-max-route-stretch="1.35" data-max-bridged-crossings="0" data-min-node-gap="40.0" data-min-container-gutter="20.0" data-min-label-clearance="4.0" data-min-segment-length="16.0">
+  <defs>
+    <marker id="arrowA" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowB" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#10b981"/>
+    </marker>
+    <marker id="arrowC" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowE" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#f97316"/>
+    </marker>
+    <marker id="arrowF" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowG" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444"/>
+    </marker>
+    <marker id="arrowH" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/>
+    </marker>
+    <filter id="shadowSoft" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <filter id="shadowGlass" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    <style>
+    text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', 'Microsoft JhengHei', 'SimHei', sans-serif; }
+    .title { font-size: 30px; font-weight: 700; fill: #111827; }
+    .subtitle { font-size: 14px; font-weight: 500; fill: #6b7280; }
+    .section { font-size: 13px; font-weight: 700; fill: #2563eb; letter-spacing: 1.4px; }
+    .section-sub { font-size: 12px; font-weight: 500; fill: #64748b; }
+    .node-title { font-weight: 700; fill: #111827; }
+    .node-sub { font-weight: 500; fill: #6b7280; }
+    .node-type { font-size: 12px; font-weight: 700; fill: #64748b; letter-spacing: 0.08em; }
+    .arrow-label { font-size: 12px; font-weight: 600; fill: #6b7280; }
+    .legend { font-size: 12px; font-weight: 500; fill: #6b7280; }
+    .footnote { font-size: 12px; font-weight: 500; fill: #64748b; }
+    .metric-label { font-size: 8.5px; font-weight: 700; fill: #64748b; text-transform: uppercase; }
+    .metric-value { font-size: 9.5px; font-weight: 700; fill: #111827; }
+    </style>
+  </defs>
+  <rect data-graph-role="background" width="1440.0" height="740.0" fill="#ffffff"/>
+  <text x="720.0" y="56" text-anchor="middle" class="title">Local first: host and Gateway stay on device</text>
+  <text x="720.0" y="82" text-anchor="middle" class="subtitle">Where ASR/LLM/TTS run is a config choice. Remote needs explicit user auth. Keys are not in the installer</text>
+  <g id="onbox" data-graph-role="container" data-container-id="onbox" data-semantic-role="boundary" data-graph-bounds="40,118,1400,318">
+  <rect data-graph-role="container" x="40.0" y="118.0" width="1360.0" height="200.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="58.0" y="142.0" class="section">ON THIS MAC · ALWAYS LOCAL</text>
+    <rect id="onbox-header" data-graph-role="reserved" data-reserved-kind="container-header" x="48" y="124" width="214.6" height="30" fill="none" stroke="none"/>
+  </g>
+  <g id="maybe" data-graph-role="container" data-container-id="maybe" data-semantic-role="boundary" data-graph-bounds="40,338,1400,558">
+  <rect data-graph-role="container" x="40.0" y="338.0" width="1360.0" height="220.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="58.0" y="362.0" class="section">MAY LEAVE THE MACHINE · ONLY IF AUTHORIZED</text>
+    <rect id="maybe-header" data-graph-role="reserved" data-reserved-kind="container-header" x="48" y="344" width="322.76" height="30" fill="none" stroke="none"/>
+  </g>
+  <path id="l1" data-graph-role="edge" data-edge-id="l1" data-source="d1" data-target="d2" data-edge-kind="flow" data-topic-id="" data-flow="control" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 300,198 L 360,198" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowA)"/>
+  <path id="l2" data-graph-role="edge" data-edge-id="l2" data-source="d2" data-target="d3" data-edge-kind="flow" data-topic-id="" data-flow="data" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 640,198 L 700,198" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowE)"/>
+  <path id="l4" data-graph-role="edge" data-edge-id="l4" data-source="d3" data-target="d4" data-edge-kind="flow" data-topic-id="" data-flow="data" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 980,198 L 1040,198" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowE)"/>
+  <g id="node-d1" data-graph-role="node" data-node-id="d1" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="60,158,300,238">
+  <rect x="60.0" y="158.0" width="240.0" height="80.0" rx="10.0" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Desktop host" data-text-max-width="216.0" x="180.0" y="198.0" text-anchor="middle" class="node-title" font-size="18">Desktop host</text>
+  <text data-text-role="subtitle" data-full-text="Tauri · window · mic ACL" data-text-max-width="216.0" x="180.0" y="220.0" text-anchor="middle" class="node-sub" font-size="12">Tauri · window · mic ACL</text>
+  </g>
+  <g id="node-d2" data-graph-role="node" data-node-id="d2" data-semantic-role="double_rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="360,158,640,238">
+  <rect x="360.0" y="158.0" width="280.0" height="80.0" rx="10.0" fill="#faf5ff" stroke="#8b5cf6" stroke-width="2.0"/>
+  <rect x="366.0" y="164.0" width="268.0" height="68.0" rx="7.0" fill="none" stroke="#8b5cf6" stroke-width="1.2" opacity="0.65"/>
+  <text data-text-role="title" data-full-text="Gateway process" data-text-max-width="248.0" x="500.0" y="198.0" text-anchor="middle" class="node-title" font-size="18">Gateway process</text>
+  <text data-text-role="subtitle" data-full-text="voice + control · one protocol" data-text-max-width="248.0" x="500.0" y="220.0" text-anchor="middle" class="node-sub" font-size="12">voice + control · one protocol</text>
+  </g>
+  <g id="node-d3" data-graph-role="node" data-node-id="d3" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="700,158,980,238">
+  <rect x="700.0" y="158.0" width="280.0" height="80.0" rx="10.0" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Local files" data-text-max-width="256.0" x="840.0" y="198.0" text-anchor="middle" class="node-title" font-size="18">Local files</text>
+  <text data-text-role="subtitle" data-full-text="USER.md · MEMORY.md · tasks" data-text-max-width="256.0" x="840.0" y="220.0" text-anchor="middle" class="node-sub" font-size="12">USER.md · MEMORY.md · tasks</text>
+  </g>
+  <g id="node-d4" data-graph-role="node" data-node-id="d4" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="1040,158,1320,238">
+  <rect x="1040.0" y="158.0" width="280.0" height="80.0" rx="10.0" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Studio assets" data-text-max-width="256.0" x="1180.0" y="198.0" text-anchor="middle" class="node-title" font-size="18">Studio assets</text>
+  <text data-text-role="subtitle" data-full-text="voices · stories · reads" data-text-max-width="256.0" x="1180.0" y="220.0" text-anchor="middle" class="node-sub" font-size="12">voices · stories · reads</text>
+  </g>
+  <g id="node-r1" data-graph-role="node" data-node-id="r1" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="60,388,360,478">
+  <rect x="60.0" y="388.0" width="300.0" height="90.0" rx="10.0" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Cloud ASR/TTS" data-text-max-width="276.0" x="210.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">Cloud ASR/TTS</text>
+  <text data-text-role="subtitle" data-full-text="Qwen Flash family" data-text-max-width="276.0" x="210.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">Qwen Flash family</text>
+  </g>
+  <g id="node-r2" data-graph-role="node" data-node-id="r2" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="400,388,700,478">
+  <rect x="400.0" y="388.0" width="300.0" height="90.0" rx="10.0" fill="#faf5ff" stroke="#8b5cf6" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Realtime engine" data-text-max-width="276.0" x="550.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">Realtime engine</text>
+  <text data-text-role="subtitle" data-full-text="Qwen Audio Realtime Plus" data-text-max-width="276.0" x="550.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">Qwen Audio Realtime Plus</text>
+  </g>
+  <g id="node-r3" data-graph-role="node" data-node-id="r3" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="740,388,1040,478">
+  <rect x="740.0" y="388.0" width="300.0" height="90.0" rx="10.0" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Backend model" data-text-max-width="276.0" x="890.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">Backend model</text>
+  <text data-text-role="subtitle" data-full-text="Claude Code / cloud LLM" data-text-max-width="276.0" x="890.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">Claude Code / cloud LLM</text>
+  </g>
+  <g id="node-r4" data-graph-role="node" data-node-id="r4" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="1080,388,1360,478">
+  <rect x="1080.0" y="388.0" width="280.0" height="90.0" rx="10.0" fill="#fff1f2" stroke="#fb7185" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Not in default" data-text-max-width="256.0" x="1220.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">Not in default</text>
+  <text data-text-role="subtitle" data-full-text="MLX · S2S · ElevenLabs" data-text-max-width="256.0" x="1220.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">MLX · S2S · ElevenLabs</text>
+  </g>
+  <g id="legend" data-graph-role="legend">
+    <rect id="legend-zone" data-graph-role="reserved" data-reserved-kind="legend" x="38" y="576" width="281.04" height="46" rx="10" fill="none" stroke="none"/>
+    <line data-graph-role="decoration" x1="48.0" y1="590.0" x2="78.0" y2="590.0" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#arrowA)"/>
+    <text data-graph-role="decoration" x="88.0" y="594.0" class="legend">local session</text>
+    <line data-graph-role="decoration" x1="194.48000000000002" y1="590.0" x2="224.48000000000002" y2="590.0" stroke="#f97316" stroke-width="2.4" marker-end="url(#arrowE)"/>
+    <text data-graph-role="decoration" x="234.48000000000002" y="594.0" class="legend">local write</text>
+  </g>
+  <g id="footer" data-graph-role="reserved" data-graph-bounds="48,668,755,684">
+  <text x="48.0" y="680.0" class="footnote">Local first != the installer ships every neural weight. Connected != measured latency or full duplex.</text>
+  </g>
+</svg>

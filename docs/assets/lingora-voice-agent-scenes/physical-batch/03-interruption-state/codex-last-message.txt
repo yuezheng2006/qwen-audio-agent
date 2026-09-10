@@ -1,0 +1,5 @@
+已用原生 imagen 生成，最终保留 1 张。视觉 QA 通过：无嘴、2 臂 2 腿、平面角色、双手压闸、真实物件、16:9。
+
+保存路径：[03-interruption-state.png](/Users/vincentyangmbp/.codex/skills/xiaoshitou-scenes/output/physical-batch/03-interruption-state/03-interruption-state.png)
+
+指定的 Documents 目录超出本会话可写范围，未写入该目录。

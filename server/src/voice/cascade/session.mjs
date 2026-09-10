@@ -30,7 +30,14 @@ function id(prefix) {
 export class CascadeSession {
   constructor(ws, { cascadeConfig, log = () => {}, adapters = {} }) {
     this.ws = ws
-    this.config = cascadeConfig
+    // Defaults may change while a conversation is active. Keep the current
+    // connection stable; the next connection reads the newly selected voice.
+    this.config = {
+      ...cascadeConfig,
+      stt: { ...cascadeConfig.stt },
+      llm: { ...cascadeConfig.llm },
+      tts: { ...cascadeConfig.tts },
+    }
     this.log = log
     this.adapters = {
       createRecognizer,
@@ -71,13 +78,14 @@ export class CascadeSession {
     return Boolean(this.activeResponse && !this.activeResponse.done)
   }
 
-  emitTiming(name, at = Date.now()) {
-    const started = this.responseStartedAt || at
+  emitTiming(name, at = Date.now(), response = this.activeResponse) {
+    if (response?.cancelled || response?.done) return
+    const started = response?.startedAt || this.responseStartedAt || at
     this.emit({
       type: 'cascade.timing',
       name,
       ms: Math.max(0, at - started),
-      response_id: this.activeResponse?.id || null,
+      response_id: response?.id || null,
     })
   }
 
@@ -253,12 +261,15 @@ export class CascadeSession {
     if (!utterance) return
     this.utterance = null
     const itemId = utterance.itemId
+    const speechEndedAt = Date.now()
+    this.emit({ type: 'cascade.timing', name: 'speech_end_detected', ms: 0, item_id: itemId })
     let transcript = ''
     try {
       await utterance.started
       if (utterance.failed) throw utterance.failed
       this.feedRecognizerFor(utterance)
       transcript = await utterance.recognizer.finish()
+      this.emit({ type: 'cascade.timing', name: 'asr_finalized', ms: Math.max(0, Date.now() - speechEndedAt), item_id: itemId })
     } catch (error) {
       utterance.turnContext?.cancel?.()
       this.log(`级联 STT 失败：${error.message}`)
@@ -351,6 +362,7 @@ export class CascadeSession {
     this.cancelScope.newResponse()
     const response = {
       id: id('resp'),
+      startedAt: Date.now(),
       generation: this.cancelScope.capture(),
       cancelled: false,
       abort: new AbortController(),
@@ -427,7 +439,7 @@ export class CascadeSession {
       onAudio: buffer => {
         if (!response.timing.ttsFirstByte) {
           response.timing.ttsFirstByte = true
-          this.emitTiming('tts_first_byte')
+          this.emitTiming('tts_first_byte', Date.now(), response)
         }
         this.emitForResponse(response, {
           type: 'response.audio.delta',
@@ -438,6 +450,7 @@ export class CascadeSession {
     })
     response.synthesizer = synthesizer
     await synthesizer.start()
+    this.emitTiming('tts_connection_ready', Date.now(), response)
     return synthesizer
   }
 
@@ -555,7 +568,7 @@ export class CascadeSession {
         ) return
         if (!response.timing.llmFirstToken) {
           response.timing.llmFirstToken = true
-          this.emitTiming('llm_first_token')
+          this.emitTiming('llm_first_token', Date.now(), response)
         }
         sentences.push(text)
       },

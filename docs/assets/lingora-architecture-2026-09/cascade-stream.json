@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 740,
+  "title": "Cascade must stream; whole sentence then chunk is not TTS streaming",
+  "subtitle": "Each stage is a queue. Cancel old generation id across ASR, LLM, TTS, and playback",
+  "containers": [
+    {
+      "id": "fwd",
+      "x": 40,
+      "y": 118,
+      "width": 1360,
+      "height": 180,
+      "label": "Forward path \u00b7 incremental"
+    },
+    {
+      "id": "can",
+      "x": 40,
+      "y": 338,
+      "width": 1360,
+      "height": 220,
+      "label": "Cancel bus \u00b7 same generation id"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "p1",
+      "kind": "rect",
+      "x": 60,
+      "y": 158,
+      "width": 200,
+      "height": 70,
+      "label": "VAD / turn",
+      "sublabel": "partial vs final",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "p2",
+      "kind": "rect",
+      "x": 320,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "ASR queue",
+      "sublabel": "partial text out",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "p3",
+      "kind": "rect",
+      "x": 600,
+      "y": 158,
+      "width": 240,
+      "height": 70,
+      "label": "Frontend LLM",
+      "sublabel": "short reply \u00b7 tools handoff",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "p4",
+      "kind": "rect",
+      "x": 900,
+      "y": 158,
+      "width": 220,
+      "height": 70,
+      "label": "TTS queue",
+      "sublabel": "incremental audio",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "p5",
+      "kind": "rect",
+      "x": 1180,
+      "y": 158,
+      "width": 180,
+      "height": 70,
+      "label": "Play",
+      "sublabel": "can cut mid-buffer",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "c1",
+      "kind": "rect",
+      "x": 320,
+      "y": 388,
+      "width": 220,
+      "height": 80,
+      "label": "Drop ASR",
+      "sublabel": "stale partials die",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "c2",
+      "kind": "rect",
+      "x": 600,
+      "y": 388,
+      "width": 240,
+      "height": 80,
+      "label": "Drop LLM",
+      "sublabel": "old tokens ignored",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "c3",
+      "kind": "rect",
+      "x": 900,
+      "y": 388,
+      "width": 220,
+      "height": 80,
+      "label": "Drop TTS",
+      "sublabel": "old wav discarded",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "c4",
+      "kind": "rect",
+      "x": 1180,
+      "y": 388,
+      "width": 180,
+      "height": 80,
+      "label": "Drop play",
+      "sublabel": "late chunk blocked",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "f1",
+      "source": "p1",
+      "target": "p2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "f2",
+      "source": "p2",
+      "target": "p3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "f3",
+      "source": "p3",
+      "target": "p4",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "f4",
+      "source": "p4",
+      "target": "p5",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 590,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "data",
+      "label": "streamed segment"
+    }
+  ],
+  "footer": "Understanding here is the short frontend brain. Long jobs spawn behind Gateway and do not sit in this queue.",
+  "footer_x": 48,
+  "footer_y": 680
+}

@@ -7,8 +7,14 @@ import {
   resolvePersonaId,
   personaDisplayName,
 } from '../src/conversation/persona.mjs'
-import { loadFrontendPrompt } from '../src/conversation/frontend-agent-context.mjs'
+import { loadFrontendPrompt, resolveAssistantProfile } from '../src/conversation/frontend-agent-context.mjs'
 import { buildFrontendInstructions } from '../src/voice/frontend-tools.mjs'
+
+test('persona selection preserves trusted host overrides and rejects traversal', () => {
+  assert.equal(resolveAssistantProfile({ assistantProfile: '主机指定人设', voiceLabel: '马季' }), '主机指定人设')
+  assert.throws(() => resolveAssistantProfile({ personaId: '../../PROMPT' }), /invalid persona/)
+  assert.ok(resolveAssistantProfile({ voiceLabel: '马季' }).length <= 4000)
+})
 
 test('maps gallery voice labels to persona ids', () => {
   assert.equal(celebDisplayNameFromLabel('马季·多层饭店·降噪'), '马季')
@@ -39,15 +45,15 @@ test('splices persona block and continuity name into PROMPT', () => {
   assert.doesNotMatch(out, /\{\{persona_name\}\}/)
 })
 
-test('loadFrontendPrompt follows active voice label via Nuwa VOICE slice', () => {
-  const maji = loadFrontendPrompt({ voiceLabel: '马季·降噪' })
+test('assistant profile follows active voice label via Nuwa VOICE slice', () => {
+  const maji = resolveAssistantProfile({ voiceLabel: '马季·降噪' })
   assert.match(maji, /马季/)
   assert.match(maji, /垫话|包袱|第一人称「我」/)
-  assert.match(maji, /同一个马季/)
+  assert.doesNotMatch(loadFrontendPrompt(), /# 马季/)
   assert.doesNotMatch(maji, /辩证反转优先/)
 
-  const fengge = loadFrontendPrompt({ voiceId: 'fenggetts-x', voiceLabel: '峰哥复刻' })
-  assert.match(fengge, /你是峰哥/)
+  const fengge = resolveAssistantProfile({ voiceId: 'fenggetts-x', voiceLabel: '峰哥复刻' })
+  assert.match(fengge, /峰哥/)
   assert.match(fengge, /辩证反转/)
 })
 
@@ -68,14 +74,15 @@ test('support persona loads without celebrity gallery voice', () => {
 test('buildFrontendInstructions drops 千问Audio for non-fengge personas', () => {
   const maji = buildFrontendInstructions({ voiceLabel: '马季·降噪' })
   assert.match(maji, /马季/)
-  assert.match(maji, /不要自称千问Audio或峰哥/)
-  assert.doesNotMatch(maji, /没有当前用户的个性化覆盖时，你叫千问Audio/)
+  assert.match(maji, /禁止自称峰哥或千问Audio/)
+  assert.match(maji, /assistant_profile authority="persona_only"/)
 
   const fengge = buildFrontendInstructions({
     voiceId: 'fenggetts-x',
     voiceLabel: '峰哥',
   })
-  assert.match(fengge, /千问Audio/)
+  assert.match(fengge, /峰哥/)
+  assert.doesNotMatch(fengge, /# 马季/)
 })
 
 test('Nuwa persona VOICE/SKILL exist for curated gallery names', () => {

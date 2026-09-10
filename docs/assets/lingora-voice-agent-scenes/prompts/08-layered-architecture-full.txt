@@ -1,0 +1,40 @@
+先读取并严格遵守 Character Lock / 2D Flat Lock / Limbs Lock。对照已附加的小石头设定图。不要复刻设定图的挥手/叉腰姿势。
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+Little Stone color lock:
+- Body fill = solid uniform #f39800 only
+- Limbs stay thin black lines; capsule keeps a continuous visible thin black outline
+- Eyes stay flat white circles
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张小石头手绘图。只生成这一张。保存为：
+
+08-layered-architecture.png
+
+模式：手绘图 16:9
+结构类型：方法分层（三层楼叠放，不是从左到右的三连框）
+一张图只讲一个核心结构：本机三层叠在一起，网关不是第三条 Agent。
+
+3秒读懂：小石头撑开中层的门，把任务递给楼下的后台。
+
+构图（必须竖向分层，禁止复刻参考图的左右三框+侧门）：
+- 纯白 #FFFFFF 背景，黑色手绘细线，轻微抖动，大量留白。画面中央一座三层圆角楼，约占画面 45%。
+- 顶层最薄：手写「客户端」。里面只画一个简单小窗。
+- 中层最高：外框手写「本机网关」。内部左右两间小屋，「Voice 前台」和「控制平面」。小石头站在中层右墙的小门边，双手把门撑开，递出一张小卡片「任务」。
+- 底层：手写「Local AI Agent」。旁边一个小盒「工具」。
+- 橙色短箭头：从上往下，经小石头的门接到底层。不要满屏箭头。
+- 中文短标签最多 7 个：客户端；本机网关；Voice 前台；控制平面；不是第三条 Agent（红色，写在门旁）；Local AI Agent；工具。
+- 可选极小蓝字「远程要授权」贴在底层角落，算第 8 个就不要再写别的。
+
+禁止：
+- 左上角类型标题（架构图 / Workflow / 系统架构）
+- PPT 色块、C4、泳道、密集节点、图表网格
+- UI 截图、Logo、品牌名、Lingora / 聆界字样印在小石头身上
+- 3D 小石头、有嘴、多手、渐变、纸纹
+- 把参考图的左右三框拓扑再画一遍
+
+完成后把 PNG 写到指定 output-dir，文件名必须是 08-layered-architecture.png。

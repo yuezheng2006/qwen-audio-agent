@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 720,
+  "title": "Interrupt is a state machine, not one event",
+  "subtitle": "Stop playback, clear queues, tombstone the old turn, drop late packets, then start the new reply",
+  "containers": [
+    {
+      "id": "seq",
+      "x": 40,
+      "y": 118,
+      "width": 1360,
+      "height": 200,
+      "label": "Barge-in sequence"
+    },
+    {
+      "id": "guard",
+      "x": 40,
+      "y": 358,
+      "width": 1360,
+      "height": 200,
+      "label": "What must not leak"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n1",
+      "kind": "rect",
+      "x": 60,
+      "y": 168,
+      "width": 190,
+      "height": 80,
+      "label": "New turn",
+      "sublabel": "user speaks again",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "n2",
+      "kind": "rect",
+      "x": 290,
+      "y": 168,
+      "width": 190,
+      "height": 80,
+      "label": "Stop play",
+      "sublabel": "cut speaker now",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "n3",
+      "kind": "rect",
+      "x": 520,
+      "y": 168,
+      "width": 190,
+      "height": 80,
+      "label": "Clear queues",
+      "sublabel": "ASR / LLM / TTS",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "n4",
+      "kind": "rect",
+      "x": 750,
+      "y": 168,
+      "width": 190,
+      "height": 80,
+      "label": "Tombstone",
+      "sublabel": "old generation dead",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "n5",
+      "kind": "rect",
+      "x": 980,
+      "y": 168,
+      "width": 190,
+      "height": 80,
+      "label": "Reject late",
+      "sublabel": "drop late PCM/text",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "n6",
+      "kind": "rect",
+      "x": 1210,
+      "y": 168,
+      "width": 160,
+      "height": 80,
+      "label": "New reply",
+      "sublabel": "fresh generation id",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "g1",
+      "kind": "rect",
+      "x": 60,
+      "y": 408,
+      "width": 300,
+      "height": 80,
+      "label": "Late TTS chunk",
+      "sublabel": "must not revive half a sentence",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "g2",
+      "kind": "rect",
+      "x": 400,
+      "y": 408,
+      "width": 300,
+      "height": 80,
+      "label": "Old tool result",
+      "sublabel": "does not cancel the new talk",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "g3",
+      "kind": "rect",
+      "x": 740,
+      "y": 408,
+      "width": 300,
+      "height": 80,
+      "label": "Backend job",
+      "sublabel": "interrupt speech != kill task",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "g4",
+      "kind": "rect",
+      "x": 1080,
+      "y": 408,
+      "width": 280,
+      "height": 80,
+      "label": "Generation id",
+      "sublabel": "only matching id may play",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "i1",
+      "source": "n1",
+      "target": "n2",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "i2",
+      "source": "n2",
+      "target": "n3",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "i3",
+      "source": "n3",
+      "target": "n4",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "i4",
+      "source": "n4",
+      "target": "n5",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "i5",
+      "source": "n5",
+      "target": "n6",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 590,
+  "legend_locked": true,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "interrupt path"
+    }
+  ],
+  "footer": "Speech interrupt and backend cancel are separate. A tombstone means late events from the old turn cannot play.",
+  "footer_x": 48,
+  "footer_y": 660
+}

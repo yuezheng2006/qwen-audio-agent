@@ -6,10 +6,46 @@ import {
   microphoneControlEvent,
   releasesManualInputGuard,
   realtimeClientMode,
+  retainedRealtimeProvider,
   shouldAdvertiseVoice,
   shouldClaimReleasedVoice,
   visualVoiceState,
-} from '../src/realtime/useRealtimeVoice.js'
+  socketUrl,
+} from '../src/useRealtimeVoice.js'
+
+test('support credentials reach only the encoded websocket upgrade URL', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: {
+    protocol: 'https:', host: 'voice.example', pathname: '/support',
+  } })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'location', original)
+    else delete globalThis.location
+  })
+  const url = new URL(socketUrl('客服 一', 'support', 'secret&value'))
+  assert.equal(url.protocol, 'wss:')
+  assert.equal(url.pathname, '/api/realtime')
+  assert.equal(url.searchParams.get('sessionId'), '客服 一')
+  assert.equal(url.searchParams.get('workspace'), 'support')
+  assert.equal(url.searchParams.get('token'), 'secret&value')
+  assert.equal(new URL(socketUrl('main')).searchParams.has('token'), false)
+})
+
+test('keeps a persisted front end only while the server still offers it', () => {
+  const providers = [{ key: 'dashscope' }, { key: 'speech-to-speech' }]
+
+  assert.equal(
+    retainedRealtimeProvider('speech-to-speech', providers),
+    'speech-to-speech',
+  )
+  // Selecting the server default is always valid.
+  assert.equal(retainedRealtimeProvider('', providers), '')
+  // A front end this server does not expose degrades to the default instead of
+  // being sent on every connect and refused.
+  assert.equal(retainedRealtimeProvider('removed', providers), '')
+  assert.equal(retainedRealtimeProvider('speech-to-speech', []), '')
+  assert.equal(retainedRealtimeProvider('speech-to-speech', undefined), '')
+})
 
 test('desktop microphone controls mute only input', () => {
   assert.deepEqual(microphoneControlEvent({

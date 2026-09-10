@@ -1,0 +1,41 @@
+先读取并严格遵守 Character Lock / 2D Flat Lock / Limbs Lock。对照已附加的小石头设定图。不要复刻设定图的挥手/叉腰姿势。
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+Little Stone color lock:
+- Body fill = solid uniform #f39800 only
+- Limbs stay thin black lines; capsule keeps a continuous visible thin black outline
+- Eyes stay flat white circles
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张小石头手绘图。只生成这一张。保存为：
+
+09-cascade-vs-realtime-contrast.png
+
+模式：手绘图 16:9
+结构类型：前后对比（左右对照，必须一眼看出两边不一样）
+一张图只讲一个核心结构：实时焊成一根管子，快但不能拆；级联三段可抽换。
+
+3秒读懂：左边拧不开，右边能换件。
+
+构图（禁止复刻「上三节积木 + 下软管 + 右圆口」拓扑）：
+- 纯白 #FFFFFF，黑色手绘细线，轻微抖动，大量留白。画面左右两半，中间一条极淡竖直虚线。
+- 左半「实时直通」：一根整段焊死的直管，左端声波进入，右端喇叭出来。管身上有明显焊缝/锁扣，红色手写「焊死」。管子看起来很快（管内一条橙色箭）。没有可拆接口。
+- 右半「级联」：三节卡扣短管横排，标签「听写」「推理」「发声」。小石头站在中间那节旁边，双手把「推理」那节抽出来（或刚抽出一半），地上/旁边有一节替换件。蓝色手写「可拆换」。
+- 小石头只出现在右边，做一个动作：抽换。禁止站桩。禁止同时出现两个复制粘贴的小石头。
+- 不要再画「同一前台」汇合口，这张只讲差异。
+
+中文短标签最多 7 个：实时直通；焊死；级联；可拆换；听写；推理；发声。
+可选极小红字「快」贴在左管旁，算第 8 个就不要再写。
+
+禁止：
+- 左上角类型标题（架构图 / 对比图 / Workflow）
+- PPT 对照表、两列表格、评分条、对勾叉号清单
+- 模型名、Logo、UI 截图
+- 3D 小石头、有嘴、多手、渐变、纸纹
+- 把已有「积木拼管 + 软管」图再画一遍
+
+完成后把 PNG 写到指定 output-dir，文件名必须是 09-cascade-vs-realtime-contrast.png。

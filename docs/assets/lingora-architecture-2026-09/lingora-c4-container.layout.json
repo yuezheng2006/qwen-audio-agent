@@ -1,0 +1,212 @@
+{
+  "canvas": {
+    "height": 700.0,
+    "width": 1100.0
+  },
+  "composition": {
+    "limits": {
+      "max_bends_per_edge": 2,
+      "max_bridged_crossings": 0,
+      "max_route_stretch": 1.35,
+      "max_total_bends": 8,
+      "min_container_gutter": 20.0,
+      "min_label_clearance": 4.0,
+      "min_node_gap": 40.0,
+      "min_segment_length": 16.0,
+      "profile": "showcase"
+    },
+    "metrics": {
+      "bridged_crossings": 0,
+      "max_route_stretch": 1.0,
+      "minimum_container_gutter": 20.0,
+      "minimum_node_gap": 82.0,
+      "shortest_segment": 82.0,
+      "total_bends": 0
+    },
+    "ok": true,
+    "profile": "showcase",
+    "score": 100,
+    "violations": []
+  },
+  "edges": [
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "speak",
+      "length": 82.0,
+      "route": [
+        [
+          198.0,
+          248.0
+        ],
+        [
+          280.0,
+          248.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "user",
+      "source_port": [
+        198.0,
+        248.0
+      ],
+      "target": "client",
+      "target_port": [
+        280.0,
+        248.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "session",
+      "length": 120.0,
+      "route": [
+        [
+          480.0,
+          248.0
+        ],
+        [
+          600.0,
+          248.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "client",
+      "source_port": [
+        480.0,
+        248.0
+      ],
+      "target": "gateway",
+      "target_port": [
+        600.0,
+        248.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "speech-io",
+      "length": 100.0,
+      "route": [
+        [
+          800.0,
+          248.0
+        ],
+        [
+          900.0,
+          248.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "gateway",
+      "source_port": [
+        800.0,
+        248.0
+      ],
+      "target": "speech",
+      "target_port": [
+        900.0,
+        248.0
+      ],
+      "waypoints": []
+    },
+    {
+      "bends": 0,
+      "bridges": [],
+      "crossings": [],
+      "id": "spawn",
+      "length": 124.0,
+      "route": [
+        [
+          700.0,
+          296.0
+        ],
+        [
+          700.0,
+          420.0
+        ]
+      ],
+      "route_stretch": 1.0,
+      "source": "gateway",
+      "source_port": [
+        700.0,
+        296.0
+      ],
+      "target": "backend",
+      "target_port": [
+        700.0,
+        420.0
+      ],
+      "waypoints": []
+    }
+  ],
+  "input_schema": "v1",
+  "issues": [],
+  "mode": "architecture",
+  "ok": true,
+  "palette": {
+    "below_target": [],
+    "minimum_target": 4.5,
+    "ratios": {
+      "section_sub_fill": 4.93,
+      "text_muted": 4.92,
+      "text_primary": 12.1,
+      "text_secondary": 5.3
+    },
+    "scope": "default opaque canvas text tokens; not a full rendered accessibility audit",
+    "unsupported_tokens": []
+  },
+  "placements": {
+    "legend": {
+      "actual": [
+        48.0,
+        620.0
+      ],
+      "bounds": [
+        38.0,
+        606.0,
+        376.96,
+        652.0
+      ],
+      "moved": false,
+      "requested": [
+        48.0,
+        620.0
+      ]
+    }
+  },
+  "schema_version": 1,
+  "semantics": {
+    "details": {
+      "elements": 5,
+      "level": "container",
+      "rough_seed": 20260908
+    },
+    "ok": true,
+    "profile": "c4-review",
+    "style": 9,
+    "visual_theme": "C4 Review Canvas"
+  },
+  "style": {
+    "id": 9,
+    "name": "C4 Review Canvas"
+  },
+  "summary": {
+    "bridged_crossings": 0,
+    "edges": 4,
+    "nodes": 5
+  },
+  "text_metrics": "heuristic-v1",
+  "typography": {
+    "complete_text": true,
+    "hint": null,
+    "metrics": "heuristic widths; inspect the actual rendered font",
+    "truncated": []
+  }
+}

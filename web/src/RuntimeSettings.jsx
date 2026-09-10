@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { knowledgeHealthSummary } from './knowledge-health.js'
 import { apiUrl } from './app-paths.js'
+import { friendlyVoiceName } from './voice-gallery.js'
+import VoiceAvatar, { showVoiceAvatar } from './VoiceAvatar.jsx'
 
 const MEMORY_SCOPES = [
   { id: 'all', label: '全部' },
@@ -362,6 +364,9 @@ export default function RuntimeSettings({
   }
 
   const knowledgeSummary = knowledgeHealthSummary(knowledge?.health)
+  const currentTtsName = friendlyVoiceName({
+    label: runtime?.cascade?.voiceLabel || runtime?.realtimeVoiceLabel || '',
+  })
 
   return (
     <div className="settings-drawer" role="dialog" aria-label="语音设置">
@@ -430,9 +435,7 @@ export default function RuntimeSettings({
             <p className="voice-line">
               <b>
                 当前音色：
-                {runtime?.cascade?.voiceLabel
-                  || runtime?.realtimeVoiceLabel
-                  || '未命名音色'}
+                {currentTtsName}
               </b>
               <small>
                 {shortToken(
@@ -448,17 +451,16 @@ export default function RuntimeSettings({
         {section === 'tts' && (
           <section className="voice-tts-jump">
             <div className="voice-now-card">
-              <span className="voice-now-label">当前使用</span>
-              <strong>
-                {runtime?.cascade?.voiceLabel
-                  || runtime?.realtimeVoiceLabel
-                  || '未命名音色'}
-              </strong>
-              <small>
-                {(runtime?.cascade?.ttsProvider || 'dashscope')}
-                {' · '}
-                {shortToken(runtime?.cascade?.voice || runtime?.realtimeVoice || '', 36)}
-              </small>
+              {showVoiceAvatar(currentTtsName) && <VoiceAvatar name={currentTtsName} />}
+              <div>
+                <span className="voice-now-label">当前使用</span>
+                <strong>{currentTtsName}</strong>
+                <small>
+                  {(runtime?.cascade?.ttsProvider || 'dashscope')}
+                  {' · '}
+                  {shortToken(runtime?.cascade?.voice || runtime?.realtimeVoice || '', 36)}
+                </small>
+              </div>
             </div>
             <p className="hint">
               声音库与克隆入口已固定在「语音工作室」。

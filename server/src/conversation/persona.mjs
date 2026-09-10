@@ -100,6 +100,7 @@ export function loadPersonaBody(personaId, {
   dir = personasDir(),
 } = {}) {
   const id = String(personaId || 'fengge').trim().toLowerCase() || 'fengge'
+  if (!/^[a-z0-9_-]+$/.test(id)) throw new Error('invalid persona id')
   const candidates = [
     resolve(dir, id, 'VOICE.md'),
     resolve(dir, id, 'SKILL.md'),

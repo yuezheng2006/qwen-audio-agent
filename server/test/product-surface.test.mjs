@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frontendTools } from '../src/voice/frontend-tools.mjs'
@@ -27,7 +27,6 @@ test('phase-1 product surfaces stay wired', () => {
   assert.ok(live.includes('gallery'))
   assert.ok(live.includes('clone'))
 
-  const gateway = readFileSync(resolve(root, 'server/src/voice/realtime-gateway.mjs'), 'utf8')
-  assert.match(gateway, /ownerId: conversationOwnerId\(\)/)
-  assert.match(gateway, /advertisedWorkspaceMatches/)
+  // Workspace authorization and owner isolation are exercised over a real
+  // loopback socket in gateway-client-handshake.test.mjs.
 })

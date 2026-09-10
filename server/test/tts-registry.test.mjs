@@ -67,10 +67,11 @@ test('macOS system TTS adapter converts generated AIFF to PCM through injected c
   const chunks = []
   const synthesizer = new MacOsSaySynthesizer({ tts: { voice: 'Ting-Ting', sampleRate: 24000 } }, {
     onAudio: chunk => chunks.push(chunk),
-    runCommand: async (command, args) => {
+    runCommand: async (command, args, options) => {
       calls.push({ command, args })
       if (command === '/usr/bin/say') return { stdout: '' }
-      return { stdout: Buffer.from([1, 2, 3, 4]) }
+      assert.equal(options.encoding, 'buffer')
+      return { stdout: Buffer.from([0xff, 0x80, 0x00, 0xfe]) }
     },
   })
   await synthesizer.start()
@@ -78,7 +79,7 @@ test('macOS system TTS adapter converts generated AIFF to PCM through injected c
   await synthesizer.finish()
   assert.equal(calls[0].command, '/usr/bin/say')
   assert.equal(calls[1].args.at(-1), 'pipe:1')
-  assert.deepEqual(chunks, [Buffer.from([1, 2, 3, 4])])
+  assert.deepEqual(chunks, [Buffer.from([0xff, 0x80, 0x00, 0xfe])])
 })
 
 test('voicebox synthesizer follows asynchronous generation to audio', async () => {
@@ -118,4 +119,16 @@ test('createSynthesizer rejects unknown providers', () => {
   assert.throws(() => createSynthesizer({
     tts: { provider: 'cosyvoice' },
   }, {}), /不支持的级联 TTS/)
+})
+
+test('macOS automatic voice resolves the installed Chinese name instead of a stale alias', { skip: process.platform !== 'darwin' }, async () => {
+  const synth = new MacOsSaySynthesizer({ tts: { voice: 'auto' } }, {
+    runCommand: async () => ({ stdout: 'Samantha en_US # Hello\nTingting zh_CN # 你好\n' }),
+  })
+  await synth.start()
+  assert.equal(synth.voice, 'Tingting')
+  const unavailable = new MacOsSaySynthesizer({ tts: {} }, {
+    runCommand: async () => ({ stdout: 'Samantha en_US # Hello\n' }),
+  })
+  await assert.rejects(unavailable.start(), /未安装中文系统音色/)
 })

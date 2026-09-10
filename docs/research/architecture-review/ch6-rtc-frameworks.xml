@@ -1,0 +1,29 @@
+<h2>三个开源编排框架</h2>
+<p>结论：做 Voice Agent 的开源编排，目前三家；背后都是 RTC 供应商。不是本机网关。</p>
+<table>
+<colgroup><col width="160"/><col width="320"/><col width="320"/></colgroup>
+<thead>
+<tr>
+<th background-color="light-gray" vertical-align="top"><p>框架</p></th>
+<th background-color="light-gray" vertical-align="top"><p>仓库</p></th>
+<th background-color="light-gray" vertical-align="top"><p>背后 RTC</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td vertical-align="top"><p>Pipecat</p></td>
+<td vertical-align="top"><p><a href="https://github.com/pipecat-ai/pipecat">pipecat-ai/pipecat</a></p></td>
+<td vertical-align="top"><p>Daily</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>LiveKit Agents</p></td>
+<td vertical-align="top"><p><a href="https://github.com/livekit/agents">livekit/agents</a></p></td>
+<td vertical-align="top"><p>LiveKit</p></td>
+</tr>
+<tr>
+<td vertical-align="top"><p>TEN Agent</p></td>
+<td vertical-align="top"><p><a href="https://github.com/TEN-framework/TEN-Agent">TEN-framework/TEN-Agent</a></p></td>
+<td vertical-align="top"><p>声网 Agora</p></td>
+</tr>
+</tbody>
+</table>

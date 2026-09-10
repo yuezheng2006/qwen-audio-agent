@@ -53,7 +53,7 @@ function remoteVoiceId(profile) {
 function normalizeAuthorToken(author) {
   return String(author || '')
     .trim()
-    .replace(/[《》【】\[\]（）()\s]/g, '')
+    .replace(/[《》【】[\]（）()\s]/g, '')
     .replace(/著$/, '')
 }
 
@@ -95,6 +95,7 @@ function usableProfiles(profiles, { allowDraftCelebs = false } = {}) {
   return rows.filter(profile => {
     if (!remoteVoiceId(profile)) return false
     const status = String(profile?.status || '')
+    if (profile.source === 'design' && !['ready', 'confirmed'].includes(status)) return false
     if (status === 'failed' || status === 'cloning') return false
     if (!allowDraftCelebs && isDraftCelebVoice(profile)) return false
     return true
@@ -120,12 +121,14 @@ export function resolveAuthorVoice({
   fallbackProfile = null,
   allowDraftCelebs = false,
 } = {}) {
+  const pendingDesign = (Array.isArray(profiles) ? profiles : []).find(item => item.source === 'design' && !['ready', 'confirmed'].includes(item.status) && ((profileId && item.id === profileId) || (voice && remoteVoiceId(item) === voice)))
+  if (pendingDesign) return { match_type: 'none', profile: null, author, candidates: [], fallback: false, message: '设计音色尚未通过审核。' }
   const list = usableProfiles(profiles, { allowDraftCelebs })
   const explicitId = String(profileId || '').trim()
   if (explicitId) {
     const hit = list.find(item => item.id === explicitId)
       || (Array.isArray(profiles) ? profiles.find(item => item.id === explicitId) : null)
-    if (hit && remoteVoiceId(hit)) {
+    if (hit && remoteVoiceId(hit) && (hit.source !== 'design' || ['ready', 'confirmed'].includes(hit.status))) {
       return {
         match_type: 'profile_id',
         profile: hit,

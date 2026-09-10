@@ -1,5 +1,9 @@
 const DEFAULT_PATH = '/v1/turn/partial'
 
+export function normalizeVoiceMemInputMode(value) {
+  return String(value || '').trim().toLowerCase() === 'audio' ? 'audio' : 'text'
+}
+
 function listValue(value) {
   if (Array.isArray(value)) return value.map(item => String(item)).filter(Boolean)
   if (value == null || value === '') return []

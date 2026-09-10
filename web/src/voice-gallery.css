@@ -1,0 +1,417 @@
+/* Voice library (声音库): page, toolbar, and cards. Tokens only. */
+
+#root .voice-gallery {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+#root .voice-gallery-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 0;
+}
+
+#root .voice-gallery-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-secondary);
+  line-height: var(--line-tight);
+}
+
+#root .voice-gallery-meta .voice-avatar {
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+}
+
+#root .voice-gallery-meta span {
+  flex: 0 0 auto;
+}
+
+#root .voice-gallery-meta strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#root .voice-gallery-meta .voice-default-id {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#root .voice-gallery-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+
+#root .voice-gallery-view-toggle {
+  display: flex;
+  gap: var(--space-1);
+}
+
+#root .voice-gallery-view-toggle button {
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  border-color: var(--color-border);
+}
+
+#root .voice-gallery-view-toggle button[aria-pressed="true"] {
+  color: var(--color-text-primary);
+  background: var(--color-control-hover);
+  border-color: var(--color-border-strong);
+}
+
+#root .voice-gallery-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+#root .voice-gallery-search-wrap {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 0;
+  height: var(--control-height-md);
+}
+
+#root .voice-gallery-search-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  color: var(--color-text-tertiary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+#root .voice-gallery-search {
+  width: 100%;
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  padding-left: calc(var(--space-3) + var(--icon-size-sm) + var(--space-2));
+}
+
+#root .voice-gallery-draft-switch {
+  box-sizing: border-box;
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--control-radius);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--control-line-height);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#root .voice-gallery-draft-switch:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+#root .voice-gallery-draft-switch[aria-checked="true"] {
+  color: var(--color-text-primary);
+  background: var(--color-accent-muted);
+  border-color: var(--color-accent);
+}
+
+#root .voice-row-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+#root .voice-row-list.list-view {
+  grid-template-columns: 1fr;
+}
+
+#root .voice-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--control-height-lg) minmax(0, 1fr) var(--control-height-sm);
+  align-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+
+#root .voice-row:has(.voice-card-menu-list) {
+  z-index: var(--z-overlay);
+}
+
+#root .voice-row.active {
+  border-color: var(--color-accent);
+  background: var(--color-bg-raised);
+}
+
+#root .voice-avatar {
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-muted);
+  color: var(--color-accent);
+  font-size: var(--font-size-avatar-mark);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  letter-spacing: var(--letter-avatar);
+  white-space: nowrap;
+}
+
+#root .voice-avatar[data-mark-len="3"] {
+  font-size: var(--font-size-avatar-mark-compact);
+  letter-spacing: var(--letter-avatar-compact);
+}
+
+#root .voice-avatar > span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+#root .voice-row-main {
+  min-width: 0;
+}
+
+#root .voice-row-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-primary);
+}
+
+#root .voice-row-name > span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#root .voice-row-name em {
+  flex: 0 0 auto;
+  padding: 0 var(--space-2);
+  border: var(--control-border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-muted);
+  color: var(--color-accent);
+  font-size: var(--font-size-caption);
+  font-style: normal;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--control-height-sm);
+}
+
+#root .voice-row-provider,
+#root .voice-row-meta {
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#root .voice-row-provider { margin-top: var(--space-1); }
+#root .voice-row-meta { margin-top: 0; }
+
+#root .voice-row-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+#root .voice-select-btn {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+#root .voice-card-menu {
+  position: relative;
+  justify-self: end;
+}
+
+#root .voice-card-menu-list {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--z-overlay);
+  display: grid;
+  min-width: 10.5rem;
+  padding: var(--space-1);
+  border: var(--control-border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-raised);
+}
+
+#root .voice-card-menu-list [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-md);
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  text-decoration: none;
+}
+
+#root .voice-card-menu-list [role="menuitem"]:hover:not(:disabled) {
+  background: var(--color-control-hover);
+  border-color: transparent;
+}
+
+#root .voice-card-menu-list [role="menuitem"].voice-menu-danger {
+  color: var(--color-danger);
+}
+
+#root .voice-row .voice-avatar > span {
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+#root .voice-row:hover .voice-avatar > span,
+#root .voice-row:focus-within .voice-avatar > span,
+#root .voice-row.previewing .voice-avatar > span {
+  opacity: 0;
+}
+
+#root .voice-row .voice-play-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+  color: var(--color-text-primary);
+  background: var(--color-bg-overlay);
+  border-color: transparent;
+  transform: translate(-50%, -50%);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+#root .voice-row:hover .voice-play-btn,
+#root .voice-row:focus-within .voice-play-btn,
+#root .voice-row .voice-play-btn.active,
+#root .voice-row .voice-play-btn[aria-busy="true"] {
+  opacity: 1;
+}
+
+#root .voice-play-icon {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid currentColor;
+}
+
+#root .voice-row-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (hover: none) {
+  #root .voice-row .voice-play-btn { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root .voice-row .voice-play-btn { transition: none; }
+}
+
+#root .voice-row-list.list-view .voice-row {
+  grid-template-columns: var(--control-height-lg) minmax(0, 1fr) auto var(--control-height-sm);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+}
+
+#root .voice-row-list.list-view .voice-row-actions {
+  grid-column: auto;
+  grid-row: 1;
+}
+
+#root .voice-row-list.list-view .voice-select-btn {
+  flex: 0 0 auto;
+}
+
+#root .voice-row-list.list-view .voice-card-menu {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+#root .voice-gallery-empty {
+  display: grid;
+  place-items: center;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 240px;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+#root .voice-gallery-empty p {
+  margin: 0;
+  max-width: 22rem;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
+}
+
+@media (max-width: 700px) {
+  #root .voice-gallery-heading { flex-wrap: wrap; }
+  #root .voice-row-list.list-view .voice-row {
+    grid-template-columns: var(--control-height-lg) minmax(0, 1fr) var(--control-height-sm);
+  }
+  #root .voice-row-list.list-view .voice-row-actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  #root .voice-row-list.list-view .voice-card-menu {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}

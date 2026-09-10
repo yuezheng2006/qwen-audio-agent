@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import express from 'express'
+import { once } from 'node:events'
+import { speechReadiness, studioReadiness, registerStudioReadinessRoutes } from '../src/app/studio-readiness.mjs'
+
+test('studio readiness distinguishes configured speech from verified binaries without exposing secrets', async () => {
+  const calls = []
+  const result = await studioReadiness({ env: {}, platform: 'darwin', config: { cascade: { stt: { provider: 'dashscope', apiKey: 'private-fixture', model: 'model' }, tts: { provider: 'macos-say' } } }, run: async (command, args) => { calls.push([command, args]); return { stdout: command === '/usr/bin/say' ? 'Tingting zh_CN' : `${command} version fixture` } } })
+  assert.deepEqual(result.items.slice(0, 4).map(item => item.id), ['ffmpeg', 'ffprobe', 'asr', 'tts'])
+  assert.deepEqual(result.items.slice(0, 4).map(item => item.status), ['ready', 'ready', 'configured', 'configured'])
+  assert.ok(result.items.slice(4).every(item => item.status === 'missing'))
+  assert.equal(JSON.stringify(result).includes('private-fixture'), false)
+  assert.ok(calls.every(([, args]) => args[0] === '-version' || args.join(' ') === '-v ?'))
+})
+
+test('studio speech dependency checks preserve unknown providers and distinguish local versus remote endpoints', () => {
+  const local = speechReadiness({ cascade: { stt: { provider: 'faster-whisper', url: 'http://localhost:9999' }, tts: { provider: 'breeze', breezeBaseUrl: 'https://remote.example' } } })
+  assert.equal(local[0].location, 'local'); assert.equal(local[1].location, 'remote')
+  assert.ok(local.every(item => item.status === 'configured'))
+  assert.ok(speechReadiness().every(item => item.status === 'unverified'))
+  assert.equal(speechReadiness({ cascade: { stt: { provider: 'dashscope', model: 'only-name' } } })[0].status, 'missing')
+})
+
+test('readiness HTTP reports missing and failed checks without running inference or leaking process errors', async t => {
+  const app = express()
+  registerStudioReadinessRoutes(app, { config: {}, env: {}, run: async command => { const error = new Error('private-process-content'); error.code = command === 'ffmpeg' ? 'ENOENT' : 'ETIMEDOUT'; throw error } })
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening')
+  t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve) }))
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/studio/readiness`)
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.items[0].status, 'missing'); assert.equal(body.items[1].status, 'unverified')
+  assert.equal(JSON.stringify(body).includes('private-process-content'), false)
+})
+
+test('studio readiness treats cloud music keys as configuration only and local singing as optional', async () => {
+  const result = await studioReadiness({ env: {}, run: async command => ({ stdout: `${command} version fixture` }), checkSinging: async () => ({ providers: [
+    { id: 'minimax-music', mode: 'generate', location: 'cloud', configured: true, reason: 'private-fixture-key' },
+    { id: 'mureka', mode: 'generate', location: 'cloud', configured: false },
+    { id: 'ace-step', mode: 'generate', location: 'local', configured: false, reason: '未配置本地服务' },
+    { id: 'seed-vc', mode: 'convert', location: 'local', configured: false, reason: '未安装可选模型' },
+  ] }) })
+  const music = result.items.find(item => item.id === 'minimax-music')
+  assert.equal(music.status, 'configured'); assert.equal(music.location, 'cloud')
+  assert.match(music.detail, /未请求生成/)
+  assert.equal(result.items.find(item => item.id === 'mureka').status, 'missing')
+  assert.ok(result.items.filter(item => ['ace-step', 'seed-vc'].includes(item.id)).every(item => item.optional))
+  assert.equal(JSON.stringify(result).includes('private-fixture-key'), false)
+})

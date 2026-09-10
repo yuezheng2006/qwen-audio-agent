@@ -1,0 +1,45 @@
+先读取并严格遵守 Character Lock / 2D Flat Lock / Limbs Lock。对照已附加的小石头设定图。不要复刻设定图的挥手/叉腰姿势。
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+Little Stone color lock:
+- Body fill = solid uniform #f39800 only
+- Limbs stay thin black lines; capsule keeps a continuous visible thin black outline
+- Eyes stay flat white circles
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张小石头手绘图。只生成这一张。保存为：
+
+11-hojo-encoder-adapter.png
+
+模式：手绘图 16:9
+结构类型：前后对比 + 系统局部
+一张图只讲一个核心结构：声音分不出「巴适」还是「八式」，语言知识才能定夺。Adapter 把声学插进 Qwen3-4B。
+
+3秒读懂：左边 Whisper 把四川话听成八式、把街头噪声吐成一串嗨；右边小石头把一根 2560 插头插进 Qwen 书，写出巴适。
+
+构图：
+- 纯白 #FFFFFF，黑色手绘细线，大量留白。左右两半。
+- 左：一个旧箱子「Whisper」吐出卡片「八式」和一长串「嗨」。地上是街头噪声声波，没有小人说话。
+- 右：波形进入耳朵盒「Encoder」，经一根短插头「Adapter」，插入一本厚书「Qwen3-4B」，书页写出「巴适」。小石头正在把插头插进书脊。
+- 中间一条细虚线，不要满屏箭头。
+
+汉字标签最多 7 个，必须逐字正确：
+Whisper
+八式
+嗨
+Encoder
+Adapter
+Qwen3-4B
+巴适
+
+禁止：
+- 左上角类型标题、PPT、C4
+- 有嘴、多手、3D 小石头
+- 把 Whisper 画成真人奥特曼
+- 在图上写长说明书
+
+完成后把 PNG 写到指定 output-dir，文件名必须是 11-hojo-encoder-adapter.png。

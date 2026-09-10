@@ -14,7 +14,7 @@
 const DEFAULT_BASE_URL = 'https://api.minimaxi.com'
 const DEFAULT_MODEL = 'speech-02-turbo'
 const PUNCT_ONLY = new Set(
-  [...'。！？；!?;，,、…~～—-·.\"\'“”‘’（）()[]【】 \t\n'],
+  [...'。！？；!?;，,、…~～—-·."\'“”‘’（）()[]【】 \t\n'],
 )
 
 export function normalizeMinimaxProvider(raw) {

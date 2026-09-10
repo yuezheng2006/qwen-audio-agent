@@ -1,0 +1,43 @@
+先读取并严格遵守 Character Lock / 2D Flat Lock / Limbs Lock。对照已附加的小石头设定图。不要复刻设定图的挥手/叉腰姿势。
+
+[Match the attached Little Stone character sheet]
+Little Stone (小石头): flat 2D rounded vertical oval / capsule body, solid uniform #f39800 fill (no gradient, no highlight, no clay/vinyl/Pixar volume), two flat white circular eyes + optional tiny black pupil dots, NO mouth / teeth / lip line, exactly 2 thin black line arms from upper-third lateral body sides + 2 thin black line legs from bottom edge, continuous visible thin black outline, tiny palm + 2-3 finger stubs, earnest reliable slightly clumsy stubborn.
+
+Little Stone scene adapt: keep flat #f39800 capsule, white eyes, no mouth, 2 thin black limbs — SAME identity as character sheet. Adapt pose, props, labels to THIS scene. Do NOT copy the sample waving/hand-on-hip pose.
+
+Little Stone color lock:
+- Body fill = solid uniform #f39800 only
+- Limbs stay thin black lines; capsule keeps a continuous visible thin black outline
+- Eyes stay flat white circles
+
+===== 本张任务 =====
+用 Codex 原生 imagen 生成 1 张小石头手绘图。只生成这一张。保存为：
+
+12-dots-vs-fireredtts3.png
+
+模式：手绘图 16:9
+结构类型：前后对比
+一张图只讲一个核心结构：两台底子很像的 TTS 机器，语言覆盖差得开。
+
+3秒读懂：左右两台几乎同款机器，小石头在右边那台挂上「24语言 / 21方言」牌子。
+
+构图：
+- 纯白 #FFFFFF，黑色手绘细线，大量留白。
+- 左右各一台圆角机器，都是「LLM + DiT」盒子，共用一根细管「6.25 Hz」。
+- 左机标签 dots.tts：小喇叭 48kHz，方言只贴一张小条「粤语」。
+- 右机标签 FireRedTTS3：小喇叭 24kHz，墙上挂一串短标签「24语言」。
+- 小石头在右机前把方言牌子钉上。只有一个小石头。
+
+汉字标签最多 8 个：
+dots.tts
+FireRedTTS3
+LLM + DiT
+6.25 Hz
+48kHz
+24kHz
+粤语
+24语言
+
+禁止：左上角标题、PPT、有嘴、两台复制粘贴的克隆小石头、把公司 Logo 印在小石头身上。
+
+完成后把 PNG 写到指定 output-dir，文件名必须是 12-dots-vs-fireredtts3.png。

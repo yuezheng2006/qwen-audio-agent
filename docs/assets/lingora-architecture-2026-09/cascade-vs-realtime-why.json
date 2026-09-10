@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "template_type": "architecture",
+  "style": 1,
+  "quality_profile": "showcase",
+  "text_policy": "report",
+  "width": 1440,
+  "height": 780,
+  "title": "Realtime is better at talking. Cascade still exists.",
+  "subtitle": "Same frontend · one active path · pick by job, not by slogan",
+  "containers": [
+    {
+      "id": "realtime",
+      "x": 40,
+      "y": 118,
+      "width": 660,
+      "height": 300,
+      "label": "Realtime · locked audio pipe"
+    },
+    {
+      "id": "cascade",
+      "x": 740,
+      "y": 118,
+      "width": 660,
+      "height": 300,
+      "label": "Cascade · replaceable chain"
+    },
+    {
+      "id": "frontend",
+      "x": 40,
+      "y": 458,
+      "width": 1360,
+      "height": 180,
+      "label": "Same Gateway frontend"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rt-in",
+      "kind": "rect",
+      "x": 60,
+      "y": 168,
+      "width": 150,
+      "height": 64,
+      "label": "Mic PCM",
+      "sublabel": "pcm in, no text",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "rt-eng",
+      "kind": "double_rect",
+      "x": 250,
+      "y": 168,
+      "width": 220,
+      "height": 64,
+      "label": "Realtime engine",
+      "sublabel": "ASR+LLM+TTS welded",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "rt-out",
+      "kind": "rect",
+      "x": 510,
+      "y": 168,
+      "width": 160,
+      "height": 64,
+      "label": "Speaker",
+      "sublabel": "audio out",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "rt-lock",
+      "kind": "rect",
+      "x": 60,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Cannot split",
+      "sublabel": "no dialect ASR swap",
+      "fill": "#fff1f2",
+      "stroke": "#fb7185",
+      "flat": true
+    },
+    {
+      "id": "rt-cloud",
+      "kind": "rect",
+      "x": 290,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Usually cloud",
+      "sublabel": "audio leaves the machine",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "rt-weak",
+      "kind": "rect",
+      "x": 520,
+      "y": 272,
+      "width": 150,
+      "height": 80,
+      "label": "Weak at work",
+      "sublabel": "tools / studio",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "cas-asr",
+      "kind": "rect",
+      "x": 760,
+      "y": 168,
+      "width": 170,
+      "height": 64,
+      "label": "ASR",
+      "sublabel": "swap dialect / local",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "cas-llm",
+      "kind": "double_rect",
+      "x": 970,
+      "y": 168,
+      "width": 190,
+      "height": 64,
+      "label": "Text LLM",
+      "sublabel": "inspectable · tools",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "cas-tts",
+      "kind": "rect",
+      "x": 1200,
+      "y": 168,
+      "width": 160,
+      "height": 64,
+      "label": "TTS",
+      "sublabel": "clone · story · say",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "cas-swap",
+      "kind": "rect",
+      "x": 760,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Replaceable",
+      "sublabel": "ASR / LLM / TTS each",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    },
+    {
+      "id": "cas-see",
+      "kind": "rect",
+      "x": 990,
+      "y": 272,
+      "width": 190,
+      "height": 80,
+      "label": "Inspectable",
+      "sublabel": "transcript + tokens",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "cas-loc",
+      "kind": "rect",
+      "x": 1220,
+      "y": 272,
+      "width": 140,
+      "height": 80,
+      "label": "Local OK",
+      "sublabel": "no-key fallback",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "gw",
+      "kind": "double_rect",
+      "x": 500,
+      "y": 508,
+      "width": 400,
+      "height": 70,
+      "label": "Gateway XOR",
+      "sublabel": "one path live · config only",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "live-rt",
+      "kind": "rect",
+      "x": 80,
+      "y": 508,
+      "width": 380,
+      "height": 70,
+      "label": "Pick Realtime",
+      "sublabel": "continuous talk · first audio",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "live-cas",
+      "kind": "rect",
+      "x": 940,
+      "y": 508,
+      "width": 420,
+      "height": 70,
+      "label": "Pick Cascade",
+      "sublabel": "swap · local · studio · fallback",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "rt-pcm",
+      "source": "rt-in",
+      "target": "rt-eng",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "rt-audio",
+      "source": "rt-eng",
+      "target": "rt-out",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "control"
+    },
+    {
+      "id": "cas-text",
+      "source": "cas-asr",
+      "target": "cas-llm",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    },
+    {
+      "id": "cas-synth",
+      "source": "cas-llm",
+      "target": "cas-tts",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 660,
+  "legend_locked": true,
+  "legend": [
+    { "flow": "control", "label": "realtime audio" },
+    { "flow": "data", "label": "cascade text" }
+  ],
+  "footer": "Realtime name ≠ measured latency or full duplex. Cascade must stream; whole-sentence then chunk ≠ streaming TTS.",
+  "footer_x": 48,
+  "footer_y": 730
+}

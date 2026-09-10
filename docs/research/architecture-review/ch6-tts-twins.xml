@@ -1,0 +1,5 @@
+<h2>说：两台 LLM+DiT 机器</h2>
+<p><a href="https://github.com/studio-dots-ai/dots.tts">dots.tts</a> 与 <a href="https://github.com/FireRedTeam/FireRedTTS3">FireRedTTS3</a> 同族：LLM + DiT flow-matching，CAM++ 说话人，6.25 Hz。别和 <a href="https://github.com/FireRedTeam/FireRedTTS2">FireRedTTS2</a>（长音频流式多人）混。都不是对话默认。</p>
+<a type="url-preview" href="https://huggingface.co/spaces/dots-studio/dots.tts">dots.tts Space</a>
+<a type="url-preview" href="https://fireredteam.github.io/demos/firered_tts_3/">FireRedTTS3 音频 Demo</a>
+<a type="url-preview" href="https://huggingface.co/spaces/hugging-apps/firered-tts3">FireRedTTS3 Space</a>

@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../../../web/dist",
     "devUrl": "http://127.0.0.1:5174",
-    "beforeDevCommand": "cd ../.. && npm run dev:web",
-    "beforeBuildCommand": "cd ../.. && npm run package:lingora-runtime && npm run build"
+    "beforeDevCommand": "cd ../.. && npm run package:lingora-icons && npm run dev:web",
+    "beforeBuildCommand": "cd ../.. && npm run package:lingora-icons && npm run package:lingora-runtime && npm run build"
   },
   "app": {
     "windows": [
@@ -15,8 +15,8 @@
         "title": "聆界 · Lingora",
         "width": 1280,
         "height": 820,
-        "minWidth": 980,
-        "minHeight": 680,
+        "minWidth": 640,
+        "minHeight": 560,
         "resizable": true,
         "fullscreen": false
       }
@@ -27,6 +27,10 @@
   },
   "bundle": {
     "active": true,
+    "macOS": {
+      "infoPlist": "Info.plist",
+      "entitlements": "Entitlements.plist"
+    },
     "targets": "all",
     "resources": {
       "../runtime": "runtime"

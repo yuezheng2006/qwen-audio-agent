@@ -2,6 +2,8 @@
 
 分析对象：<https://github.com/debpalash/VoiceStudio>
 
+2026-09-04 补充：社区把 VoiceStudio 与 Hojo-ASR-Multi-V1 放在一起夸时，真正被买走的是「声音不出本机」和「开源 LLM 当语义大脑」，不是引擎数量。对照本仓启动台与 cascade 的复盘见 [community-voice-feedback-2026-09.zh.md](community-voice-feedback-2026-09.zh.md)。
+
 ## 结论
 
 VoiceStudio 的核心不是“套壳某个 TTS”，而是把本地语音能力做成一个可运营的语音平台：统一引擎注册、统一任务/API、跨平台运行、模型目录、诊断和可恢复队列。它适合成为我们语音工作室与语音基础设施的参考，但不应成为产品定位：我们的主产品仍然是跨端 Agent，语音是 Agent 的输入、输出和工具层。

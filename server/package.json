@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.mjs",
     "start": "node src/index.mjs",
-    "test": "node --test"
+    "test": "node --import ../scripts/test-runtime-isolation.mjs --test"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "1.4.0",

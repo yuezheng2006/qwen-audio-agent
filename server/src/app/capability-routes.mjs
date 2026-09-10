@@ -7,7 +7,7 @@ import {
   speakWereadScript,
 } from '../voice/reader/weread/speak.mjs'
 import { resolveCascadeConfig } from '../core/config.mjs'
-import { verifySupportToken } from '../conversation/workspace.mjs'
+import { verifySupportToken, workspaceOwnerId } from '../conversation/workspace.mjs'
 
 const MEMORY_WRITE_SCOPES = new Set(['profile', 'long_term', 'rules', 'user', 'memory'])
 const REMINDER_KINDS = new Set(['reminder', 'scheduled_task'])
@@ -535,7 +535,7 @@ export function registerCapabilityRoutes(app, {
     if (!objective) return res.status(400).json({ error: 'objective is required' })
     const task = taskManager.create({
       objective: `[客服升级] ${objective}`,
-      ownerId: getOwnerId(req),
+      ownerId: workspaceOwnerId(getOwnerId(req), 'support'),
       sessionId: String(req.body?.sessionId || 'support'),
       kind: 'work',
     })

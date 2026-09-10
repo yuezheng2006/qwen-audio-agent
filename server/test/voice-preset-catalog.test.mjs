@@ -3,9 +3,10 @@ import test from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadPresetCatalog } from '../src/voice/studio/preset-catalog.mjs'
 
-const dir = join(process.cwd(), 'config/voice-presets')
+const dir = fileURLToPath(new URL('../../config/voice-presets/', import.meta.url))
 
 test('preset catalog lists four demo voices without absolute paths', () => {
   const catalog = loadPresetCatalog(dir)

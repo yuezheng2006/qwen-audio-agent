@@ -63,9 +63,10 @@ export default function SupportApp() {
     },
   })
 
+  const activateAudio = voice.activateAudio
   useEffect(() => {
-    if (gate.status === 'ok') voice.activateAudio()
-  }, [gate.status, voice.activateAudio])
+    if (gate.status === 'ok') activateAudio()
+  }, [gate.status, activateAudio])
 
   const ask = (text) => {
     const value = String(text || '').trim()

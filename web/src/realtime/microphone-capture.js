@@ -1,5 +1,17 @@
 const DEFAULT_RETRY_DELAYS = Object.freeze([500, 1_000, 2_000, 4_000])
 
+export function microphoneErrorMessage(error, { native = false } = {}) {
+  const name = String(error?.name || '')
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return native
+      ? '麦克风权限未获准。请在系统设置 → 隐私与安全性 → 麦克风中允许聆界（Lingora），然后重启客户端再试。'
+      : '麦克风权限未获准，请在浏览器的网站权限中允许使用麦克风后重试。'
+  }
+  if (name === 'NotFoundError') return '未检测到麦克风，请连接输入设备后重试。'
+  if (name === 'NotReadableError') return '无法读取麦克风，请检查系统输入设备或其他应用是否占用设备。'
+  return error?.message || '无法打开麦克风，请重试。'
+}
+
 export function recoverableMicrophoneError(error) {
   return ![
     'NotAllowedError',

@@ -9,7 +9,17 @@ import {
   previewDownloadFilename,
   previewDownloadHref,
   previewUrlFor,
+  shortTechnicalId,
 } from '../src/voice-gallery.js'
+
+test('transport IDs stay in tooltips, not as hero strings', () => {
+  assert.equal(shortTechnicalId(''), '')
+  assert.equal(shortTechnicalId('short-id'), 'short-id')
+  assert.equal(
+    shortTechnicalId('qwen-audio-3.0-tts-flash-shantfdn-e3bfc3cb06504c1986b473fa4c368c00'),
+    'qwen-audio…368c00',
+  )
+})
 
 test('friendly names drop source and denoise suffixes', () => {
   assert.equal(friendlyVoiceName({ label: '郭德纲·划船·降噪' }), '郭德纲')
@@ -60,10 +70,9 @@ test('gallery hides celeb drafts by default', () => {
   assert.deepEqual(visible.map(item => item.label), [
     '罗永浩·大连·降噪',
     '刘震云·北大·降噪',
-    '雷军·年度演讲·降噪',
     '我的克隆',
   ])
-  assert.equal(organizeVoiceProfiles(profiles, { showAll: true }).length, 7)
+  assert.equal(organizeVoiceProfiles(profiles, { showAll: true }).length, 6)
 })
 
 test('preview download uses friendly wav name', () => {
@@ -78,4 +87,26 @@ test('preview download uses friendly wav name', () => {
   assert.equal(previewDownloadFilename({ label: '雷军·年度演讲·降噪' }), '雷军.wav')
   assert.equal(previewDownloadFilename({ label: '我的克隆' }), '我的克隆.wav')
   assert.equal(previewDownloadHref({ id: 'x' }), '')
+})
+
+test('hidden voices stay out of every organized selector without changing source assets', () => {
+ const source = [{id:'hidden',label:'雷军·降噪'}, {id:'safe',label:'雷军民'}, {id:'other',label:'罗永浩·降噪'}]
+ assert.deepEqual(organizeVoiceProfiles(source,{showAll:true}).map(x=>x.id).sort(), ['other','safe'])
+ assert.equal(source.length,3)
+})
+
+test('business selectors recommend one ready version per provider and name without merging unnamed voices', async () => {
+ const { recommendedVoiceProfiles } = await import('../src/voice-gallery.js')
+ const profiles = [
+  {id:'draft',label:'罗永浩',provider:'dashscope',status:'ready'},
+  {id:'best',label:'罗永浩·大连·降噪',provider:'dashscope',status:'confirmed'},
+  {id:'old',label:'罗永浩·另一版·降噪',provider:'dashscope',status:'ready'},
+  {id:'other-provider',label:'罗永浩·降噪',provider:'other',status:'ready'},
+  {id:'hidden',label:'雷军·降噪',provider:'dashscope',status:'ready'},
+  {id:'pending',label:'待审核',provider:'dashscope',status:'pending'},
+  {id:'unnamed-a',provider:'dashscope',status:'ready'},
+  {id:'unnamed-b',provider:'dashscope',status:'ready'},
+ ]
+ assert.deepEqual(recommendedVoiceProfiles(profiles).map(p=>p.id).sort(),['best','other-provider','unnamed-a','unnamed-b'])
+ assert.equal(profiles.length,8)
 })

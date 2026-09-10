@@ -1,0 +1,1 @@
+<img path="@./docs/assets/lingora-architecture-2026-09/12-dots-vs-fireredtts3.png" name="12-dots-vs-fireredtts3.png" caption="同族 LLM+DiT、共用 6.25 Hz。dots.tts 主打粤语 48kHz；FireRedTTS3 挂上 24 语言。别和 FireRedTTS2 混。"/>

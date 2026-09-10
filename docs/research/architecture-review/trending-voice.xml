@@ -1,0 +1,21 @@
+<h1 seq="auto">行业观察：热门语音项目</h1>
+<p>截至 2026-09-08 的 GitHub 公开仓。热门不等于已接入，更不等于已测延迟。VoiceMem 是记忆层特例，单独观察；其余是编排、传输、端侧或听说话引擎。</p>
+<h2>观察焦点：VoiceMem</h2>
+<p><a href="https://github.com/xzf-thu/VoiceMem">xzf-thu/VoiceMem</a> · 约 900 星。四校与 Open Interaction Lab 联合发布的语音记忆层，不是完整听说话运行时。左脑管事实与实体，右脑管情商与关系；人还在说时就开始检索，把延迟藏进停顿。作者自评单轮记忆约三百 token，检索约一百毫秒量级，远低于常见 Mem0 整包注入。</p>
+<p>聆界把它当观察对象，只接当前轮检索：Cascade 继续管 VAD 与 ASR，写入仍走本机 USER.md / MEMORY.md。不替代网关任务，也不把 ingest 双写进两套库。热门不等于已接入。</p>
+<h2>其他热门 Voice Agent</h2>
+<h3><a href="https://github.com/pipecat-ai/pipecat">Pipecat</a> · 15.3k</h3>
+<p>Daily 维护的开源语音与多模态编排框架。把 VAD、识别、推理、合成拆成可替换帧处理器，电话、WebRTC 和本地设备都能挂同一套管线。它解决帧级编排，不负责本机网关、权限、记忆和任务台账。这是编排层，不是产品网关。</p>
+<h3><a href="https://github.com/livekit/agents">LiveKit Agents</a> · 14.1k</h3>
+<p>面向实时音视频的 Voice Agent 框架。传输走 WebRTC，内置房间、打断和多模态工人，适合会场、电话和多人同房间。能力在房间与工人生命周期。聆界的控制面仍是本机 Gateway 事件协议，而不是会议室 SDK。</p>
+<h3><a href="https://github.com/Open-LLM-VTuber/Open-LLM-VTuber">Open-LLM-VTuber</a> · 13.7k</h3>
+<p>本地可跑的语音对话与 Live2D 项目。支持免手操作、语音打断和跨平台桌面端，把任意 LLM 接成能说话的角色。它是陪伴向客户端：强调形象与闲聊，不是本机任务网关，也不提供工作室声音资产。闲聊不等于干活。</p>
+<h3><a href="https://github.com/huggingface/speech-to-speech">speech-to-speech</a> · 13.1k</h3>
+<p>Hugging Face 的开源级联流水线：独立线程、队列传递、按轮取消旧输出，并带预测话轮修订。中文识别要另选；整句生成再切块不等于流式合成。聆界借鉴分段取消与轮次控制，不把整仓嵌进网关。对照级联，不对照实时直通。</p>
+<h3><a href="https://github.com/TEN-framework/ten-framework">TEN-framework</a> · 11.1k</h3>
+<p>开源对话式语音 Agent 框架，强调实时扩展、插件和完整会话运行时，用来快速搭可上线的语音工人。它把听、说、编排收成一套运行时。聆界刻意把语音前台和后台 Agent 拆开：网关不是第三条 Agent，只做确定性交接。</p>
+<h3><a href="https://github.com/moonshine-ai/moonshine">Moonshine</a> · 11.0k</h3>
+<p>面向端侧语音界面的超低延迟识别、意图和合成套件。它把听、懂、说压到设备侧，追求首字和首音，但不管任务、权限、长期记忆和声音工作室。可作为级联对照件，不进入聆界默认路径。端侧快，不等于能替你行动；对照听说话，不接任务。</p>
+<h3><a href="https://github.com/kyutai-labs/moshi">Moshi</a> · 11.0k</h3>
+<p>Kyutai 的语音-文本基础模型，带 Mimi 流式音频编解码，目标是全双工口语对话：边听边说，而不是说完再等。适合对照真正的双工能力。中文工具调用、本机任务台账和声音工作室不是它的主场。双工模型不等于本机 Agent。</p>
+<p>编排框架管管道，传输框架管房间，模型仓管听说。聆界要的是本机网关把听、说和干活接成一件事。</p>

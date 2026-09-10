@@ -8,6 +8,7 @@ import {
   stopCascadeServer,
 } from '../src/voice/cascade/server.mjs'
 import { REALTIME_PROVIDERS } from '../src/voice/realtime-provider.mjs'
+import { permissionReference } from '../src/voice/tools/permission-reference.mjs'
 import { cascadeTestConfig } from './helpers/fake-dashscope.mjs'
 
 test('serves the Realtime handshake over a loopback socket', async () => {
@@ -81,9 +82,15 @@ test('result and permission injections share the S2S payload contract', () => {
   assert.ok(result.response.instructions.length > 0)
   const permission = provider.buildPermissionInjection({
     id: 'auth_1',
+    taskId: 'task_42',
     summary: '写入文件',
   }, {})
   assert.equal(permission.item.type, 'message')
-  assert.ok(JSON.stringify(permission.item.content).includes('auth_1'))
+  const permissionText = permission.item.content[0].text
+  assert.ok(permissionText.includes(`permission_id=${permissionReference('auth_1')}`))
+  assert.ok(permissionText.includes('task_id=task_42'))
+  assert.ok(permissionText.includes('operation=写入文件'))
+  assert.ok(permissionText.includes('allowed_decisions=once,always,reject'))
+  assert.ok(!permissionText.includes('auth_1'))
   assert.ok(permission.response.instructions.length > 0)
 })

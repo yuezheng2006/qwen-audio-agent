@@ -16,27 +16,31 @@ import {
 import { GatewayClient } from '../../shared/gateway-client-sdk.mjs'
 import { gatewayReferenceClientCapabilities } from '../../shared/gateway-client-profiles.mjs'
 import { decodePcm, pcmBase64, resample } from './audio.js'
-import { createMicrophoneCaptureLifecycle } from './microphone-capture.js'
+import { createMicrophoneCaptureLifecycle, microphoneErrorMessage } from './microphone-capture.js'
 import { confirmTrackedPlaybackStart } from './playback-lifecycle.js'
 import { t } from './i18n.js'
-import { nativeGatewayOrigin } from './desktop-bridge.js'
+import { isNativeClient, nativeGatewayOrigin } from './desktop-bridge.js'
+import { acquireMicrophoneStream } from './audio-devices.js'
 
 const DEFAULT_INPUT_RATE = 16000
 const OUTPUT_RATE = 24000
 
-function socketUrl(sessionId) {
+export function socketUrl(sessionId, workspace = '', token = '') {
+  const suffix = workspace
+    ? `&workspace=${encodeURIComponent(workspace)}&token=${encodeURIComponent(token)}`
+    : ''
   const nativeOrigin = nativeGatewayOrigin()
   if (nativeOrigin) {
     const protocol = nativeOrigin.startsWith('https:') ? 'wss:' : 'ws:'
     const host = nativeOrigin.replace(/^https?:\/\//, '')
     return protocol + '//' + host + '/api/realtime?sessionId='
-      + encodeURIComponent(sessionId)
+      + encodeURIComponent(sessionId) + suffix
   }
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const basePath = location.pathname.endsWith('/')
     ? location.pathname
     : location.pathname.replace(/[^/]*$/, '')
-  return `${protocol}//${location.host}${basePath}api/realtime?sessionId=${encodeURIComponent(sessionId)}`
+  return `${protocol}//${location.host}${basePath}api/realtime?sessionId=${encodeURIComponent(sessionId)}${suffix}`
 }
 
 export function acceptsVoiceState(event, currentTurnId) {
@@ -228,17 +232,23 @@ export default function useRealtimeVoice({
   clientLabel = 'WebUI',
   clientStates = [],
   realtimeProvider = '',
+  connectExtras = {},
   onEvent,
   onInputError,
   onClientAction,
   onWakeWordAudio,
 }) {
+  const workspace = String(connectExtras.workspace || '').trim()
+  const workspaceToken = String(connectExtras.token || '')
   const [clientState, dispatchClientState] = useReducer(
     reduceGatewayClientState,
     undefined,
     createGatewayClientState,
   )
   const [inputReady, setInputReady] = useState(false)
+  const [outputActive, setOutputActive] = useState(false)
+  const [connectionRevision, setConnectionRevision] = useState(0)
+  const [connectionBlocked, setConnectionBlocked] = useState('')
   const [error, setError] = useState('')
   const [visualError, setVisualError] = useState(false)
   const {
@@ -247,6 +257,9 @@ export default function useRealtimeVoice({
     voiceState: state,
     wakeWordActive,
   } = clientState
+  const playbackEpoch = useRef(0)
+  const eventSessionRef = useRef(sessionId)
+  eventSessionRef.current = sessionId
   const eventRef = useRef(onEvent)
   const inputErrorRef = useRef(onInputError)
   const clientActionRef = useRef(onClientAction)
@@ -256,6 +269,20 @@ export default function useRealtimeVoice({
   const hasConnectedRef = useRef(false)
   const pendingManualInputsRef = useRef([])
   const audioRef = useRef(null)
+  const waveformAnalysers = useRef({ input: null, output: null })
+  const readAudioSamples = useCallback(kind => {
+    const analyser = waveformAnalysers.current[kind]
+    if (!analyser || analyser.context.state !== 'running') return null
+    const samples = new Float32Array(analyser.fftSize)
+    analyser.getFloatTimeDomainData(samples)
+    return samples
+  }, [])
+  const retryConnection = useCallback(() => {
+    setConnectionBlocked('')
+    setError('')
+    setVisualError(false)
+    setConnectionRevision(value => value + 1)
+  }, [])
   const currentTurnId = useRef('')
   const clientInstanceId = useRef(crypto.randomUUID())
   const inputSampleRate = useRef(DEFAULT_INPUT_RATE)
@@ -313,7 +340,10 @@ export default function useRealtimeVoice({
     if (!audioRef.current || audioRef.current.state === 'closed') {
       audioRef.current = new AudioContext()
     }
+    const activationSession = eventSessionRef.current
+    const activationEpoch = playbackEpoch.current
     audioRef.current.resume().catch(reason => {
+      if (activationSession !== eventSessionRef.current || activationEpoch !== playbackEpoch.current) return
       setError(reason?.message || t('语音播放没有成功启用，请再点一次开启语音'))
       setVisualError(true)
     })
@@ -354,6 +384,8 @@ export default function useRealtimeVoice({
   }, [sendSocketEvent])
 
   const stopPlayback = useCallback((reason = '') => {
+    setOutputActive(false)
+    playbackEpoch.current += 1
     const playback = playbackRef.current
     const activeResponseIds = new Set([
       ...playback.startTimers.keys(),
@@ -494,7 +526,8 @@ export default function useRealtimeVoice({
     const playback = playbackRef.current
     if (responseId && playback.failedResponses.has(responseId)) return
     if (context.state === 'suspended') {
-      context.resume().catch(reason => failPlayback(responseId, reason))
+      const epoch = playbackEpoch.current
+      context.resume().catch(reason => { if (epoch === playbackEpoch.current) failPlayback(responseId, reason) })
     }
     let source
     let start
@@ -504,8 +537,15 @@ export default function useRealtimeVoice({
       buffer.copyToChannel(samples, 0)
       source = context.createBufferSource()
       source.buffer = buffer
-      source.connect(context.destination)
-      start = Math.max(context.currentTime + 0.02, playback.cursor)
+      let analyser = waveformAnalysers.current.output
+      if (!analyser || analyser.context !== context) {
+        analyser = context.createAnalyser()
+        analyser.fftSize = 256
+        analyser.connect(context.destination)
+        waveformAnalysers.current.output = analyser
+      }
+      source.connect(analyser)
+      start = Math.max(context.currentTime + 0.005, playback.cursor)
       playback.cursor = start + buffer.duration
       playback.sources.push(source)
       if (responseId) {
@@ -524,7 +564,6 @@ export default function useRealtimeVoice({
     }
     if (
       responseId
-      && !playback.startedResponses.has(responseId)
       && !playback.startTimers.has(responseId)
     ) {
       const checkStarted = () => {
@@ -540,6 +579,12 @@ export default function useRealtimeVoice({
           responseId,
           id => sendPlaybackEvent(GatewayClientEvent.PLAYBACK_STARTED, id),
         )
+        // A later chunk of an already acknowledged response can start after
+        // a silent gap. Its audio activity still needs a new start check.
+        const timer = current.startTimers.get(responseId)
+        if (timer !== undefined) clearTimeout(timer)
+        current.startTimers.delete(responseId)
+        setOutputActive(current.sources.length > 0)
       }
       const delay = Math.max(0, (start - context.currentTime) * 1000)
       const timer = setTimeout(checkStarted, delay)
@@ -548,6 +593,7 @@ export default function useRealtimeVoice({
     source.onended = () => {
       const current = playbackRef.current
       current.sources = current.sources.filter(item => item !== source)
+      if (!current.sources.length) setOutputActive(false)
       if (responseId && current.sourceCounts.has(responseId)) {
         // Web Audio can keep rendering while Electron throttles renderer
         // timers. Reaching onended proves that this tracked source traversed
@@ -566,6 +612,7 @@ export default function useRealtimeVoice({
     }
     try {
       source.start(start)
+      setOutputActive(true)
     } catch (reason) {
       playback.sources = playback.sources.filter(item => item !== source)
       failPlayback(responseId, reason)
@@ -603,7 +650,10 @@ export default function useRealtimeVoice({
       return undefined
     }
     const mutedResponses = mutedPlaybackResponses.current
+    let connectionDisposed = false
+    const currentConnection = () => !connectionDisposed && eventSessionRef.current === sessionId
     const handleEvent = event => {
+      if (!currentConnection()) return
       dispatchClientState(event)
       if (event.type === GatewayServerEvent.VOICE_READY && event.inputSampleRate) {
         inputSampleRate.current = event.inputSampleRate
@@ -663,7 +713,7 @@ export default function useRealtimeVoice({
       eventRef.current?.(event)
     }
     const client = new GatewayClient({
-      url: socketUrl(sessionId),
+      url: socketUrl(sessionId, workspace, workspaceToken),
       createSocket: url => new WebSocket(url),
       clientType,
       clientLabel,
@@ -680,6 +730,7 @@ export default function useRealtimeVoice({
         })
         return {
           type: GatewayClientEvent.CONNECT,
+          ...(workspace ? { workspace } : {}),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           locale: navigator.language,
           voiceEnabled: mode.outputEnabled,
@@ -699,18 +750,24 @@ export default function useRealtimeVoice({
         }
       },
       onEvent: handleEvent,
-      onAction: event => clientActionRef.current?.(event),
-      onRecovery: recovery => eventRef.current?.({
-        type: 'session.recovered',
-        ...recovery,
-      }),
+      onAction: event => { if (currentConnection()) clientActionRef.current?.(event) },
+      onRecovery: recovery => { if (currentConnection()) eventRef.current?.({ type: 'session.recovered', ...recovery }) },
       onStatus: status => {
+        if (!currentConnection()) return
         if (status.state === 'connected') {
+          setConnectionBlocked('')
           setError('')
           setVisualError(false)
           const connectedEvent = { type: GatewayServerEvent.GATEWAY_CONNECTED }
           dispatchClientState(connectedEvent)
           eventRef.current?.(connectedEvent)
+        } else if (status.state === 'occupied') {
+          releaseManualInputGuard()
+          stopPlayback()
+          setConnectionBlocked('client_occupied')
+          dispatchClientState({ type: GatewayServerEvent.GATEWAY_DISCONNECTED })
+          setError('语音被其他入口占用，请关闭其他客户端后重新连接。')
+          setVisualError(true)
         } else if (status.state === 'unavailable') {
           dispatchClientState({
             type: GatewayServerEvent.VOICE_CONNECTION,
@@ -740,6 +797,7 @@ export default function useRealtimeVoice({
     client.start()
 
     return () => {
+      connectionDisposed = true
       stopPlayback('connection_closed')
       client.stop()
       socketRef.current = null
@@ -747,6 +805,7 @@ export default function useRealtimeVoice({
       releaseManualInputGuard()
     }
   }, [
+    connectionRevision,
     clientLabel,
     clientStatesSignature,
     clientType,
@@ -760,6 +819,8 @@ export default function useRealtimeVoice({
     releaseManualInputGuard,
     flushPendingManualInputs,
     sessionId,
+    workspace,
+    workspaceToken,
     stopPlayback,
   ])
 
@@ -798,7 +859,7 @@ export default function useRealtimeVoice({
       }))
     }
     const failInput = reason => {
-      const message = reason?.message || String(reason || t('无法打开麦克风'))
+      const message = microphoneErrorMessage(reason, { native: isNativeClient() })
       inputReadyRef.current = false
       setInputReady(false)
       sendSocketEvent(microphoneControlEvent({
@@ -828,13 +889,15 @@ export default function useRealtimeVoice({
         const context = audioRef.current
         if (!context) throw unsupportedInput(t('无法初始化实时语音播放'))
         if (context.state === 'suspended') await context.resume()
-        const media = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        })
+        const media = await acquireMicrophoneStream(navigator.mediaDevices)
         let source
         let processor
         try {
           source = context.createMediaStreamSource(media)
+          const analyser = context.createAnalyser()
+          analyser.fftSize = 256
+          source.connect(analyser)
+          waveformAnalysers.current.input = analyser
           processor = context.createScriptProcessor(2048, 1, 1)
           processor.onaudioprocess = event => {
             const samples = microphoneSamplesDuringManualInput(
@@ -867,6 +930,8 @@ export default function useRealtimeVoice({
               media.getTracks().forEach(track => track.stop())
               processor?.disconnect()
               source?.disconnect()
+              if (waveformAnalysers.current.input === analyser) waveformAnalysers.current.input = null
+              analyser.disconnect()
             },
           }
         } catch (error) {
@@ -1005,12 +1070,16 @@ export default function useRealtimeVoice({
     state,
     visualState: visualVoiceState(state),
     inputReady,
+    outputActive,
     error,
     visualError,
     connectionState,
+    connectionBlocked,
     wakeWordActive,
     ownership,
     activateAudio,
+    readAudioSamples,
+    retryConnection,
     interrupt,
     wake,
     publishClientEvent,

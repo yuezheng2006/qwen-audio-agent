@@ -18,7 +18,7 @@ export class MacOsSaySynthesizer {
   constructor(cascadeConfig, { onAudio, runCommand = defaultRunCommand } = {}) {
     this.onAudio = onAudio
     this.runCommand = runCommand
-    this.voice = cascadeConfig?.tts?.voice || 'Ting-Ting'
+    this.voice = cascadeConfig?.tts?.voice || 'auto'
     this.sampleRate = Number(cascadeConfig?.tts?.sampleRate) || 24_000
     this.pending = []
     this.aborted = false
@@ -27,6 +27,11 @@ export class MacOsSaySynthesizer {
   async start() {
     if (process.platform !== 'darwin') {
       throw new Error('macOS system TTS 仅支持 macOS；请安装其他本地 TTS 插件')
+    }
+    if (this.voice === 'auto') {
+      const { stdout } = await this.runCommand('/usr/bin/say', ['-v', '?'], { timeout: 5000 })
+      this.voice = String(stdout || '').split('\n').map(line => line.match(/^(.+?)\s+zh_CN\s/)).find(Boolean)?.[1]?.trim()
+      if (!this.voice) throw new Error('未安装中文系统音色，请先在 macOS 设置中下载中文声音')
     }
   }
 
@@ -45,7 +50,7 @@ export class MacOsSaySynthesizer {
       const result = await this.runCommand(
         process.env.FFMPEG_BIN || 'ffmpeg',
         ['-hide_banner', '-loglevel', 'error', '-i', output, '-f', 's16le', '-ac', '1', '-ar', String(this.sampleRate), 'pipe:1'],
-        { maxBuffer: 16 * 1024 * 1024 },
+        { maxBuffer: 16 * 1024 * 1024, encoding: 'buffer' },
       )
       const pcm = Buffer.from(result.stdout || '')
       if (!pcm.length) throw new Error('macOS system TTS 没有产生音频')

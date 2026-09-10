@@ -1,12 +1,14 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   MAX_INPUT_FILE_BYTES,
   createInputFilePart,
   inputPartLabel,
   withAttachmentAnchors,
-} from '../../../shared/input-parts.mjs'
-import { t } from '../i18n.js'
-import VisualStreamControl from './VisualStreamControl.jsx'
+} from '../../shared/input-parts.mjs'
+import { t } from './i18n.js'
+import * as Dialog from '@radix-ui/react-dialog'
+import { Plus } from 'lucide-react'
+import LocalResourcesPanel, { resourceRequest } from './LocalResourcesPanel.jsx'
 
 function filePart(file, index, sourceType = 'file') {
   return new Promise((resolve, reject) => {
@@ -33,19 +35,27 @@ function filePart(file, index, sourceType = 'file') {
 
 export default function MultimodalComposer({
   onSend,
-  onVisualFrame,
-  onVisualStop,
-  visualStreamSupported = false,
-  visualStreamAvailable = false,
-  voiceInputEnabled = false,
-  connectionState = 'connected',
   compact = false,
+  draftRequest = null,
+  initialDraft = null,
+  onDraftChange,
 }) {
-  const [text, setText] = useState('')
-  const [attachments, setAttachments] = useState([])
+  const [text, setText] = useState(initialDraft?.text || '')
+  const [attachments, setAttachments] = useState(initialDraft?.attachments || [])
   const [error, setError] = useState('')
-  const [visualPanelHost, setVisualPanelHost] = useState(null)
+  const [resources, setResources] = useState(initialDraft?.resources || [])
+  const [resourceOpen, setResourceOpen] = useState(false)
+  const [sending, setSending] = useState(false)
+  useEffect(() => { onDraftChange?.({ text, attachments, resources }) }, [text, attachments, resources, onDraftChange])
   const picker = useRef(null)
+  const resourceTrigger = useRef(null)
+  const textInput = useRef(null)
+  useEffect(() => {
+    if (!draftRequest) return
+    setText(draftRequest.text || '')
+    setError('')
+    textInput.current?.focus()
+  }, [draftRequest])
   const updateAttachments = useCallback(next => {
     setAttachments(next)
   }, [])
@@ -64,19 +74,32 @@ export default function MultimodalComposer({
     }
   }, [attachments, updateAttachments])
 
-  const submit = event => {
+  const submit = async event => {
     event.preventDefault()
-    const content = text.trim()
-    if (!content && !attachments.length) return
+    if (sending) return
+    let content = text.trim()
+    if (!content && !attachments.length && !resources.length) return
+    if (resources.length) {
+      setSending(true)
+      try {
+        const current = await resourceRequest()
+        if (current.toolsSupported !== true) throw new Error('当前执行端不支持本机资源工具，请切换执行端或移除资源。')
+        if (resources.some(resource => !current.resources?.some(item => item.id === resource.id))) throw new Error('部分资源授权已失效或被撤销，请移除后重新选择。')
+        content += '\n\n用户为此对话选用了以下只读本机资源。请通过 qwen_audio_agent_resource_list / qwen_audio_agent_resource_read 按 resource_id 浏览或读取，不要改写原文件。\n' + resources.map(item => `${item.name}：${item.id}`).join('\n')
+      } catch (reason) { setError(reason.message); setSending(false); return }
+    }
     const parts = withAttachmentAnchors([
       ...(content ? [{ type: 'text', text: content }] : []),
       ...attachments.map(item => item.part),
     ])
     if (!onSend(parts)) {
       setError(t('Gateway 尚未连接'))
+      setSending(false)
       return
     }
     setText('')
+    setResources([])
+    setSending(false)
     updateAttachments([])
     setError('')
   }
@@ -90,10 +113,12 @@ export default function MultimodalComposer({
       addFiles(event.dataTransfer.files)
     }}
   >
-    {visualStreamSupported && <div
-      className="visual-stream-dock"
-      ref={setVisualPanelHost}
-    />}
+    {resources.length > 0 && <div className="composer-resources">{resources.map(resource => <span className="composer-resource-chip" key={resource.id}><span title={resource.path}>{resource.name} · 只读</span><button type="button" className="ui-button--icon" aria-label={`移除资源 ${resource.name}`} disabled={sending} onClick={() => setResources(current => current.filter(item => item.id !== resource.id))}>×</button></span>)}</div>}
+    <Dialog.Root open={resourceOpen} onOpenChange={setResourceOpen}><Dialog.Portal><Dialog.Overlay className="resource-dialog-overlay" /><Dialog.Content className="resource-dialog resource-manager-dialog" onCloseAutoFocus={event => { event.preventDefault(); resourceTrigger.current?.focus() }}>
+      <div className="local-resource-heading"><Dialog.Title>添加对话资源</Dialog.Title><Dialog.Close className="ui-button--icon" aria-label="关闭对话资源">×</Dialog.Close></div>
+      <Dialog.Description>发送文件副本，或选择允许读取的本机资源。选择后仍需点击发送。</Dialog.Description>
+      <LocalResourcesPanel onSelect={resource => { setResources(current => [...current.filter(item => item.id !== resource.id), resource]); setResourceOpen(false) }} onAttachCopy={() => { setResourceOpen(false); picker.current?.click() }} />
+    </Dialog.Content></Dialog.Portal></Dialog.Root>
     {attachments.length > 0 && <div className="composer-attachments">
       {attachments.map((item, index) => <span className="composer-attachment" key={item.id}>
         <span>{inputPartLabel(item.part, index)}</span>
@@ -107,19 +132,13 @@ export default function MultimodalComposer({
     <div className="composer-row">
       <button
         className="composer-attach"
+        ref={resourceTrigger}
+        disabled={sending}
         type="button"
-        title={t('添加图片或文件')}
+        title="添加图片、文件或本机资源"
         aria-label={t('添加图片或文件')}
-        onClick={() => picker.current?.click()}
-      >＋</button>
-      {visualStreamSupported && <VisualStreamControl
-        available={visualStreamAvailable}
-        inputEnabled={voiceInputEnabled}
-        connectionState={connectionState}
-        onFrame={onVisualFrame}
-        onStop={onVisualStop}
-        panelHost={visualPanelHost}
-      />}
+        onClick={() => setResourceOpen(true)}
+      ><Plus size={18} strokeWidth={1.8} aria-hidden="true" /></button>
       <input
         ref={picker}
         type="file"
@@ -131,6 +150,10 @@ export default function MultimodalComposer({
         }}
       />
       <textarea
+        ref={textInput}
+        className="ui-control--composer"
+        aria-label="对话输入"
+        disabled={sending}
         value={text}
         rows="1"
         placeholder={compact
@@ -144,10 +167,10 @@ export default function MultimodalComposer({
           addFiles(files, 'clipboard')
         }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey) submit(event)
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event)
         }}
       />
-      <button className="composer-send" type="submit">{t('发送')}</button>
+      <button className="composer-send" type="submit" disabled={sending}>{sending ? '核验资源…' : t('发送')}</button>
     </div>
     {error && <small className="composer-error" role="alert">{error}</small>}
   </form>

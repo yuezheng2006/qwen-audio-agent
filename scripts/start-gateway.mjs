@@ -37,7 +37,7 @@ import {
 } from './lib/runtime-config-file.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const runDir = resolve(root, '.run')
+const runDir = process.env.LINGORA_RUN_DIR || resolve(root, '.run')
 const pidPath = resolve(runDir, 'gateway.pid')
 const logPath = resolve(runDir, 'gateway.log')
 const modePath = resolve(runDir, 'gateway.mode')

@@ -44,3 +44,11 @@ test('synthesizeStory calls the narration seam once per segment', async () => {
 test('synthesizeStory rejects incomplete segments', async () => {
   await assert.rejects(() => synthesizeStory({ segments: [{ text: '缺少音色' }] }), /文本和音色/)
 })
+
+test('story reports distinct speakers separately from segments and preserves zero pause', () => {
+  const merged = mergeStoryNarrations([result({ speaker: '旁白', value: 20 }), result({ speaker: '旁白', value: 40 })], { joinPauseMs: 0 })
+  assert.equal(merged.report.speaker_count, 1)
+  assert.equal(merged.report.segment_count, 2)
+  assert.equal(merged.report.join_pause_ms, 0)
+  assert.equal(merged.segments[1].startMs, 100)
+})

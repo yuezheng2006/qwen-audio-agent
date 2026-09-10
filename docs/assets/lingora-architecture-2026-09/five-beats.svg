@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 720" width="1440" height="720" data-generator="fireworks-tech-graph" data-schema-version="1" data-text-metrics="heuristic-v1" data-style-id="1" data-visual-theme="Flat Icon" data-diagram-type="architecture" data-motion-scene="" data-semantic-profile="generic" data-semantic-valid="true" data-quality-profile="showcase" data-max-bends-per-edge="2" data-max-total-bends="8" data-max-route-stretch="1.35" data-max-bridged-crossings="0" data-min-node-gap="40.0" data-min-container-gutter="20.0" data-min-label-clearance="4.0" data-min-segment-length="16.0">
+  <defs>
+    <marker id="arrowA" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowB" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#10b981"/>
+    </marker>
+    <marker id="arrowC" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowE" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#f97316"/>
+    </marker>
+    <marker id="arrowF" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowG" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444"/>
+    </marker>
+    <marker id="arrowH" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/>
+    </marker>
+    <filter id="shadowSoft" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <filter id="shadowGlass" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#020617" flood-opacity="0.28"/>
+    </filter>
+    <style>
+    text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', 'Microsoft JhengHei', 'SimHei', sans-serif; }
+    .title { font-size: 30px; font-weight: 700; fill: #111827; }
+    .subtitle { font-size: 14px; font-weight: 500; fill: #6b7280; }
+    .section { font-size: 13px; font-weight: 700; fill: #2563eb; letter-spacing: 1.4px; }
+    .section-sub { font-size: 12px; font-weight: 500; fill: #64748b; }
+    .node-title { font-weight: 700; fill: #111827; }
+    .node-sub { font-weight: 500; fill: #6b7280; }
+    .node-type { font-size: 12px; font-weight: 700; fill: #64748b; letter-spacing: 0.08em; }
+    .arrow-label { font-size: 12px; font-weight: 600; fill: #6b7280; }
+    .legend { font-size: 12px; font-weight: 500; fill: #6b7280; }
+    .footnote { font-size: 12px; font-weight: 500; fill: #64748b; }
+    .metric-label { font-size: 8.5px; font-weight: 700; fill: #64748b; text-transform: uppercase; }
+    .metric-value { font-size: 9.5px; font-weight: 700; fill: #111827; }
+    </style>
+  </defs>
+  <rect data-graph-role="background" width="1440.0" height="720.0" fill="#ffffff"/>
+  <text x="720.0" y="56" text-anchor="middle" class="title">Five beats: listen · understand · think · speak · remember</text>
+  <text x="720.0" y="82" text-anchor="middle" class="subtitle">Think is the fork: answer now, or spawn work. Memory writes do not block speech</text>
+  <g id="beats" data-graph-role="container" data-container-id="beats" data-semantic-role="boundary" data-graph-bounds="40,118,1400,298">
+  <rect data-graph-role="container" x="40.0" y="118.0" width="1360.0" height="180.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="58.0" y="142.0" class="section">VOICE AGENT PATH</text>
+    <rect id="beats-header" data-graph-role="reserved" data-reserved-kind="container-header" x="48" y="124" width="141.54" height="30" fill="none" stroke="none"/>
+  </g>
+  <g id="fork" data-graph-role="container" data-container-id="fork" data-semantic-role="boundary" data-graph-bounds="40,338,1400,558">
+  <rect data-graph-role="container" x="40.0" y="338.0" width="1360.0" height="220.0" rx="16.0" fill="none" stroke="#dbe5f1" stroke-width="1.4" stroke-dasharray="6 5"/>
+  <text x="58.0" y="362.0" class="section">THINK FORK</text>
+    <rect id="fork-header" data-graph-role="reserved" data-reserved-kind="container-header" x="48" y="344" width="99.16" height="30" fill="none" stroke="none"/>
+  </g>
+  <path id="k1" data-graph-role="edge" data-edge-id="k1" data-source="b1" data-target="b2" data-edge-kind="flow" data-topic-id="" data-flow="data" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 280,193 L 320,193" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowE)"/>
+  <path id="k2" data-graph-role="edge" data-edge-id="k2" data-source="b2" data-target="b3" data-edge-kind="flow" data-topic-id="" data-flow="data" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 540,193 L 580,193" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowE)"/>
+  <path id="k3" data-graph-role="edge" data-edge-id="k3" data-source="b3" data-target="b4" data-edge-kind="flow" data-topic-id="" data-flow="control" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 840,193 L 880,193" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowA)"/>
+  <path id="k4" data-graph-role="edge" data-edge-id="k4" data-source="b4" data-target="b5" data-edge-kind="flow" data-topic-id="" data-flow="data" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 1100,193 L 1140,193" fill="none" stroke="#f97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowE)"/>
+  <path id="k7" data-graph-role="edge" data-edge-id="k7" data-source="f1" data-target="f2" data-edge-kind="flow" data-topic-id="" data-flow="control" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 600,433 L 640,433" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowA)"/>
+  <path id="k8" data-graph-role="edge" data-edge-id="k8" data-source="f2" data-target="f3" data-edge-kind="flow" data-topic-id="" data-flow="async" data-motion-role="" data-motion-stage="" data-motion-order="" data-protocol="" data-via="" data-critical-path-id="" data-critical-hop="" data-critical-hops="" data-critical="false" data-bends="0" data-route-stretch="1.0" data-bridges="" d="M 940,433 L 980,433" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowA)"/>
+  <g id="node-b1" data-graph-role="node" data-node-id="b1" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="60,158,280,228">
+  <rect x="60.0" y="158.0" width="220.0" height="70.0" rx="10.0" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Listen" data-text-max-width="196.0" x="170.0" y="193.0" text-anchor="middle" class="node-title" font-size="18">Listen</text>
+  <text data-text-role="subtitle" data-full-text="VAD + ASR or realtime in" data-text-max-width="196.0" x="170.0" y="215.0" text-anchor="middle" class="node-sub" font-size="12">VAD + ASR or realtime in</text>
+  </g>
+  <g id="node-b2" data-graph-role="node" data-node-id="b2" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="320,158,540,228">
+  <rect x="320.0" y="158.0" width="220.0" height="70.0" rx="10.0" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Understand" data-text-max-width="196.0" x="430.0" y="193.0" text-anchor="middle" class="node-title" font-size="18">Understand</text>
+  <text data-text-role="subtitle" data-full-text="transcript / audio intent" data-text-max-width="196.0" x="430.0" y="215.0" text-anchor="middle" class="node-sub" font-size="12">transcript / audio intent</text>
+  </g>
+  <g id="node-b3" data-graph-role="node" data-node-id="b3" data-semantic-role="double_rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="580,158,840,228">
+  <rect x="580.0" y="158.0" width="260.0" height="70.0" rx="10.0" fill="#faf5ff" stroke="#8b5cf6" stroke-width="2.0"/>
+  <rect x="586.0" y="164.0" width="248.0" height="58.0" rx="7.0" fill="none" stroke="#8b5cf6" stroke-width="1.2" opacity="0.65"/>
+  <text data-text-role="title" data-full-text="Think" data-text-max-width="228.0" x="710.0" y="193.0" text-anchor="middle" class="node-title" font-size="18">Think</text>
+  <text data-text-role="subtitle" data-full-text="frontend short brain" data-text-max-width="228.0" x="710.0" y="215.0" text-anchor="middle" class="node-sub" font-size="12">frontend short brain</text>
+  </g>
+  <g id="node-b4" data-graph-role="node" data-node-id="b4" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="880,158,1100,228">
+  <rect x="880.0" y="158.0" width="220.0" height="70.0" rx="10.0" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Speak" data-text-max-width="196.0" x="990.0" y="193.0" text-anchor="middle" class="node-title" font-size="18">Speak</text>
+  <text data-text-role="subtitle" data-full-text="TTS or realtime out" data-text-max-width="196.0" x="990.0" y="215.0" text-anchor="middle" class="node-sub" font-size="12">TTS or realtime out</text>
+  </g>
+  <g id="node-b5" data-graph-role="node" data-node-id="b5" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="1140,158,1360,228">
+  <rect x="1140.0" y="158.0" width="220.0" height="70.0" rx="10.0" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Remember" data-text-max-width="196.0" x="1250.0" y="193.0" text-anchor="middle" class="node-title" font-size="18">Remember</text>
+  <text data-text-role="subtitle" data-full-text="docs + turn context" data-text-max-width="196.0" x="1250.0" y="215.0" text-anchor="middle" class="node-sub" font-size="12">docs + turn context</text>
+  </g>
+  <g id="node-f1" data-graph-role="node" data-node-id="f1" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="320,388,600,478">
+  <rect x="320.0" y="388.0" width="280.0" height="90.0" rx="10.0" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Answer now" data-text-max-width="256.0" x="460.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">Answer now</text>
+  <text data-text-role="subtitle" data-full-text="greeting, status, short Q" data-text-max-width="256.0" x="460.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">greeting, status, short Q</text>
+  </g>
+  <g id="node-f2" data-graph-role="node" data-node-id="f2" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="640,388,940,478">
+  <rect x="640.0" y="388.0" width="300.0" height="90.0" rx="10.0" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="spawn_thinking" data-text-max-width="276.0" x="790.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">spawn_thinking</text>
+  <text data-text-role="subtitle" data-full-text="files · tools · long jobs" data-text-max-width="276.0" x="790.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">files · tools · long jobs</text>
+  </g>
+  <g id="node-f3" data-graph-role="node" data-node-id="f3" data-semantic-role="rect" data-motion-role="" data-motion-stage="" data-motion-order="" data-parent="" data-deployment-id="" data-topic-id="" data-span-id="" data-station-order="" data-status="" data-start-ms="" data-duration-ms="" data-parent-span="" data-graph-bounds="980,388,1260,478">
+  <rect x="980.0" y="388.0" width="280.0" height="90.0" rx="10.0" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+  <text data-text-role="title" data-full-text="Keep the turn" data-text-max-width="256.0" x="1120.0" y="433.0" text-anchor="middle" class="node-title" font-size="18">Keep the turn</text>
+  <text data-text-role="subtitle" data-full-text="do not stall the mic" data-text-max-width="256.0" x="1120.0" y="455.0" text-anchor="middle" class="node-sub" font-size="12">do not stall the mic</text>
+  </g>
+  <g id="legend" data-graph-role="legend">
+    <rect id="legend-zone" data-graph-role="reserved" data-reserved-kind="legend" x="38" y="576" width="328.64" height="46" rx="10" fill="none" stroke="none"/>
+    <line data-graph-role="decoration" x1="48.0" y1="590.0" x2="78.0" y2="590.0" stroke="#f97316" stroke-width="2.4" marker-end="url(#arrowE)"/>
+    <text data-graph-role="decoration" x="88.0" y="594.0" class="legend">turn data</text>
+    <line data-graph-role="decoration" x1="176.0" y1="590.0" x2="206.0" y2="590.0" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#arrowA)"/>
+    <text data-graph-role="decoration" x="216.0" y="594.0" class="legend">speak</text>
+    <line data-graph-role="decoration" x1="278.8" y1="590.0" x2="308.8" y2="590.0" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#arrowA)"/>
+    <text data-graph-role="decoration" x="318.8" y="594.0" class="legend">fork</text>
+  </g>
+  <g id="footer" data-graph-role="reserved" data-graph-bounds="48,648,804,664">
+  <text x="48.0" y="660.0" class="footnote">Realtime still has these five beats; they are inside one engine. Cascade exposes them as replaceable stages.</text>
+  </g>
+</svg>
