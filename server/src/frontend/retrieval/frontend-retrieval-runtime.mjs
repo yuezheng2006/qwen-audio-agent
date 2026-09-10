@@ -1,7 +1,7 @@
 import {
   normalizeCitation,
   normalizeSearchResponse,
-} from '../../core/citation.mjs'
+} from './citation.mjs'
 import { SafeUrlFetcher } from './safe-url-fetcher.mjs'
 import { validateWebSearchProvider } from './web-search-provider.mjs'
 
