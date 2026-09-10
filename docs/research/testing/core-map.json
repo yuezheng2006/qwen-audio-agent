@@ -67,8 +67,8 @@
     "label": "权限归属与拒绝",
     "unit": [
       {
-        "file": "server/test/session-permission-policy.test.mjs",
-        "test": "keeps automatic permission scoped to one owner and frontend session"
+        "file": "server/test/permission-policy.test.mjs",
+        "test": "keeps task and session grants scoped to one owner and frontend session"
       },
       {
         "file": "server/test/task-authorization.test.mjs",
