@@ -8,7 +8,10 @@ import {
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { chunkMarkdown, scoreChunk } from './chunk-md.mjs'
-import { assertKnowledgeProvider } from './provider.mjs'
+import {
+  assertKnowledgeProvider,
+  KNOWLEDGE_PROVIDER_PROTOCOL_VERSION,
+} from './provider.mjs'
 
 /**
  * Markdown-first local knowledge base.
@@ -117,6 +120,14 @@ export function createLocalKnowledgeProvider({
   const provider = {
     kind: 'local',
     knowledgeDir,
+    describe() {
+      return {
+        protocolVersion: KNOWLEDGE_PROVIDER_PROTOCOL_VERSION,
+        key: 'local-markdown',
+        label: '本机 Markdown 资料库',
+        capabilities: { filters: false, scores: true, citations: false, ingestion: true, management: true },
+      }
+    },
     ingest({ kbId = defaultKbId } = {}) {
       return buildIndex(kbId)
     },
@@ -139,6 +150,21 @@ export function createLocalKnowledgeProvider({
         .filter(hit => hit.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, top)
+    },
+    retrieve(request = {}) {
+      const hits = this.search(request.query, {
+        kbId: request.knowledgeBaseIds?.[0] || defaultKbId,
+        limit: request.topK || 5,
+      })
+      return {
+        results: hits.map(hit => ({
+          id: hit.id,
+          content: hit.content,
+          score: hit.score,
+          source: { id: hit.sourceId, title: hit.title, mimeType: 'text/markdown', locator: hit.heading || hit.relativePath },
+          metadata: { kbId: hit.kbId, relativePath: hit.relativePath },
+        })),
+      }
     },
     listSources({ kbId } = {}) {
       if (kbId) return ensureIndex(kbId).sources
@@ -180,8 +206,10 @@ export function createLocalKnowledgeProvider({
 export function createNoneKnowledgeProvider() {
   return assertKnowledgeProvider({
     kind: 'none',
+    describe: () => ({ protocolVersion: KNOWLEDGE_PROVIDER_PROTOCOL_VERSION, key: 'none', label: '资料库未启用', capabilities: {} }),
     ingest: () => ({ sources: [], chunks: [] }),
     search: () => [],
+    retrieve: () => ({ results: [] }),
     listSources: () => [],
     health: () => ({
       kind: 'none',
