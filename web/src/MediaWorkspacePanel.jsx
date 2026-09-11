@@ -25,7 +25,7 @@ export default function MediaWorkspacePanel({ open }) {
   const [file, setFile] = useState(null)
   const [sourceLanguage, setSourceLanguage] = useState('auto')
   const [targetLanguage, setTargetLanguage] = useState('zh-CN')
-  const [ttsProvider, setTtsProvider] = useState('macos-say')
+  const [ttsProvider, setTtsProvider] = useState('piper')
   const [voiceProfileId, setVoiceProfileId] = useState('system-default')
   const [job, setJob] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -38,7 +38,7 @@ export default function MediaWorkspacePanel({ open }) {
   useEffect(() => () => { if (outputHref.current) URL.revokeObjectURL(outputHref.current) }, [])
   const [outputAttempt, setOutputAttempt] = useState(0)
   const compatibleProfiles = profiles.filter(profile => profile.provider === ttsProvider)
-  const selectedVoiceId = ttsProvider === 'macos-say' ? 'system-default' : compatibleProfiles.some(profile => profile.id === voiceProfileId) ? voiceProfileId : compatibleProfiles[0]?.id || ''
+  const selectedVoiceId = ['macos-say', 'piper'].includes(ttsProvider) ? 'system-default' : compatibleProfiles.some(profile => profile.id === voiceProfileId) ? voiceProfileId : compatibleProfiles[0]?.id || ''
   const taskActive = busy || ['queued', 'running'].includes(job?.status)
 
   useEffect(() => {
@@ -174,14 +174,14 @@ export default function MediaWorkspacePanel({ open }) {
           </label>
           <label className="voice-field"><span>配音声音</span>
             <select value={selectedVoiceId} onChange={event => setVoiceProfileId(event.target.value)}>
-              {ttsProvider === 'macos-say' && <option value="system-default">本机中文系统音色</option>}
-              {ttsProvider !== 'macos-say' && !compatibleProfiles.length && <option value="">暂无匹配音色</option>}
+              {ttsProvider === 'piper' && <option value="system-default">Piper 中文男性音色（本地）</option>}
+              {!['macos-say', 'piper'].includes(ttsProvider) && !compatibleProfiles.length && <option value="">暂无匹配音色</option>}
               {compatibleProfiles.map(profile => <option key={profile.id} value={profile.id}>{friendlyVoiceName(profile)}</option>)}
             </select>
           </label>
           <label className="voice-field"><span>配音引擎</span>
             <select value={ttsProvider} onChange={event => setTtsProvider(event.target.value)}>
-              <option value="macos-say">本机系统语音</option>
+              <option value="piper">Piper 中文男性音色（本地）</option>
               <option value="voicebox">VoiceBox（本地音色）</option>
               <option value="dashscope">Qwen 云端语音</option>
             </select>

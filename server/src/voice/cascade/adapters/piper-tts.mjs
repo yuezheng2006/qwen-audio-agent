@@ -13,7 +13,9 @@ export class PiperSynthesizer {
   }
   async start() {
     this.binary = process.env.PIPER_BIN || join(process.env.QWAUDIO_TTS_VENV || join(process.env.HOME || '', '.config/qwaudio/tts-venv'), 'bin/piper')
-    this.model = this.config.piperModel || process.env.PIPER_MODEL || join(process.env.HOME || '', '.config/qwaudio/piper-voices/en_US-lessac-medium.onnx')
+    // Default to a lightweight Chinese male voice; callers can override with
+    // PIPER_MODEL or tts.piperModel for another language/accent.
+    this.model = this.config.piperModel || process.env.PIPER_MODEL || join(process.env.HOME || '', '.config/qwaudio/piper-voices/zh_CN-chaowen-medium.onnx')
   }
   sendText(text) { const value = String(text || '').trim(); if (!this.aborted && value) this.pending.push(value) }
   async finish() {
