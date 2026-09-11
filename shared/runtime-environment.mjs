@@ -462,6 +462,9 @@ export function loadRuntimeEnvironment({
     piWorkspace,
     acpWorkspace,
     openClawStateDirectory,
+    // Runtime locks/logs are kept separate by desktop launchers when needed.
+    // Keep the legacy name for gateway lease callers.
+    stateDirectory: configDirectory,
     migratedFiles,
     loadedFiles,
     generatedSecret: secret.generated,
