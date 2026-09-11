@@ -136,7 +136,7 @@ export function createDefaultMediaRuntime({
 
   const autoSubs = createAutoSubsTranscriptionAdapter()
   const transcription = { transcribeAligned: options => {
-    if (options.provider && !['configured', 'autosubs'].includes(options.provider)) throw new Error('不支持的转录引擎')
+    if (options.provider && !['configured', 'autosubs', 'faster-whisper', 'firered', 'hojo'].includes(options.provider)) throw new Error('不支持的转录引擎')
     return (options.provider === 'autosubs' ? autoSubs : configuredTranscription).transcribeAligned(options)
   } }
 
