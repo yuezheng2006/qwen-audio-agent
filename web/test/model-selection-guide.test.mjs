@@ -39,6 +39,17 @@ test('voice memory and audiobook workflow do not duplicate speech models', () =>
   }
 })
 
+test('YuE2 is listed as a local singing candidate without being promoted as integrated', () => {
+  const yue = SPEECH_MODEL_CATALOG.find(model => model.id === 'music:yue2-3b')
+  assert(yue)
+  assert.equal(yue.category, 'music')
+  assert.equal(yue.integrated, false)
+  assert.equal(yue.local, true)
+  assert(yue.scenarios.includes('music'))
+  assert.match(yue.deployment, /24GB GPU/)
+  assert.match(yue.limitation, /CC BY-NC 4.0/)
+})
+
 
 test('unified audio models keep one identity across ASR and TTS filters', () => {
   const asr = selectModels(SPEECH_MODEL_CATALOG, { category: 'asr', query: 'GPA-v1.5' })
