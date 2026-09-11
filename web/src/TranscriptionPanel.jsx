@@ -111,7 +111,7 @@ export default function TranscriptionPanel({ open }) {
 
   if (!open) return null
   return <div className="voice-studio-body media-workspace-body lingora-transcription">
-    <div className="transcription-intro"><p>把音视频整理成文稿和字幕。</p><span>选择素材 → 识别 → 校对与导出</span><small className="transcription-source-note">当前支持本地音视频文件；网页视频请先下载后上传。</small></div>
+    <div className="transcription-intro"><p>把音视频整理成文稿和字幕。</p><span>选择素材 → 识别 → 校对与导出</span><small className="transcription-source-note">支持本地音视频文件，也可粘贴 YouTube 链接直接导入。</small></div>
     <div className="transcription-workspace">
     <aside className="transcription-source">
     <h3><FileAudio size={18} /> 转录素材</h3>

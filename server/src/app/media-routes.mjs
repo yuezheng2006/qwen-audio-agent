@@ -28,6 +28,8 @@ export function registerMediaRoutes(app, {
   inspectTranscriptionProvider = inspectAutoSubs,
   maxUploadBytes = 256 * 1024 * 1024,
   ytDlpPath = process.env.YTDLP_BIN || 'yt-dlp',
+  ytDlpBrowser = process.env.YTDLP_COOKIES_BROWSER || 'chrome',
+  ytDlpProxy = process.env.YTDLP_PROXY || process.env.HTTPS_PROXY || process.env.https_proxy || '',
   runYtDlp = runCommand,
 } = {}) {
   const root = resolve(mediaDirectory || resolve(process.cwd(), 'media-assets'))
@@ -71,6 +73,8 @@ export function registerMediaRoutes(app, {
 
   app.post('/api/media/assets/from-url', async (req, res) => {
     const raw = clean(req.body?.url)
+    const startSeconds = Number.isFinite(Number(req.body?.start_seconds)) ? Math.max(0, Number(req.body.start_seconds)) : null
+    const endSeconds = Number.isFinite(Number(req.body?.end_seconds)) ? Math.max(0, Number(req.body.end_seconds)) : null
     let parsed
     try { parsed = new URL(raw) } catch { return res.status(400).json({ error: '请输入有效的视频链接。', error_code: 'media_url_invalid' }) }
     const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
@@ -82,7 +86,14 @@ export function registerMediaRoutes(app, {
     const template = join(targetDir, 'source.%(ext)s')
     try {
       await mkdir(targetDir, { recursive: true })
-      await runYtDlp(ytDlpPath, ['--no-playlist', '--no-part', '--max-filesize', `${maxUploadBytes}`, '-f', 'bestaudio[ext=m4a]/best[ext=mp4]/best', '-o', template, raw], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
+      const downloadArgs = ['--no-playlist', '--no-part', '--max-filesize', `${maxUploadBytes}`, '-f', 'bestaudio[ext=m4a]/best[ext=mp4]/best', '-o', template]
+      if (ytDlpProxy) downloadArgs.push('--proxy', ytDlpProxy)
+      if (startSeconds !== null && endSeconds !== null && endSeconds > startSeconds) downloadArgs.push('--download-sections', `*${startSeconds}-${endSeconds}`)
+      // YouTube may return 403 for anonymous DASH URLs while the desktop browser
+      // can access the same video. Reuse the local browser session when enabled.
+      if (ytDlpBrowser && ytDlpBrowser !== 'none') downloadArgs.push('--cookies-from-browser', ytDlpBrowser)
+      downloadArgs.push(raw)
+      await runYtDlp(ytDlpPath, downloadArgs, { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
       const files = (await import('node:fs/promises')).readdir(targetDir)
       const entries = await files
       const filename = entries.find(name => ALLOWED_EXTENSIONS.has(extname(name).toLowerCase()))
