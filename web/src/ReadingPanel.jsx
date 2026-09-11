@@ -290,6 +290,10 @@ export default function ReadingPanel({
           <strong>三步开始</strong>
           <span><b>1</b> 导入书籍</span><span><b>2</b> 打开书架</span><span><b>3</b> 点击章节右侧“朗读”</span>
         </div>
+        <div className="reading-voice-note" role="status">
+          <span className="reading-voice-note-mark" aria-hidden="true">◉</span>
+          <span><strong>朗读声音</strong><small>跟随“声音库”里设置的默认对话音色；需要更换声音时，先到声音库设置默认音色。</small></span>
+        </div>
         <div className="weread-tabs" role="tablist" aria-label="有声读物功能">
           {TABS.map(([id, label]) => (
             <button

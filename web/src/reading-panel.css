@@ -5,6 +5,11 @@
 .voice-studio-app .reading-howto strong { color: var(--color-text-primary); margin-right: 4px; }
 .voice-studio-app .reading-howto span { display: inline-flex; align-items: center; gap: 7px; }
 .voice-studio-app .reading-howto b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent); font-size: 12px; }
+.voice-studio-app .reading-voice-note { display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; border-left: 3px solid var(--color-accent); border-radius: 0 var(--radius-md) var(--radius-md) 0; background: var(--color-bg-surface); color: var(--color-text-secondary); }
+.voice-studio-app .reading-voice-note-mark { color: var(--color-accent); line-height: 1.4; }
+.voice-studio-app .reading-voice-note span:last-child { display: grid; gap: 3px; min-width: 0; }
+.voice-studio-app .reading-voice-note strong { color: var(--color-text-primary); font-size: var(--font-size-secondary); }
+.voice-studio-app .reading-voice-note small { line-height: 1.55; }
 .voice-studio-app .reading-content > section { display: grid; gap: 14px; min-width: 0; }
 .voice-studio-app .reading-content .hint { margin: 0; color: var(--color-text-secondary); line-height: 1.7; }
 .voice-studio-app .reading-content .weread-tabs { margin: 0; flex-wrap: wrap; }
