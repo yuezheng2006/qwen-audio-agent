@@ -11,6 +11,7 @@
 .lingora-transcription .transcription-intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-4); }
 .lingora-transcription .transcription-intro p { margin: 0; color: var(--color-text-primary); }
 .lingora-transcription .transcription-intro span { font-size: var(--font-size-secondary); color: var(--color-text-tertiary); }
+.lingora-transcription .transcription-source-note { flex-basis: 100%; margin: -8px 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-secondary); }
 .lingora-transcription .transcription-workspace { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .lingora-transcription :is(.transcription-source,.transcription-output) { min-width: 0; }
 .lingora-transcription .transcription-source { padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg-surface); }
