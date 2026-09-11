@@ -25,6 +25,8 @@ export default function TranscriptionPanel({ open }) {
   const [completed, setCompleted] = useState(null)
   const submittedName = useRef('')
   const [file, setFile] = useState(null)
+  const [sourceMode, setSourceMode] = useState('file')
+  const [sourceUrl, setSourceUrl] = useState('')
   const [language, setLanguage] = useState('auto')
   const [job, setJob] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -70,17 +72,17 @@ export default function TranscriptionPanel({ open }) {
 
   const submit = async event => {
     event.preventDefault()
-    if (!file || active) return
+    if ((!file && !(sourceMode === 'url' && sourceUrl.trim())) || active) return
     setBusy(true); setError(''); setJob(null); setCopyNotice('')
     try {
-      const asset = await readJson(await fetch(apiUrl('media/assets'), {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Media-Filename': encodeURIComponent(file.name) }, body: file,
-      }))
+      const asset = sourceMode === 'url'
+        ? await readJson(await fetch(apiUrl('media/assets/from-url'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: sourceUrl.trim() }) }))
+        : await readJson(await fetch(apiUrl('media/assets'), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Media-Filename': encodeURIComponent(file.name) }, body: file }))
       const result = await readJson(await fetch(apiUrl('media/jobs'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'transcribe', source_ref: asset.source_ref, source_language: language, transcription_options: { provider, ...(provider === 'autosubs' ? { model, diarize, allowModelDownload: allowDownload } : {}) } }),
       }))
-      submittedName.current = file.name
+      submittedName.current = asset.filename || file?.name || '在线视频'
       setJob(result.job)
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
@@ -91,7 +93,7 @@ export default function TranscriptionPanel({ open }) {
     if (!/\.(mp4|mov|mkv|webm|avi|mp3|wav|m4a|ogg)$/i.test(next.name)) { setError('请选择支持的视频或音频格式。'); return }
     if (!next.size || next.size > 256 * 1024 * 1024) { setError('请选择非空且不超过 256 MB 的媒体文件。'); return }
     requestEpoch.current += 1
-    setFile(next); setJob(null); setError(''); setCopyNotice('')
+    setFile(next); setSourceMode('file'); setJob(null); setError(''); setCopyNotice('')
   }
   const editedTranscript = { ...completed?.transcript, segments: edits || completed?.transcript?.segments || [] }
   const text = transcriptText(editedTranscript)
@@ -113,16 +115,17 @@ export default function TranscriptionPanel({ open }) {
     <div className="transcription-workspace">
     <aside className="transcription-source">
     <h3><FileAudio size={18} /> 转录素材</h3>
+    <div className="transcription-source-tabs" role="tablist" aria-label="素材来源"><button type="button" role="tab" aria-selected={sourceMode === 'file'} className={sourceMode === 'file' ? 'active' : ''} onClick={() => setSourceMode('file')}>本地文件</button><button type="button" role="tab" aria-selected={sourceMode === 'url'} className={sourceMode === 'url' ? 'active' : ''} onClick={() => setSourceMode('url')}>在线视频</button></div>
     <form className="media-job-form" onSubmit={submit}>
       <fieldset disabled={active} className="media-job-fields-group">
-        <label className={`media-dropzone${dragging ? ' is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); if (!active) setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files?.[0]) }}>
+        {sourceMode === 'file' ? <label className={`media-dropzone${dragging ? ' is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); if (!active) setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files?.[0]) }}>
           <Upload size={24} aria-hidden="true" />
           <input type="file" aria-label="选择转录媒体" accept=".mp4,.mov,.mkv,.webm,.avi,.mp3,.wav,.m4a,.ogg" onChange={event => {
             chooseFile(event.target.files?.[0]); event.target.value = ''
           }} />
           <span>{file?.name || '点击选择，或拖入音视频'}</span>
           <small>{file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · 点击更换素材` : 'MP3、WAV、M4A、MP4 等 · 最大 256 MB'}</small>
-        </label>
+        </label> : <label className="voice-field"><span>YouTube 视频链接</span><input type="url" value={sourceUrl} onChange={event => { setSourceUrl(event.target.value); setJob(null); setError('') }} placeholder="https://www.youtube.com/watch?v=…" /><small>客户端使用 yt-dlp 下载后自动交给 FFmpeg；不支持播放列表。</small></label>}
         {file && <button type="button" className="studio-quiet-button transcription-remove" onClick={() => { requestEpoch.current += 1; setFile(null); setJob(null); setError(''); setCopyNotice('') }}><X size={16} />移除素材</button>}
         <label className="voice-field"><span>识别语言</span><select value={language} onChange={event => setLanguage(event.target.value)}><option value="auto">自动识别</option><option value="zh-CN">中文</option><option value="en">英语</option></select></label>
         <details className="transcription-advanced"><summary>高级扩展（可选）{provider === 'autosubs' ? ' · 已选择 AutoSubs' : ''}</summary><p>常规转录不需要安装扩展。只有明确选择后才使用以下独立程序。</p><label className="voice-field"><span>转录引擎</span><select aria-label="转录引擎" value={provider} onChange={event => setProvider(event.target.value)}><option value="configured">当前配置的识别服务</option><option value="autosubs">AutoSubs · 本地字幕</option></select></label>
@@ -130,7 +133,7 @@ export default function TranscriptionPanel({ open }) {
         </details>
       </fieldset>
       <div className="transcription-submit"><p>{!file ? '先添加一份音视频素材' : active ? '任务处理中，结果会自动更新' : '准备就绪，开始识别这份素材'}</p>
-      <button type="submit" className="voice-primary-btn" disabled={active || !file || (provider === 'autosubs' && (!availability?.installed || !allowDownload || !model.trim()))}>{busy ? '提交中…' : active ? '正在转录…' : '开始转录'}</button></div>
+      <button type="submit" className="voice-primary-btn" disabled={active || (sourceMode === 'file' ? !file : !sourceUrl.trim()) || (provider === 'autosubs' && (!availability?.installed || !allowDownload || !model.trim()))}>{busy ? '提交中…' : active ? '正在转录…' : sourceMode === 'url' ? '下载并开始转录' : '开始转录'}</button></div>
     </form>
     <p className="transcription-privacy">文件提交到当前服务处理。使用在线识别时，需要先配置对应服务。</p>
     </aside>

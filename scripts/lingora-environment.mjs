@@ -98,6 +98,8 @@ export function environmentStatus() {
     localSpeech: say,
     ffmpeg: works(executable('ffmpeg'), ['-version']),
     ffprobe: works(executable('ffprobe'), ['-version']),
+    ytDlp: works(executable('yt-dlp'), ['--version']),
+    python: works(executable(process.platform === 'win32' ? 'python.exe' : 'python3'), ['--version']),
     ...savedDesktopSettings(),
   }
 }

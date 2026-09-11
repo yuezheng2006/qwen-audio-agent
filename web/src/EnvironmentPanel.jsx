@@ -45,6 +45,7 @@ export default function EnvironmentPanel({ environment, onEnvironmentChange, onR
           ['运行时与服务依赖', environment?.runtimeReady, '随安装包提供，无需自行安装 Node.js'],
           ['中文系统朗读', environment?.localSpeech, '需已安装 macOS 中文音色，无需密钥，音频在本机生成'],
           ['音视频处理', environment?.ffmpeg && environment?.ffprobe, '内置 FFmpeg 与媒体检查工具'],
+          ['在线视频导入', environment?.ytDlp && environment?.python, '使用 yt-dlp 下载 YouTube 媒体，再交给 FFmpeg 转录；仅在桌面客户端启用'],
         ].map(([label, ready, detail]) => <div className="environment-check" key={label}><div><strong>{label}</strong><small>{detail}</small></div><span className={`catalogue-badge${ready ? ' available' : ''}`}>{!native || !environment ? '未检查' : ready ? '已就绪' : '未就绪'}</span></div>)}
       </div>
       <p className="environment-note">系统音色在「工作室」选择，录音与裁剪在「克隆」使用。神经网络声音克隆、语音识别与翻译还需要对应模型或语音服务，不会自动使用云端账户。</p>

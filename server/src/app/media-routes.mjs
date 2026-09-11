@@ -1,11 +1,14 @@
 import { mkdir, writeFile, stat } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { inspectAutoSubs } from '../media/autosubs-transcription.mjs'
 
 const ALLOWED_EXTENSIONS = new Set([
   '.mp4', '.mov', '.mkv', '.webm', '.avi', '.mp3', '.wav', '.m4a', '.ogg',
 ])
+const runCommand = promisify(execFile)
 
 function clean(value) {
   return String(value || '').trim()
@@ -24,6 +27,8 @@ export function registerMediaRoutes(app, {
   outputDirectory,
   inspectTranscriptionProvider = inspectAutoSubs,
   maxUploadBytes = 256 * 1024 * 1024,
+  ytDlpPath = process.env.YTDLP_BIN || 'yt-dlp',
+  runYtDlp = runCommand,
 } = {}) {
   const root = resolve(mediaDirectory || resolve(process.cwd(), 'media-assets'))
   const outputRoot = resolve(outputDirectory || resolve(process.cwd(), 'media-output'))
@@ -62,6 +67,35 @@ export function registerMediaRoutes(app, {
       bytes: req.body.length,
       source_ref: filePath,
     })
+  })
+
+  app.post('/api/media/assets/from-url', async (req, res) => {
+    const raw = clean(req.body?.url)
+    let parsed
+    try { parsed = new URL(raw) } catch { return res.status(400).json({ error: '请输入有效的视频链接。', error_code: 'media_url_invalid' }) }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
+    if (!['youtube.com', 'm.youtube.com', 'youtu.be'].includes(host)) {
+      return res.status(400).json({ error: '当前仅支持 YouTube 视频链接。', error_code: 'media_url_host_unsupported' })
+    }
+    const assetId = `asset_${randomUUID().replaceAll('-', '')}`
+    const targetDir = join(root, assetId)
+    const template = join(targetDir, 'source.%(ext)s')
+    try {
+      await mkdir(targetDir, { recursive: true })
+      await runYtDlp(ytDlpPath, ['--no-playlist', '--no-part', '--max-filesize', `${maxUploadBytes}`, '-f', 'bestaudio[ext=m4a]/best[ext=mp4]/best', '-o', template, raw], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 })
+      const files = (await import('node:fs/promises')).readdir(targetDir)
+      const entries = await files
+      const filename = entries.find(name => ALLOWED_EXTENSIONS.has(extname(name).toLowerCase()))
+      if (!filename) throw new Error('下载结果不是支持的音视频格式')
+      const sourceRef = join(targetDir, filename)
+      const details = await stat(sourceRef)
+      if (!details.isFile() || details.size === 0 || details.size > maxUploadBytes) throw new Error('下载的媒体文件大小不符合限制')
+      return res.status(201).json({ status: 'ok', asset_id: assetId, filename, bytes: details.size, source_ref: sourceRef, source_url: raw })
+    } catch (error) {
+      await (await import('node:fs/promises')).rm(targetDir, { recursive: true, force: true }).catch(() => {})
+      const detail = String(error?.stderr || error?.message || '').slice(0, 240)
+      return res.status(error?.code === 'ENOENT' ? 503 : 502).json({ error: error?.code === 'ENOENT' ? '未找到 yt-dlp，请在设置中检查本机环境。' : `视频下载失败：${detail}`, error_code: error?.code === 'ENOENT' ? 'yt_dlp_missing' : 'media_url_download_failed' })
+    }
   })
 
   app.post('/api/media/jobs', async (req, res) => {
