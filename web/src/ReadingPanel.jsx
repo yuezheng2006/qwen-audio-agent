@@ -11,8 +11,8 @@ import { apiUrl } from './app-paths.js'
 import { isNativeClient } from './desktop-bridge.js'
 
 const TABS = [
-  ['shelf', '书架'],
-  ['import', '导入'],
+  ['shelf', '我的书架'],
+  ['import', '导入书籍'],
   ['weread', '微信读书'],
 ]
 
@@ -283,9 +283,13 @@ export default function ReadingPanel({
           </button>
         </header>}
         <div className="reading-intro"><h2>有声读物</h2><p className="hint">
-          选择书籍与章节，朗读后下载本章音频
+          把书放进书架，选择章节开始朗读；生成后可在线播放或下载
           {voiceSessionActive ? ' · 语音会话已开，可被打断' : ' · 无需开麦也可听'}
         </p></div>
+        <div className="reading-howto" role="note">
+          <strong>三步开始</strong>
+          <span><b>1</b> 导入书籍</span><span><b>2</b> 打开书架</span><span><b>3</b> 点击章节右侧“朗读”</span>
+        </div>
         <div className="weread-tabs" role="tablist" aria-label="有声读物功能">
           {TABS.map(([id, label]) => (
             <button
@@ -364,7 +368,7 @@ export default function ReadingPanel({
               </>
             )}
             {!shelves.length && (
-              <div className="empty-memories"><h3>从第一本书开始</h3><p>粘贴长文或选择文件，导入后检查章节再朗读。</p><button type="button" className="voice-primary-btn" onClick={() => setTab('import')}>导入第一本书</button></div>
+              <div className="empty-memories"><h3>书架还是空的</h3><p>先导入一篇文章或一本短书，系统会按章节整理，之后每章都能单独朗读和下载。</p><button type="button" className="voice-primary-btn" onClick={() => setTab('import')}>开始导入</button></div>
             )}
             <div className="reading-player" hidden={!speaking && !audioDownload}><audio
               ref={audioRef}
@@ -387,7 +391,7 @@ export default function ReadingPanel({
         )}
 
         {tab === 'import' && (
-          <section className="reading-import"><h3>导入内容</h3><p className="hint">粘贴正文或选择本地文件。导入完成后回到书架，检查章节再开始朗读。</p>
+          <section className="reading-import"><h3>导入书籍</h3><p className="hint">选择一种方式即可：粘贴正文、选择本地文件，或填写网页链接。导入完成后会自动出现在“我的书架”。</p>
             <label className="voice-field">
               <span>标题（可选）</span>
               <input
