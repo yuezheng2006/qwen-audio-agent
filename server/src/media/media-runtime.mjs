@@ -173,7 +173,7 @@ export function createDefaultMediaRuntime({
       const profileResult = voiceStudioService?.list(ownerId)
       const profiles = [...(profileResult?.profiles || []), ...(ownerId === 'user_personal' ? voiceStudioService?.list('local')?.profiles || [] : [])]
       const profile = profiles.find(item => item.id === voiceProfileId)
-      const nativeDefault = voiceProfileId === 'system-default' && (!ttsProvider || ['macos-say', 'piper'].includes(ttsProvider))
+      const nativeDefault = voiceProfileId === 'system-default' && (!ttsProvider || ttsProvider === 'piper')
       if (!nativeDefault && !profile) throw new Error('所选声音不存在，请刷新声音库')
       if (profile && !['ready', 'confirmed'].includes(profile.status)) throw new Error('所选音色尚未就绪，请先完成创建或审核')
       if (profile && ttsProvider && ttsProvider !== profile.provider) throw new Error('所选音色与配音引擎不匹配')
