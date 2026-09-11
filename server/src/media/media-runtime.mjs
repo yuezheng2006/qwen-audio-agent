@@ -1,5 +1,5 @@
 import { createAutoSubsTranscriptionAdapter } from './autosubs-transcription.mjs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createMediaFfmpegAdapter } from './media-ffmpeg.mjs'
@@ -95,9 +95,22 @@ export function createDefaultMediaRuntime({
   const audioCompose = createMediaAudioComposeAdapter({ runCommand: commandRunner })
   const remux = createMediaRemuxAdapter({ runCommand: commandRunner })
 
+  const transcribeWithMlxWhisper = async ({ audioRef, language = 'auto', signal, model }) => {
+    const tempDir = await mkdtemp('/tmp/lingora-mlx-')
+    try {
+      const args = ['--model', model || process.env.MLX_WHISPER_MODEL || 'mlx-community/whisper-tiny', '--output-format', 'json', '--output-dir', tempDir, '--verbose', 'False']
+      if (language && language !== 'auto') args.push('--language', language === 'zh-CN' ? 'zh' : language)
+      args.push(audioRef)
+      await commandRunner(process.env.MLX_WHISPER_BIN || 'mlx_whisper', args, { timeout: 30 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, signal })
+      const payload = JSON.parse(await readFile(`${tempDir}/${audioRef.split('/').pop().replace(/\.[^.]+$/, '')}.json`, 'utf8'))
+      return { language: clean(language, 'auto'), segments: (payload.segments || []).map((item, index) => ({ id: `mlx_${index + 1}`, start: item.start, end: item.end, text: item.text })) }
+    } finally { await rm(tempDir, { recursive: true, force: true }).catch(() => {}) }
+  }
+
   const configuredTranscription = createAlignedTranscriptionAdapter({
     provider: cascade.stt.provider,
-    transcribe: async ({ audioRef, language, signal }) => {
+    transcribe: async ({ audioRef, language, signal, provider, model }) => {
+      if (provider === 'mlx-whisper') return transcribeWithMlxWhisper({ audioRef, language, signal, model })
       signal?.throwIfAborted()
       const wav = await readFile(audioRef, { signal })
       signal?.throwIfAborted()
@@ -136,7 +149,7 @@ export function createDefaultMediaRuntime({
 
   const autoSubs = createAutoSubsTranscriptionAdapter()
   const transcription = { transcribeAligned: options => {
-    if (options.provider && !['configured', 'autosubs', 'faster-whisper', 'firered', 'hojo'].includes(options.provider)) throw new Error('不支持的转录引擎')
+    if (options.provider && !['configured', 'autosubs', 'mlx-whisper', 'faster-whisper', 'firered', 'hojo'].includes(options.provider)) throw new Error('不支持的转录引擎')
     return (options.provider === 'autosubs' ? autoSubs : configuredTranscription).transcribeAligned(options)
   } }
 
@@ -160,7 +173,7 @@ export function createDefaultMediaRuntime({
       const profileResult = voiceStudioService?.list(ownerId)
       const profiles = [...(profileResult?.profiles || []), ...(ownerId === 'user_personal' ? voiceStudioService?.list('local')?.profiles || [] : [])]
       const profile = profiles.find(item => item.id === voiceProfileId)
-      const nativeDefault = voiceProfileId === 'system-default' && ttsProvider === 'macos-say'
+      const nativeDefault = voiceProfileId === 'system-default' && (!ttsProvider || ttsProvider === 'macos-say')
       if (!nativeDefault && !profile) throw new Error('所选声音不存在，请刷新声音库')
       if (profile && !['ready', 'confirmed'].includes(profile.status)) throw new Error('所选音色尚未就绪，请先完成创建或审核')
       if (profile && ttsProvider && ttsProvider !== profile.provider) throw new Error('所选音色与配音引擎不匹配')
@@ -171,7 +184,7 @@ export function createDefaultMediaRuntime({
         ...cascade,
         tts: {
           ...cascade.tts,
-          provider: clean(ttsProvider, profile?.provider || cascade.tts.provider),
+          provider: nativeDefault ? 'macos-say' : clean(ttsProvider, profile?.provider || cascade.tts.provider),
           model: clean(ttsModel, profile?.targetModel || profile?.target_model || cascade.tts.model),
           voice: clean(ttsVoice, voice),
         },

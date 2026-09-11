@@ -30,7 +30,7 @@ export function createAlignedTranscriptionAdapter({
 } = {}) {
   if (typeof transcribe !== 'function') throw new TypeError('transcribe function is required')
   return {
-    async transcribeAligned({ audioRef, language = 'auto', ...options } = {}) {
+    async transcribeAligned({ audioRef, language = 'auto', provider: requestedProvider, ...options } = {}) {
       const source = clean(audioRef)
       if (!source) throw new TypeError('audioRef is required')
       const result = await transcribe({ audioRef: source, language, ...options })
@@ -40,7 +40,7 @@ export function createAlignedTranscriptionAdapter({
       return {
         artifactId: 'transcript_aligned',
         kind: 'speech.transcript.aligned',
-        provider,
+        provider: requestedProvider || provider,
         language: clean(result?.language, language),
         segments,
       }
