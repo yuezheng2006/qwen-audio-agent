@@ -958,6 +958,7 @@ export default function App() {
           ? 'muted'
           : voiceEnabled ? 'starting' : 'off'
 
+  const readVoiceSamples = voice.readAudioSamples
   useEffect(() => {
     if (!voiceEnabled) {
       setInputHearing(false)
@@ -965,13 +966,13 @@ export default function App() {
     }
     let last = false
     const timer = setInterval(() => {
-      const hearing = hearingFromRms(sampleRms(voice.readAudioSamples?.('input')))
+      const hearing = hearingFromRms(sampleRms(readVoiceSamples?.('input')))
       if (hearing === last) return
       last = hearing
       setInputHearing(hearing)
     }, 32)
     return () => clearInterval(timer)
-  }, [voiceEnabled, voice.readAudioSamples])
+  }, [voiceEnabled, readVoiceSamples])
   const authorizationTask = agentTasks.find(
     task => task.authorization?.status === 'pending',
   )
@@ -1534,7 +1535,7 @@ export default function App() {
       <div className="topbar-meta">
         <div className="brand" title={nativeClient ? '桌面客户端' : '网页客户端'}><LingoraMark compact /><div className="brand-copy"><span className="brand-name">聆界 <em>Lingora</em></span><small>听见你，也替你行动</small></div></div>
 
-        {!desktopOrbMode ? <ConversationHeaderControls refreshKey={voiceSelectionRevision} providers={realtimeProviders} selected={realtimeProvider} runtime={runtimeSnapshot} model={modelStatus} backend={backend} gatewayReady={healthValidated} providerNotice={providerNotice} onSelectProvider={selectRealtimeProvider} onOpenVoices={() => { setStudioInitialView('gallery'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }} onOpenCatalogue={() => { setStudioInitialView('catalogue'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }} /> : <>
+        {!desktopOrbMode && !showVoiceStudio && !showDomainLibrary && !showSettings ? <ConversationHeaderControls refreshKey={voiceSelectionRevision} providers={realtimeProviders} selected={realtimeProvider} runtime={runtimeSnapshot} model={modelStatus} backend={backend} gatewayReady={healthValidated} providerNotice={providerNotice} onSelectProvider={selectRealtimeProvider} onOpenVoices={() => { setStudioInitialView('gallery'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }} onOpenCatalogue={() => { setStudioInitialView('catalogue'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }} /> : <>
         <a
           className="backend"
           href={backend.url || undefined}
@@ -1728,7 +1729,7 @@ export default function App() {
         onConversationVoiceSelected={() => { selectRealtimeProvider('cascade'); setVoiceSelectionRevision(value => value + 1) }}
       />
       <div className="conversation-canvas">
-      <ConversationAudioPanel status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} onAction={() => {
+      <ConversationAudioPanel avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} onAction={() => {
         if (conversation.retry) voice.retryConnection()
         else if (conversation.phase === 'speaking') voice.interrupt()
         else if (voiceEnabled || waitingForVoice) disableVoice()

@@ -905,6 +905,20 @@ function StudioWorkbench({ open, nativeEnvironment, runtime, nativeGatewayReady,
     }
   }
 
+  const downloadGeneratedAudio = async (url, id) => {
+    try {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`下载失败（${response.status}）`)
+      const blob = await response.blob()
+      const href = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = href
+      link.download = `聆界-${id}.wav`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(href), 1000)
+    } catch (error) { setError(error.message || '下载失败，请重试。') }
+  }
+
   return (
     <div className="studio-workbench" ref={workbenchRef}>
       <aside className="studio-voices-panel">
@@ -990,7 +1004,7 @@ function StudioWorkbench({ open, nativeEnvironment, runtime, nativeGatewayReady,
           {[['all', '全部'], ['saved', '已收藏']].map(([filter, label]) => <button type="button" key={filter} aria-pressed={historyFilter === filter} className={historyFilter === filter ? 'active' : ''} onClick={() => setHistoryFilter(filter)}>{label}</button>)}
         </div>
         {!history.filter(item => historyFilter !== 'saved' || item.saved).length ? <div className="studio-history-empty">{historyFilter === 'saved' ? '还没有收藏，生成后可点击「收藏」保留标记。' : '生成的音频会显示在这里，可试听、下载和收藏。本次打开期间保留。'}</div> : (
-          <div className="studio-history-list">{history.filter(item => historyFilter !== 'saved' || item.saved).map(item => <article key={item.id} className="studio-history-item"><div><strong>{item.voice}</strong><small>{item.createdAt}</small></div><p>{item.text}</p><WaveformPlayer src={item.url} open={open} label="生成结果" /><div className="studio-result-actions"><a href={item.url} download={`聆界-${item.id}.wav`}>下载音频</a><button type="button" aria-pressed={Boolean(item.saved)} onClick={() => setHistory(current => current.map(entry => entry.id === item.id ? { ...entry, saved: !entry.saved } : entry))}>{item.saved ? '取消收藏' : '收藏'}</button></div></article>)}</div>
+          <div className="studio-history-list">{history.filter(item => historyFilter !== 'saved' || item.saved).map(item => <article key={item.id} className="studio-history-item"><div><strong>{item.voice}</strong><small>{item.createdAt}</small></div><p>{item.text}</p><WaveformPlayer src={item.url} open={open} label="生成结果" /><div className="studio-result-actions"><button type="button" onClick={() => downloadGeneratedAudio(item.url, item.id)}>下载音频</button><button type="button" aria-pressed={Boolean(item.saved)} onClick={() => setHistory(current => current.map(entry => entry.id === item.id ? { ...entry, saved: !entry.saved } : entry))}>{item.saved ? '取消收藏' : '收藏'}</button></div></article>)}</div>
         )}
       </details>
     </div>
