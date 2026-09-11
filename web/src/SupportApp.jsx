@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import useRealtimeVoice from './useRealtimeVoice.js'
+import useRealtimeVoice from './realtime/useRealtimeVoice.js'
 import { requestedSessionId } from './session.js'
 import {
   SUPPORT_DEMO_EXAMPLES,

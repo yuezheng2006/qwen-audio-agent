@@ -4,11 +4,11 @@ import {
   createInputFilePart,
   inputPartLabel,
   withAttachmentAnchors,
-} from '../../shared/input-parts.mjs'
-import { t } from './i18n.js'
+} from '../../../shared/input-parts.mjs'
+import { t } from '../i18n.js'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Plus } from 'lucide-react'
-import LocalResourcesPanel, { resourceRequest } from './LocalResourcesPanel.jsx'
+import LocalResourcesPanel, { resourceRequest } from '../LocalResourcesPanel.jsx'
 
 function filePart(file, index, sourceType = 'file') {
   return new Promise((resolve, reject) => {
