@@ -8,6 +8,7 @@ import { createMinimaxSynthesizer } from './minimax-tts.mjs'
 import { createVoiceBoxSynthesizer } from './voicebox-tts.mjs'
 import { createMacOsSaySynthesizer } from './macos-say-tts.mjs'
 import { createLocalHttpTtsSynthesizer } from './local-http-tts.mjs'
+import { createPiperSynthesizer } from './piper-tts.mjs'
 
 // Streaming TTS adapter contract: one synthesizer per response.
 //
@@ -127,6 +128,7 @@ export const TTS_PROVIDERS = {
       defaultBaseUrl: 'http://127.0.0.1:8788',
     })
   ),
+  piper: (cascadeConfig, handlers) => createPiperSynthesizer(cascadeConfig, handlers),
 }
 
 export function listTtsProviders() {
