@@ -68,6 +68,10 @@ function parseTranslation(text, count) {
   }
   const segments = Array.isArray(parsed) ? parsed : (parsed.segments || parsed.translations || parsed.results)
   if (!Array.isArray(segments) && count === 1 && typeof parsed === 'string') return [parsed]
+  if (count === 1 && Array.isArray(segments) && segments.length) {
+    const first = segments[0]
+    return [typeof first === 'string' ? first : first.targetText || first.text || first.translation || '']
+  }
   if (!Array.isArray(segments) || segments.length !== count) throw new Error('翻译结果分段数量不匹配')
   return segments.map(item => typeof item === 'string' ? item : item.targetText)
 }
