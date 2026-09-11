@@ -77,7 +77,13 @@ class DashScopeRecognizer {
   }
 
   sendAudio(buffer) {
-    this.task.sendAudio(buffer)
+    // DashScope's duplex ASR expects short PCM frames. Sending a whole
+    // recording as one WebSocket frame can make the task close before the
+    // final result arrives (especially for downloaded video clips).
+    const frameBytes = 3_200 // 100 ms of 16 kHz mono PCM16
+    for (let offset = 0; offset < buffer.length; offset += frameBytes) {
+      this.task.sendAudio(buffer.subarray(offset, Math.min(offset + frameBytes, buffer.length)))
+    }
   }
 
   async finish({ timeoutMs = 5000 } = {}) {

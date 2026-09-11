@@ -59,8 +59,15 @@ function readWav(wav) {
 
 function parseTranslation(text, count) {
   const value = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim()
-  const parsed = JSON.parse(value)
-  const segments = Array.isArray(parsed) ? parsed : parsed.segments
+  let parsed
+  try { parsed = JSON.parse(value) } catch {
+    // A single subtitle is often returned as plain text despite the JSON
+    // instruction. Keeping that segment preserves the media pipeline.
+    if (count === 1 && value) return [value]
+    throw new Error('翻译结果不是有效 JSON')
+  }
+  const segments = Array.isArray(parsed) ? parsed : (parsed.segments || parsed.translations || parsed.results)
+  if (!Array.isArray(segments) && count === 1 && typeof parsed === 'string') return [parsed]
   if (!Array.isArray(segments) || segments.length !== count) throw new Error('翻译结果分段数量不匹配')
   return segments.map(item => typeof item === 'string' ? item : item.targetText)
 }
