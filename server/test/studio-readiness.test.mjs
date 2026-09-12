@@ -30,6 +30,20 @@ test('OmniVoice readiness is explicit local sidecar configuration', () => {
   assert.match(items[1].detail, /Worker/)
 })
 
+test('studio readiness preflights OmniVoice CLI without loading model weights', async () => {
+  const calls = []
+  const result = await studioReadiness({
+    env: { OMNIVOICE_BIN: '/opt/omnivoice-infer' },
+    config: { cascade: { stt: { provider: 'dashscope', apiKey: 'key', model: 'asr' }, tts: { provider: 'omnivoice', model: 'k2-fsa/OmniVoice' } } },
+    run: async (command, args) => { calls.push([command, args]); return { stdout: 'omnivoice-infer help' } },
+    checkSinging: async () => ({ providers: [] }),
+  })
+  const item = result.items.find(entry => entry.id === 'tts')
+  assert.equal(item.status, 'ready')
+  assert.match(item.detail, /CLI 检查通过/)
+  assert.deepEqual(calls.filter(([command]) => command === '/opt/omnivoice-infer'), [['/opt/omnivoice-infer', ['--help']]])
+})
+
 test('readiness HTTP reports missing and failed checks without running inference or leaking process errors', async t => {
   const app = express()
   registerStudioReadinessRoutes(app, { config: {}, env: {}, run: async command => { const error = new Error('private-process-content'); error.code = command === 'ffmpeg' ? 'ENOENT' : 'ETIMEDOUT'; throw error } })

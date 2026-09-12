@@ -43,6 +43,24 @@ export async function studioReadiness({ config = {}, env = process.env, run = ex
     } catch (error) { return item(command, command === 'ffmpeg' ? '音视频处理程序' : '媒体信息检查程序', error.code === 'ENOENT' ? 'missing' : 'unverified', error.code === 'ENOENT' ? '未找到程序，请检查桌面运行包或本机 PATH。' : '程序无法完成版本检查，可能未安装完整或启动超时。', { location: 'local' }) }
   }))
   const speech = speechReadiness(config)
+  if (config.cascade?.tts?.provider === 'omnivoice') {
+    const tts = config.cascade.tts
+    const binary = env.OMNIVOICE_BIN || 'omnivoice-infer'
+    if (!tts.model) {
+      speech[1] = item('tts', '当前语音合成', 'missing', 'OmniVoice 未配置模型名称；不会下载或加载模型权重。', { provider: 'omnivoice', location: 'local' })
+    } else {
+      try {
+        await run(binary, ['--help'], { timeout: 3000, maxBuffer: 65536 })
+        speech[1] = item('tts', '当前语音合成', 'ready', 'OmniVoice CLI 检查通过；模型权重未加载，首次生成前仍需完成本地 Worker 烟测。', { provider: 'omnivoice', location: 'local' })
+      } catch (error) {
+        const status = error?.code === 'ENOENT' ? 'missing' : 'unverified'
+        const detail = status === 'missing'
+          ? `未找到 OmniVoice CLI（${binary}），不会自动下载大模型。`
+          : 'OmniVoice CLI 无法完成预检，可能需要检查 Python 环境或执行权限。'
+        speech[1] = item('tts', '当前语音合成', status, detail, { provider: 'omnivoice', location: 'local' })
+      }
+    }
+  }
   const studio = studioTtsConfig(config)
   speech.push(item('studio-tts', '故事与有声读物合成', studio.apiKey ? 'configured' : 'missing', studio.apiKey ? '通义语音凭据已配置；与对话音色服务独立，尚未验证账户、音色权限及实际合成。' : '故事与长文合成目前需要通义语音密钥及可用音色，其他对话语音服务的密钥不能替代。', { provider: 'dashscope', location: 'cloud' }))
   if (config.cascade?.tts?.provider === 'macos-say') {
