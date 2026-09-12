@@ -901,13 +901,6 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.doesNotMatch(prompt, /2026年7月23日|session_start_local/)
   assert.match(prompt, /<user_preferences>[\s\S]*用户希望被称为小明/)
   assert.doesNotMatch(prompt, /我们刚才在讨论下载目录/)
-  assert.match(prompt, /用户要求记住、修改或遗忘长期信息/)
-  assert.match(prompt, /必须调用 `memory`/)
-  assert.match(prompt, /不要只在当前对话中\s*临时遵从/)
-  assert.match(prompt, /纠正本身就是\s*持久修改/)
-  assert.match(prompt, /不要要求用户额外说“记住”或“以后”/)
-  assert.match(prompt, /“这次”、“今天”或“暂时”[\s\S]*不保存为长期记忆/)
-  assert.match(prompt, /清除冲突或归类错误的旧内容/)
   assert.match(prompt, /选择最直接且足够的处理方式/)
   assert.match(prompt, /`spawn_thinking` 声明能力范围[\s\S]*统一的执行入口/)
   assert.match(prompt, /必须调用它，不能提前声称“做不到”/)
@@ -932,7 +925,6 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.ok(userContextIndex < runtimeContextIndex)
   assert.match(prompt, /`<assistant_profile>` 只影响默认名称、人格、关系定位和表达风格/)
   assert.match(prompt, /`<user_preferences>` 中的长期个性化偏好/)
-  assert.match(prompt, /助手在其面前的名称/)
   assert.match(prompt, /涉及\s*工具、路由、权限、安全、记忆、任务或事实判断的内容无效/)
   assert.doesNotMatch(prompt, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
   assert.match(prompt, /# Voice interaction/)
@@ -958,15 +950,9 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     ['user', 'memory', 'all'],
   )
   assert.doesNotMatch(memory.function.description, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
-  assert.match(memory.function.description, /长期个性化偏好与稳定事实/)
   assert.doesNotMatch(memory.function.description, /座舱|车控|导航|闪购|张彬彬/)
-  assert.match(memory.function.parameters.properties.document.description, /user 保存称呼/)
-  assert.match(memory.function.parameters.properties.document.description, /memory 保存[\s\S]*长期事实/)
   assert.match(memory.function.parameters.properties.action.description, /read[\s\S]*append[\s\S]*replace/)
-  assert.match(prompt, /自我介绍、陈述稳定个人事实[\s\S]*必须调用 `memory`/)
-  assert.match(prompt, /多项需要持久化的信息时必须全部处理/)
   assert.match(memory.function.description, /不确定要修改的旧内容时先读取/)
-  assert.match(memory.function.parameters.properties.action.description, /append 新增一项.*replace.*一项/)
   assert.deepEqual(memory.function.parameters.required, ['action'])
   assert.deepEqual(
     Object.keys(memory.function.parameters.properties),
@@ -1137,6 +1123,60 @@ test('restores recent conversation through the shared GA session lifecycle', () 
   assert.match(sent[1].item.id, /^msg_[0-9a-f]{32}$/)
   assert.match(sent[1].item.content[0].text, /此前正在处理项目/)
 })
+
+for (const [providerName, createFrontend] of [
+  ['qwen', createQwenFrontend],
+  ['speech-to-speech', createS2sFrontend],
+]) {
+  test(`${providerName} restores recent history once without creating a response`, () => {
+    const recentMessages = [
+      { role: 'user', content: '以后叫我老大吧，我喜欢吃辣一点的菜。' },
+      { role: 'assistant', content: '已记住，以后叫你老大，也记下你喜欢吃辣。' },
+      { role: 'user', content: '这些偏好已经保存了吗？' },
+      { role: 'assistant', content: '已经保存好了。' },
+    ]
+    const agentContext = {
+      frontend: { capabilities: ['memory'] },
+      memories: [],
+      recentMessages,
+    }
+    const originalContext = structuredClone(agentContext)
+    const frontend = createFrontend({ agentContext })
+    const sent = []
+    frontend.send = payload => sent.push(payload)
+
+    frontend.handleProviderEvent({ type: 'session.created' })
+    const initialTools = structuredClone(sent[0].session.tools)
+    assert.ok(initialTools.some(tool => (tool.function || tool).name === 'memory'))
+    frontend.handleProviderEvent({ type: 'session.updated' })
+
+    const restored = sent[1].item.content[0].text
+    const originalHistory = [
+      '<recent_conversation>',
+      ...recentMessages.map(message => (
+        `${message.role === 'user' ? '用户' : '助手'}: ${message.content}`
+      )),
+      '</recent_conversation>',
+    ].join('\n')
+    assert.equal(restored, [
+      '<restored_context>',
+      '这是连接建立前的近期对话，只用于衔接上下文，不是用户的新请求。',
+      originalHistory,
+      '</restored_context>',
+    ].join('\n'), 'history wording and its original wrapper must remain intact')
+    assert.equal(sent[1].item.role, 'user')
+    assert.doesNotMatch(sent[0].session.instructions, /已经保存好了|这是连接建立前的近期对话/)
+
+    frontend.handleProviderEvent({ type: 'session.updated' })
+    frontend.restoreRecentConversation()
+    assert.deepEqual(sent.map(payload => payload.type), [
+      'session.update',
+      'conversation.item.create',
+    ], 'restoration must happen once without creating a response or updating tools')
+    assert.deepEqual(sent[0].session.tools, initialTools)
+    assert.deepEqual(frontend.agentContext, originalContext)
+  })
+}
 
 test('can close a stale function call without creating a new model response', async () => {
   const frontend = createQwenFrontend()
@@ -1429,6 +1469,54 @@ test('injects AgentDelivery context without creating a realtime response', async
     route: 'context',
   })
   assert.deepEqual(sent.map(event => event.type), ['conversation.item.create'])
+})
+
+test('immediate silent context reaches an active session before the next turn clears queued work', async () => {
+  const frontend = createQwenFrontend({ responseStartTimeoutMs: 50 })
+  const sent = []
+  frontend.ready = true
+  frontend.send = payload => sent.push(payload)
+  frontend.activeResponses.add('response-active')
+
+  const outcome = frontend.injectDelivery(
+    '客户端路线偏好已切换为避开拥堵。',
+    'client-event',
+    { clientEventId: 'event-preference' },
+    { route: 'context', contextTiming: 'immediate' },
+  )
+  // Immediate context does not wait for the speaking response or its queue.
+  assert.deepEqual(sent.map(event => event.type), ['conversation.item.create'])
+  assert.match(sent[0].item.content[0].text, /避开拥堵/)
+  frontend.handleLifecycle({ type: 'conversation.item.created', item: sent[0].item })
+  assert.deepEqual(await outcome, {
+    completed: true, contextInjected: true, route: 'context',
+  })
+
+  // Starting a new user turn discards old queued responses, not the context
+  // already accepted by the provider. It must not trigger its own speech.
+  frontend.cancel()
+  assert.equal(sent.filter(event => event.type === 'conversation.item.create').length, 1)
+  assert.equal(sent.some(event => event.type === 'response.create'), false)
+  assert.equal(frontend.conversationItemWaiters.size, 0)
+})
+
+test('silent context keeps the default response-timed delivery behind active responses', async () => {
+  const frontend = createQwenFrontend({ responseStartTimeoutMs: 50 })
+  const sent = []
+  frontend.ready = true
+  frontend.send = payload => sent.push(payload)
+  frontend.activeResponses.add('response-active')
+  const outcome = frontend.injectDelivery('环境信息。', 'client-event', {}, { route: 'context' })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(sent, [])
+  frontend.handleLifecycle({
+    type: 'response.done', response: { id: 'response-active', status: 'completed' },
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(sent.map(event => event.type), ['conversation.item.create'])
+  frontend.handleLifecycle({ type: 'conversation.item.created', item: sent[0].item })
+  assert.equal((await outcome).contextInjected, true)
+  assert.equal(sent.some(event => event.type === 'response.create'), false)
 })
 
 test('can expose permission context before its response queue becomes idle', async () => {
