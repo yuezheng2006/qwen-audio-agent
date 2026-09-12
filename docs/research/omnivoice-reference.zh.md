@@ -2,7 +2,7 @@
 
 > 官方仓库：[k2-fsa/OmniVoice](https://github.com/k2-fsa/OmniVoice)  
 > 记录日期：2026-09-12  
-> 结论：适合作为聆界的本地多语种 TTS / 声音克隆候选，暂不作为已接入引擎
+> 结论：适合作为聆界的本地多语种 TTS / 声音克隆候选；CLI 适配器已接入，但模型 Worker 仍需本机验证
 
 ## 它是什么
 
@@ -47,7 +47,7 @@ OmniVoice 的 `ref_audio + ref_text` 和 `instruct` 是同一个生成 API 的�
 
 ## 建议的接入顺序
 
-1. 先登记模型能力和许可证，UI 显示“本地候选 · 待接入”，不能冒充已安装。
+1. 先登记模型能力和许可证，UI 显示“本地候选 · 待验证”，不能冒充已安装。
 2. 用 3–10 秒中文男性参考音频完成一次克隆烟测，验证 24kHz WAV、中文文本和无参考文本自动转写。
 3. 验证中文声音设计：男性、年龄、低/高音、四川话或陕西话，并保存实际输出供盲听。
 4. 接入取消、超时、进度和错误分类；不能把完整生成阻塞成“服务无响应”。
@@ -66,7 +66,7 @@ OmniVoice 的 `ref_audio + ref_text` 和 `instruct` 是同一个生成 API 的�
 已加入 `web/src/model-selection-guide.js`：
 
 - 分类：TTS；场景：本地、级联、实时候选、长音频、方言合成；
-- 状态：未接入，不显示为可用 Provider；
+- 状态：CLI 适配器已注册，但模型、Python 环境和参考音色未验证，不显示为已就绪 Provider；
 - 设备：支持 CUDA / MPS / XPU 的外部 Worker 候选；
 - 展示：声音克隆、声音设计、非语言事件、发音控制、CLI / 批量路径；
 - 许可：仓库标注 Apache-2.0，并在 UI/文档保留负责任使用要求。
@@ -76,4 +76,3 @@ OmniVoice 的 `ref_audio + ref_text` 和 `instruct` 是同一个生成 API 的�
 - [OmniVoice README](https://github.com/k2-fsa/OmniVoice/blob/master/README.md)：能力、安装、Python API、CLI 和性能口径。
 - [声音设计说明](https://github.com/k2-fsa/OmniVoice/blob/master/docs/voice-design.md)：性别、年龄、音高、口音、方言等属性。
 - [生成参数说明](https://github.com/k2-fsa/OmniVoice/blob/master/docs/generation-parameters.md)：速度、时长和推理参数。
-
