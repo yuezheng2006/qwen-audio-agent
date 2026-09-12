@@ -23,6 +23,8 @@ test('partial retrieval is speculative and final reuses the in-flight result', a
     return new Response(JSON.stringify({
       facts: ['用户喜欢茶'],
       affect: ['用户语气疲惫'],
+      voice_style: ['语速放慢，语气温和'],
+      voice_profile_id: 'voice-male-cn',
     }), { status: 200, headers: { 'content-type': 'application/json' } })
   }
   const provider = createVoiceMemTurnContextRetriever(config, { fetchImpl })
@@ -35,6 +37,8 @@ test('partial retrieval is speculative and final reuses the in-flight result', a
   const result = await pending
   assert.deepEqual(result.facts, ['用户喜欢茶'])
   assert.deepEqual(result.affect, ['用户语气疲惫'])
+  assert.deepEqual(result.voice, ['语速放慢，语气温和'])
+  assert.equal(result.voiceProfileId, 'voice-male-cn')
   assert.equal(requests[0].url, 'http://127.0.0.1:8765/v1/turn/partial')
   assert.deepEqual(JSON.parse(requests[0].options.body), {
     session_id: 'sess_1',

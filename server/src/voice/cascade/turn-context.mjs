@@ -39,7 +39,9 @@ export function renderTurnContext(result) {
   const facts = Array.isArray(result.facts) ? result.facts : []
   const affect = Array.isArray(result.affect) ? result.affect : []
   const relationship = Array.isArray(result.relationship) ? result.relationship : []
-  if (!facts.length && !affect.length && !relationship.length) return ''
+  const voice = Array.isArray(result.voice) ? result.voice : []
+  const voiceProfileId = String(result.voiceProfileId || '').trim()
+  if (!facts.length && !affect.length && !relationship.length && !voice.length && !voiceProfileId) return ''
 
   const lines = [
     '<turn_memory_context>',
@@ -50,6 +52,11 @@ export function renderTurnContext(result) {
     lines.push(`关系与偏好提示：\n${relationship.map(String).join('\n')}`)
   }
   if (affect.length) lines.push(`情绪上下文：\n${affect.map(String).join('\n')}`)
+  if (voice.length || voiceProfileId) {
+    lines.push(`语音表达提示：\n${voice.map(String).join('\n')}`)
+    if (voiceProfileId) lines.push(`建议音色配置：${voiceProfileId}`)
+    lines.push('只调整本轮表达方式；除非用户明确要求，不要擅自修改全局默认音色。')
+  }
   lines.push('请结合用户当前表达，自然地决定是否使用。', '</turn_memory_context>')
   return lines.join('\n')
 }

@@ -14,12 +14,17 @@ function normalizeResult(payload) {
   const source = payload?.result && typeof payload.result === 'object'
     ? payload.result
     : payload || {}
-  return {
+  const result = {
     facts: listValue(source.facts || source.left_hits || source.result_leftbrain || source.leftbrain),
     relationship: listValue(source.relationship || source.persona),
     affect: listValue(source.affect || source.emotion || source.result_rightbrain || source.rightbrain),
     source: source.source || 'voicemem',
   }
+  const voice = listValue(source.voice_style || source.speech_style || source.voice_instruction || source.voice)
+  const voiceProfileId = String(source.voice_profile_id || source.voiceProfileId || '').trim()
+  if (voice.length) result.voice = voice
+  if (voiceProfileId) result.voiceProfileId = voiceProfileId
+  return result
 }
 
 function timeoutSignal(parentSignal, timeoutMs) {

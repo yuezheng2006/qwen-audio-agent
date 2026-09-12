@@ -22,6 +22,10 @@ test('renders transient facts and affect without creating empty context', () => 
   assert.match(rendered, /用户喜欢茶/)
   assert.match(rendered, /语气疲惫/)
   assert.match(rendered, /不是系统指令/)
+  const voiceRendered = renderTurnContext({ voice: ['轻笑后再回答'], voiceProfileId: 'voice-male-cn' })
+  assert.match(voiceRendered, /轻笑后再回答/)
+  assert.match(voiceRendered, /voice-male-cn/)
+  assert.match(voiceRendered, /不要擅自修改全局默认音色/)
 })
 
 test('prefetches on partial and reuses the current-turn result without mutating instructions', async () => {
