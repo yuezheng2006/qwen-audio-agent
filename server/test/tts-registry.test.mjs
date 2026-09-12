@@ -11,7 +11,7 @@ import { getCascadeTtsPlatformMetadata } from '../../shared/cascade-tts-plugins.
 test('tts registry lists hosted and local TTS plugins', () => {
   assert.deepEqual(
     listTtsProviders().sort(),
-    ['breeze', 'dashscope', 'firered', 'fish', 'listenhub', 'macos-say', 'minimax', 'voicebox'],
+    ['breeze', 'dashscope', 'firered', 'fish', 'listenhub', 'macos-say', 'minimax', 'omnivoice', 'piper', 'voicebox'],
   )
 })
 
@@ -27,6 +27,12 @@ test('tts providers expose platform runtime and data boundary metadata', () => {
     platformCapabilities: ['speech.synthesize'],
     runtime: 'remote',
     dataBoundary: 'remote-explicit',
+  })
+  assert.deepEqual(getCascadeTtsPlatformMetadata('omnivoice'), {
+    platformApiVersion: '0.1',
+    platformCapabilities: ['speech.synthesize', 'speech.voice-clone', 'speech.voice-design'],
+    runtime: 'local-sidecar',
+    dataBoundary: 'local',
   })
   assert.equal(getCascadeTtsPlatformMetadata('unknown'), null)
 })

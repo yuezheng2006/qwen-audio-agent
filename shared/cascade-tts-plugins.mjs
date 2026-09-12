@@ -376,3 +376,29 @@ registerCascadeTtsPlugin({
     return shortLabel('MiniMax', id)
   },
 })
+
+registerCascadeTtsPlugin({
+  id: 'omnivoice',
+  platform: {
+    platformApiVersion: '0.1',
+    platformCapabilities: ['speech.synthesize', 'speech.voice-clone', 'speech.voice-design'],
+    runtime: 'local-sidecar',
+    dataBoundary: 'local',
+  },
+  aliases: ['omni-voice'],
+  preserve: false,
+  cascadeLabel: '本地 OmniVoice（克隆 / 设计）',
+  envKeys: ['OMNIVOICE_BIN', 'OMNIVOICE_MODEL', 'OMNIVOICE_REF_AUDIO', 'OMNIVOICE_REF_TEXT'],
+  resolveConfig(env, { sharedKey }) {
+    return {
+      model: env.OMNIVOICE_MODEL || env.CASCADE_TTS_MODEL || 'k2-fsa/OmniVoice',
+      voice: env.CASCADE_TTS_VOICE_ID || env.CASCADE_TTS_VOICE || '',
+      refAudio: env.OMNIVOICE_REF_AUDIO || '',
+      refText: env.OMNIVOICE_REF_TEXT || '',
+      apiKey: env.CASCADE_TTS_API_KEY || sharedKey,
+    }
+  },
+  displayName(id) {
+    return id ? `OmniVoice · ${id}` : 'OmniVoice 自动音色'
+  },
+})

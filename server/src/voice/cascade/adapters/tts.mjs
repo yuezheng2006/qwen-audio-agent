@@ -9,6 +9,7 @@ import { createVoiceBoxSynthesizer } from './voicebox-tts.mjs'
 import { createMacOsSaySynthesizer } from './macos-say-tts.mjs'
 import { createLocalHttpTtsSynthesizer } from './local-http-tts.mjs'
 import { createPiperSynthesizer } from './piper-tts.mjs'
+import { createOmniVoiceSynthesizer } from './omnivoice-tts.mjs'
 
 // Streaming TTS adapter contract: one synthesizer per response.
 //
@@ -129,6 +130,7 @@ export const TTS_PROVIDERS = {
     })
   ),
   piper: (cascadeConfig, handlers) => createPiperSynthesizer(cascadeConfig, handlers),
+  omnivoice: (cascadeConfig, handlers) => createOmniVoiceSynthesizer(cascadeConfig, handlers),
 }
 
 export function listTtsProviders() {
