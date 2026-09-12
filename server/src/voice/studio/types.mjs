@@ -21,6 +21,9 @@ export function serializeProfile(profile) {
     favorite,
     tags,
     capabilities,
+    personaId,
+    styleTags,
+    memoryScopes,
   } = profile
   return {
     id,
@@ -40,6 +43,9 @@ export function serializeProfile(profile) {
     updatedAt,
     favorite: Boolean(favorite),
     tags: Array.isArray(tags) ? tags.map(String) : [],
+    personaId: personaId ?? null,
+    styleTags: Array.isArray(styleTags) ? styleTags.map(String) : [],
+    memoryScopes: Array.isArray(memoryScopes) ? memoryScopes.map(String) : [],
     ...(confirmedAt ? { confirmedAt } : {}),
     remote_voice_id: remoteId ?? null,
   }

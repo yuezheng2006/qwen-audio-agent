@@ -29,3 +29,12 @@ test('missing preset catalog returns an empty catalog', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('preset catalog preserves persona voice metadata without exposing sample paths', () => {
+  const catalog = loadPresetCatalog(dir)
+  const item = catalog.get('demo-story-male')
+  assert.equal(item.personaId, 'fengge')
+  assert.deepEqual(item.styleTags, ['纪实', '松弛', '叙事'])
+  assert.equal(item.requiresUserSample, false)
+  assert.ok(!('relativePath' in item))
+})

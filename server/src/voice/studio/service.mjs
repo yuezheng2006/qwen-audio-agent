@@ -106,6 +106,9 @@ export function createVoiceStudioService({
       label: displayLabel(input.label, input.preset_id || 'voice'),
       source: input.preset_id ? 'preset' : (input.sample_url ? 'url' : 'upload'),
       presetId: input.preset_id ?? null,
+      personaId: input.persona_id ?? null,
+      styleTags: input.style_tags ?? [],
+      memoryScopes: input.memory_scopes ?? [],
       sampleRef: sample.sourcePath
         ? { kind: 'file', path: sample.sourcePath }
         : sample.kind === 'url'
@@ -163,6 +166,9 @@ export function createVoiceStudioService({
       label: displayLabel(input.label, input.remote_voice_id || 'voice'),
       source: 'import_id',
       provider: id,
+      personaId: input.persona_id ?? null,
+      styleTags: input.style_tags ?? [],
+      memoryScopes: input.memory_scopes ?? [],
       targetModel: input.target_model ?? null,
       status: 'draft',
     })

@@ -579,9 +579,19 @@ export default function VoiceGallery({
                         <div className="voice-row-name">
                           <span title={name}>{name}</span>
                           {isActive && <em>对话默认</em>}
+                      </div>
+                        <div className="voice-row-provider">
+                          {voiceServiceLabel(profile.provider)}
+                          {profile.personaId && (
+                            <span className="voice-persona-badge">
+                              {profile.personaId === 'fengge' ? '峰哥案例' : profile.personaId === 'luoyonghao' ? '罗永浩案例' : '人格案例'}
+                            </span>
+                          )}
                         </div>
-                        <div className="voice-row-provider">{voiceServiceLabel(profile.provider)}</div>
                         <div className="voice-row-meta">
+                          {Array.isArray(profile.styleTags) && profile.styleTags.length > 0 && (
+                            <span className="voice-style-tags">{profile.styleTags.slice(0, 3).join(' · ')}</span>
+                          )}
                           {isLoading ? '正在读取试听，可取消或切换音色' : isPlaying ? (
                             <span className="voice-row-wave"><AudioBars mode="playing" /> 正在试听</span>
                           ) : canPreview

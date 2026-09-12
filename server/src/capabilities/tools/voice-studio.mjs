@@ -48,6 +48,9 @@ const VOICE_INPUT_PROPERTIES = {
   sample_path: { type: 'string', description: '本机音频样本路径。' },
   sample_data_url: { type: 'string', description: '浏览器录音生成的 base64 音频数据。' },
   target_model: { type: 'string', description: '供应商目标 TTS 模型。' },
+  persona_id: { type: 'string', description: '可选的人格案例，例如 fengge 或 luoyonghao；只绑定表达风格，不代表拥有该人物声音。' },
+  style_tags: { type: 'array', items: { type: 'string' }, description: '可选的表达风格标签，例如 纪实、松弛、产品评审。' },
+  memory_scopes: { type: 'array', items: { type: 'string' }, description: '可选的记忆范围，例如 user、conversation。' },
 }
 
 const CLONE_DEFINITION = definition(

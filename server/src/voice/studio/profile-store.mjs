@@ -10,6 +10,22 @@ import { join } from 'node:path'
 const MAX_TAG_LEN = 32
 const MAX_TAGS = 16
 const DEFAULT_PROFILE_CAPABILITIES = Object.freeze(['speech.synthesize'])
+const MAX_STYLE_TAGS = 8
+const MAX_MEMORY_SCOPES = 8
+
+function normalizeStringList(input, max) {
+  if (!Array.isArray(input)) return []
+  const seen = new Set()
+  const result = []
+  for (const value of input) {
+    const item = String(value || '').trim()
+    if (!item || seen.has(item)) continue
+    seen.add(item)
+    result.push(item.slice(0, MAX_TAG_LEN))
+    if (result.length >= max) break
+  }
+  return result
+}
 
 export function invalidTagsError(message = '标签不合法') {
   const error = new Error(message)
@@ -116,6 +132,8 @@ function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
   const tags = Object.prototype.hasOwnProperty.call(profile, 'tags')
     ? normalizeTags(profile.tags)
     : safeTagsFromStored(profile.tags)
+  const styleTags = normalizeStringList(profile.styleTags, MAX_STYLE_TAGS)
+  const memoryScopes = normalizeStringList(profile.memoryScopes, MAX_MEMORY_SCOPES)
   return {
     label: String(profile.label || ''),
     source: String(profile.source || 'preset'),
@@ -135,6 +153,9 @@ function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
     ...profile,
     favorite,
     tags,
+    personaId: profile.personaId ? String(profile.personaId).trim().slice(0, 64) : null,
+    styleTags,
+    memoryScopes,
     id,
     ownerId: key,
     createdAt: isNew ? ts : (Number(profile.createdAt) || ts),
@@ -172,6 +193,9 @@ export function createVoiceProfileStore({
       ...item,
       favorite: normalizeFavorite(item?.favorite),
       tags: safeTagsFromStored(item?.tags),
+      personaId: item?.personaId ? String(item.personaId).trim().slice(0, 64) : null,
+      styleTags: normalizeStringList(item?.styleTags, MAX_STYLE_TAGS),
+      memoryScopes: normalizeStringList(item?.memoryScopes, MAX_MEMORY_SCOPES),
     }))
     cache.set(key, profiles)
     return profiles

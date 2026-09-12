@@ -50,5 +50,8 @@ export function voiceProfileContract(profile = {}) {
       : []),
     targetModel: profile.targetModel ?? null,
     remoteVoiceId: profile.remote_voice_id ?? profile.remoteId ?? null,
+    personaId: profile.personaId ?? null,
+    styleTags: Object.freeze(Array.isArray(profile.styleTags) ? profile.styleTags.map(String) : []),
+    memoryScopes: Object.freeze(Array.isArray(profile.memoryScopes) ? profile.memoryScopes.map(String) : []),
   })
 }

@@ -9,6 +9,10 @@ function normalizePreset(raw = {}) {
     locale: String(raw.locale || 'zh-CN'),
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     notes: raw.notes ?? null,
+    personaId: raw.personaId ? String(raw.personaId) : null,
+    styleTags: Array.isArray(raw.styleTags) ? raw.styleTags.map(String).filter(Boolean).slice(0, 8) : [],
+    memoryScopes: Array.isArray(raw.memoryScopes) ? raw.memoryScopes.map(String).filter(Boolean).slice(0, 8) : [],
+    requiresUserSample: raw.requiresUserSample === true,
     sample: {
       relativePath: String(sample.relativePath || ''),
       durationSec: Number(sample.durationSec) || 0,
@@ -25,6 +29,10 @@ function toPublicItem(preset) {
     tags: [...preset.tags],
     durationSec: preset.sample.durationSec,
     license: preset.sample.license,
+    ...(preset.personaId ? { personaId: preset.personaId } : {}),
+    ...(preset.styleTags.length ? { styleTags: [...preset.styleTags] } : {}),
+    ...(preset.memoryScopes.length ? { memoryScopes: [...preset.memoryScopes] } : {}),
+    requiresUserSample: preset.requiresUserSample,
   }
 }
 

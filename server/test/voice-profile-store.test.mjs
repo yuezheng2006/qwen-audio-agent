@@ -45,3 +45,28 @@ test('voice profile store removes one local asset without affecting other profil
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('voice profile store persists persona binding and memory scopes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'voice-profiles-persona-'))
+  try {
+    const store = createVoiceProfileStore({ dir })
+    const row = store.upsert('owner', {
+      label: '峰哥风格',
+      personaId: 'fengge',
+      styleTags: ['纪实', '松弛', '纪实'],
+      memoryScopes: ['user', 'conversation', 'user'],
+    })
+    assert.equal(row.personaId, 'fengge')
+    assert.deepEqual(row.styleTags, ['纪实', '松弛'])
+    assert.deepEqual(row.memoryScopes, ['user', 'conversation'])
+    const reloaded = createVoiceProfileStore({ dir }).get('owner', row.id)
+    assert.equal(reloaded.personaId, 'fengge')
+    assert.deepEqual(reloaded.memoryScopes, ['user', 'conversation'])
+    const json = serializeProfile(reloaded)
+    assert.equal(json.personaId, 'fengge')
+    assert.deepEqual(json.styleTags, ['纪实', '松弛'])
+    assert.deepEqual(json.memoryScopes, ['user', 'conversation'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
