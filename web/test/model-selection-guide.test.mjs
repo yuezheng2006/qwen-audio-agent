@@ -50,6 +50,18 @@ test('YuE2 is listed as a local singing candidate without being promoted as inte
   assert.match(yue.limitation, /CC BY-NC 4.0/)
 })
 
+test('OmniVoice is listed as a local multilingual cloning candidate without promotion', () => {
+  const omnivoice = SPEECH_MODEL_CATALOG.find(model => model.id === 'tts:omnivoice')
+  assert(omnivoice)
+  assert.equal(omnivoice.category, 'tts')
+  assert.equal(omnivoice.integrated, false)
+  assert.equal(omnivoice.local, true)
+  assert(omnivoice.scenarios.includes('dialect-tts'))
+  assert.match(omnivoice.dialect, /600\+ 语言/)
+  assert.match(omnivoice.deployment, /MPS/)
+  assert.match(omnivoice.limitation, /未接入/)
+})
+
 
 test('unified audio models keep one identity across ASR and TTS filters', () => {
   const asr = selectModels(SPEECH_MODEL_CATALOG, { category: 'asr', query: 'GPA-v1.5' })
