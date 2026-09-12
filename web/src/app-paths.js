@@ -27,7 +27,11 @@ export function pageAssetUrls(html, pageUrl) {
   const source = String(html || '')
   for (const match of source.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const href = match[1]
-    if (/\.(js|css)(\?|$)/.test(href) || href.startsWith('/assets/') || href.startsWith('./assets/')) {
+    // Only bundled assets participate in deep-route boot checks. Runtime
+    // helpers such as /startup.js are served from the site root and are not
+    // rewritten by Vite, so treating every .js URL as a bundle produces a
+    // false failure for /support.
+    if (href.startsWith('/assets/') || href.startsWith('./assets/')) {
       hrefs.push(resolvePageUrl(href, pageUrl))
     }
   }
