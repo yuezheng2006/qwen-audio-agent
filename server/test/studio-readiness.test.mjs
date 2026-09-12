@@ -22,6 +22,14 @@ test('studio speech dependency checks preserve unknown providers and distinguish
   assert.equal(speechReadiness({ cascade: { stt: { provider: 'dashscope', model: 'only-name' } } })[0].status, 'missing')
 })
 
+test('OmniVoice readiness is explicit local sidecar configuration', () => {
+  const items = speechReadiness({ cascade: { stt: { provider: 'dashscope', apiKey: 'key', model: 'asr' }, tts: { provider: 'omnivoice', model: 'k2-fsa/OmniVoice' } } })
+  assert.equal(items[1].provider, 'omnivoice')
+  assert.equal(items[1].location, 'local')
+  assert.equal(items[1].status, 'configured')
+  assert.match(items[1].detail, /Worker/)
+})
+
 test('readiness HTTP reports missing and failed checks without running inference or leaking process errors', async t => {
   const app = express()
   registerStudioReadinessRoutes(app, { config: {}, env: {}, run: async command => { const error = new Error('private-process-content'); error.code = command === 'ffmpeg' ? 'ENOENT' : 'ETIMEDOUT'; throw error } })

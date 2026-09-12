@@ -26,6 +26,11 @@ export function speechReadiness(config = {}) {
     const url = tts[{ voicebox: 'voiceboxBaseUrl', firered: 'fireRedBaseUrl', breeze: 'breezeBaseUrl' }[tts.provider]]
     const location = endpointLocation(url)
     synthesis = item('tts', '当前语音合成', location ? 'configured' : 'missing', location ? '合成服务地址已配置；音色、模型与运行环境尚未验证。' : '合成服务地址缺失或无效。', { provider: tts.provider, location: location || 'unknown' })
+  } else if (tts.provider === 'omnivoice') {
+    const configured = Boolean(tts.model || process.env.OMNIVOICE_MODEL)
+    synthesis = item('tts', '当前语音合成', configured ? 'configured' : 'missing', configured
+      ? 'OmniVoice 本地 Worker 参数已配置；尚未检查 CLI、模型权重或生成音频。'
+      : 'OmniVoice 需要配置模型名称，并准备本地 omnivoice-infer Worker。', { provider: tts.provider, location: 'local' })
   } else synthesis = item('tts', '当前语音合成', 'unverified', '当前合成适配器尚未验证。', { provider: tts.provider || 'none', location: 'unknown' })
   return [asr, synthesis]
 }
