@@ -176,6 +176,13 @@ const GatewayInputMessagePayloadSchema = z.object({
 })
 
 const GatewayClientPayloadSchemas = Object.freeze({
+  [GatewayClientEvent.AVATAR_START]: z.object({}).passthrough(),
+  [GatewayClientEvent.AVATAR_READY]: z.object({
+    sessionId: z.string().min(1).max(128),
+  }).passthrough(),
+  [GatewayClientEvent.AVATAR_STOP]: z.object({
+    reason: z.enum(['disabled', 'playback_unavailable']).optional(),
+  }).passthrough(),
   [GatewayClientEvent.CONNECT]: z.object({
     voiceEnabled: z.boolean().optional(),
     inputEnabled: z.boolean().optional(),
@@ -222,6 +229,14 @@ const GatewayClientPayloadSchemas = Object.freeze({
 })
 
 const GatewayVoicePayloadSchemas = Object.freeze({
+  [GatewayServerEvent.AVATAR_STATE]: z.object({
+    available: z.boolean(),
+    state: z.enum(['off', 'connecting', 'ready', 'active', 'stopping', 'error']),
+    sandbox: z.boolean().optional(),
+    sessionId: z.string().min(1).optional(),
+    reason: z.string().optional(),
+    room: z.object({ url: z.string().url(), token: z.string().min(1) }).optional(),
+  }).passthrough(),
   [GatewayServerEvent.VOICE_READY]: z.object({
     inputSampleRate: z.number().int().positive(),
     provider: z.string().min(1).optional(),
@@ -289,6 +304,7 @@ const GatewayVoicePayloadSchemas = Object.freeze({
     turnId: z.string().optional(),
     taskId: z.string().optional(),
   }).passthrough(),
+  [GatewayServerEvent.MEMORY_CHANGED]: z.object({}).passthrough(),
   [GatewayServerEvent.AGENT_ACTIVITY]: z.object({
     activity: z.string().min(1),
   }).passthrough(),
