@@ -73,6 +73,14 @@ OmniVoice 的 `ref_audio + ref_text` 和 `instruct` 是同一个生成 API 的�
 
 ## 参考来源
 
+## 本机安装评估（2026-09-12）
+
+当前机器为 Apple M5 Pro、18 核、48GB 内存、arm64，PyTorch 2.12 已安装且 MPS 可用；但 Python 为 3.14.6，`omnivoice-infer` 尚未安装，模型权重也未缓存。硬件推理条件看起来足够做本地实验，但官方 README 没有给出 Apple Silicon 的峰值内存、首音和长文本稳定性数据。
+
+本机数据盘只有约 88GiB 可用，已使用约 90%。OmniVoice 是 2B 级 PyTorch 模型，还需要 Transformers、音频依赖和缓存；完整安装实际占用不能按“2B 参数 = 2GB”估算。考虑到磁盘余量、Python 3.14 的第三方依赖兼容性和 MPS 未实测，当前不直接下载权重或安装到项目环境。
+
+建议等需要真实音频验证时，再使用独立 Python 3.11/3.12 虚拟环境，先做磁盘和依赖预检，再下载模型并只运行 10 秒中文样本。验收至少记录峰值内存、生成耗时、RTF、首音时间和长文本失败率；若峰值内存超过 20GB 或持续占用影响客户端，就保留现有 Piper / 云端 TTS，不把 OmniVoice 设为默认。
+
 - [OmniVoice README](https://github.com/k2-fsa/OmniVoice/blob/master/README.md)：能力、安装、Python API、CLI 和性能口径。
 - [声音设计说明](https://github.com/k2-fsa/OmniVoice/blob/master/docs/voice-design.md)：性别、年龄、音高、口音、方言等属性。
 - [生成参数说明](https://github.com/k2-fsa/OmniVoice/blob/master/docs/generation-parameters.md)：速度、时长和推理参数。
