@@ -10,6 +10,7 @@ import { createMacOsSaySynthesizer } from './macos-say-tts.mjs'
 import { createLocalHttpTtsSynthesizer } from './local-http-tts.mjs'
 import { createPiperSynthesizer } from './piper-tts.mjs'
 import { createOmniVoiceSynthesizer } from './omnivoice-tts.mjs'
+import { createStreamingAudioAdapter } from './audio-adapter.mjs'
 
 // Streaming TTS adapter contract: one synthesizer per response.
 //
@@ -147,4 +148,36 @@ export function createSynthesizer(cascadeConfig, handlers) {
     )
   }
   return factory(cascadeConfig, handlers)
+}
+
+const TTS_CAPABILITIES = {
+  dashscope: { languages: ['zh', 'en'], stream: true, paralinguistic: true },
+  fish: { languages: ['zh', 'en'], clone: true, stream: true, longform: true },
+  minimax: { languages: ['zh', 'en'], clone: true, stream: true, longform: true },
+  listenhub: { languages: ['zh', 'en'], longform: true },
+  breeze: { languages: ['zh', 'en'], clone: true, design: true, edit: true, paralinguistic: true },
+  firered: { languages: ['zh', 'en'], clone: true, longform: true },
+  omnivoice: { languages: ['zh', 'en'], clone: true, design: true, dialects: ['中文方言'] },
+  piper: { languages: ['多语言'] },
+  'macos-say': { languages: ['zh', 'en'] },
+  voicebox: { languages: ['多语言'], clone: true, design: true },
+}
+
+/** Product-level adapter for batch and workflow surfaces. */
+export function createTtsAudioAdapter(providerId, cascadeConfig = {}) {
+  const key = resolveCascadeTtsProviderId(providerId || cascadeConfig?.tts?.provider)
+  if (!TTS_PROVIDERS[key]) throw new Error(`不支持的级联 TTS 供应商：${providerId || key}`)
+  return createStreamingAudioAdapter({
+    id: `tts-${key}`,
+    capabilities: TTS_CAPABILITIES[key] || {},
+    sampleRate: Number(cascadeConfig?.tts?.sampleRate) || 24000,
+    create: handlers => TTS_PROVIDERS[key](cascadeConfig, handlers),
+    check: async () => {
+      const local = ['macos-say', 'piper', 'omnivoice', 'voicebox', 'breeze', 'firered'].includes(key)
+      const apiKey = String(cascadeConfig?.tts?.apiKey || '').trim()
+      if (!local && !apiKey) return { status: 'missing', detail: '云端语音服务缺少 API 密钥' }
+      return { status: 'unverified', detail: local ? '本地执行器待烟测' : '密钥已配置，服务待验证' }
+    },
+    provenance: () => ({ provider: key, model: cascadeConfig?.tts?.model || null }),
+  })
 }
