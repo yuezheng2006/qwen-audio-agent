@@ -12,6 +12,7 @@ import {
 import VoiceAvatar, { showVoiceAvatar, voiceIdentityText } from './VoiceAvatar.jsx'
 import { apiUrl } from './app-paths.js'
 import { isNativeClient } from './desktop-bridge.js'
+import { filterCuratedVoiceReferences } from './voice-curated-catalog.js'
 
 function canPreviewProvider(provider, voiceCapabilities) {
   if (voiceCapabilities?.providers?.length) {
@@ -280,6 +281,7 @@ export default function VoiceGallery({
       return hay.includes(query)
     })
   })()
+  const curatedReferences = filterCuratedVoiceReferences(galleryQuery)
 
   const run = async (fn) => {
     setPreviewRetry(null)
@@ -509,7 +511,7 @@ export default function VoiceGallery({
                 </button>
               </div>
 
-              {!visibleVoiceProfiles.length ? (
+              {!visibleVoiceProfiles.length && !curatedReferences.length ? (
                 <div className="voice-gallery-empty" role="status">
                   {galleryQuery.trim() ? (
                     <p>没有匹配的音色。</p>
@@ -531,6 +533,17 @@ export default function VoiceGallery({
                 </div>
               ) : (
               <div className={`voice-row-list${galleryView === 'list' ? ' list-view' : ''}`} role="list">
+                {curatedReferences.map(reference => (
+                  <article key={reference.id} className="voice-row voice-curated" role="listitem">
+                    <VoiceAvatar name={reference.name} />
+                    <div className="voice-row-copy">
+                      <strong>{reference.name}</strong>
+                      <small>{reference.style}</small>
+                      <small className="voice-curated-source">{reference.source} · 仅展示风格卡</small>
+                    </div>
+                    <span className="voice-curated-badge">待授权</span>
+                  </article>
+                ))}
                 {visibleVoiceProfiles.map(profile => {
                   const isActive = activeVoice?.voice
                     && profile.remote_voice_id === activeVoice.voice
