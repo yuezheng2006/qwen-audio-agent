@@ -46,3 +46,42 @@ export function createStreamingAudioAdapter({
     },
   })
 }
+
+/** Bridge a streaming recognizer (start/sendAudio/finish) into transcribe(). */
+export function createStreamingTranscriptionAdapter({
+  id,
+  capabilities = {},
+  sampleRate = 16000,
+  create,
+  check = async () => ({ status: 'unverified', detail: '识别器尚未主动检查' }),
+  provenance,
+} = {}) {
+  if (typeof create !== 'function') throw new TypeError('streaming transcription adapter create function is required')
+  return defineAudioAdapter({
+    id,
+    kind: 'stt',
+    capabilities,
+    check,
+    provenance,
+    transcribe: async ({ audio, ...options } = {}) => {
+      if (audio == null) throw new TypeError('transcribe requires audio')
+      const task = create({
+        ...options,
+        onPartial: options.onPartial,
+      })
+      if (!task || typeof task.start !== 'function' || typeof task.sendAudio !== 'function' || typeof task.finish !== 'function') {
+        throw new TypeError('streaming transcription adapter must provide start, sendAudio and finish')
+      }
+      let completed = false
+      try {
+        await task.start()
+        task.sendAudio(Buffer.isBuffer(audio) ? audio : Buffer.from(audio))
+        const text = await task.finish(options)
+        completed = true
+        return { text: String(text || ''), sampleRate, provider: id }
+      } finally {
+        if (!completed) task.abort?.()
+      }
+    },
+  })
+}

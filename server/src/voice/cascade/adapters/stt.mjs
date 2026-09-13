@@ -5,6 +5,14 @@ import {
   fireRedAsrPlugin,
   hojoAsrPlugin,
 } from '../../../plugins/builtin/local-http-asr.mjs'
+import { createStreamingTranscriptionAdapter } from './audio-adapter.mjs'
+
+export const STT_CAPABILITIES = Object.freeze({
+  dashscope: { languages: ['zh', 'en'], dialects: ['普通话'], stream: true },
+  'faster-whisper': { languages: ['多语言'], stream: false, longform: true },
+  firered: { languages: ['zh', 'en'], stream: false, longform: true },
+  hojo: { languages: ['zh', 'en'], stream: false },
+})
 
 // Streaming STT adapter contract: one recognizer per utterance.
 //
@@ -136,4 +144,21 @@ export function createRecognizer(cascadeConfig, handlers) {
     throw new Error(`不支持的级联 STT 供应商：${cascadeConfig.stt.provider}`)
   }
   return factory(cascadeConfig, handlers)
+}
+
+export function createSttAudioAdapter(cascadeConfig) {
+  const key = String(cascadeConfig?.stt?.provider || '').trim().toLowerCase()
+  const factory = STT_PROVIDERS[key]
+  if (!factory) throw new Error(`不支持的级联 STT 供应商：${cascadeConfig?.stt?.provider}`)
+  return createStreamingTranscriptionAdapter({
+    id: `stt-${key}`,
+    capabilities: STT_CAPABILITIES[key] || {},
+    sampleRate: cascadeConfig.stt.sampleRate || 16000,
+    create: handlers => factory(cascadeConfig, handlers),
+    check: async () => ({
+      status: key === 'dashscope' && !cascadeConfig.stt.apiKey ? 'missing' : 'unverified',
+      detail: key === 'dashscope' && !cascadeConfig.stt.apiKey ? '缺少 STT API Key' : '识别服务配置待运行时验证',
+    }),
+    provenance: () => ({ provider: key, runtime: key === 'dashscope' ? 'cloud' : 'local-or-sidecar' }),
+  })
 }
