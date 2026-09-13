@@ -20,6 +20,13 @@ test('frontend prompt routes time-sensitive external questions to web search', (
   assert.match(prompt, /具体网址时调用 `fetch_url`/)
 })
 
+test('frontend prompt keeps news, memory, and knowledge boundaries explicit', () => {
+  const prompt = loadFrontendPrompt()
+  assert.match(prompt, /新闻、价格、版本和当天动态默认只用于本轮回答/)
+  assert.match(prompt, /明确说“记住、以后按这个、保存到资料库”时/)
+  assert.match(prompt, /不能用旧记忆\s*覆盖新搜索结果/)
+})
+
 test('uses a valid client timezone and returns an exact local clock snapshot', () => {
   const snapshot = currentTimeSnapshot({
     timeZone: 'Asia/Shanghai',
