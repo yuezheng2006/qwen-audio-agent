@@ -40,6 +40,11 @@ test('normalizes hard line breaks in final ASR text', () => {
   assert.equal(normalizeTranscript('查看下载目录\n下面有哪些文件  '), '查看下载目录 下面有哪些文件')
 })
 
+test('normalizes noisy Chinese ASR spacing and repeated punctuation', () => {
+  assert.equal(normalizeTranscript('你 好 ！！\n今天  天气 不错。。'), '你 好！ 今天 天气 不错。')
+  assert.equal(normalizeTranscript('hello   world'), 'hello world')
+})
+
 test('attaches citations to a final assistant transcript and preserves them', () => {
   let messages = upsertAssistantTranscript([], {
     id: 'voice:response-1',

@@ -4,7 +4,15 @@ import {
 } from '../../shared/conversation-history.mjs'
 
 export function normalizeTranscript(content) {
-  return String(content || '').replace(/\s+/g, ' ').trim()
+  return String(content || '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\s+/g, ' ')
+    // ASR often inserts spaces before punctuation. Keep spaces between words
+    // because they may separate file names, commands, or mixed Latin text.
+    .replace(/\s+([，。！？、；：,.!?])/g, '$1')
+    .replace(/([，。！？、；：,.!?])\1+/g, '$1')
+    .trim()
 }
 
 export function finalAssistantContent(content, streamedContent = '') {
