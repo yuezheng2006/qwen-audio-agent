@@ -34,7 +34,11 @@
 .conversation-audio-detail { margin: 5px 0 0; color: var(--color-chat-muted); font-size: var(--font-size-caption); line-height: 1.5; overflow-wrap: anywhere; }
 .conversation-audio-detail[role=alert] { color: var(--color-chat-error); }
 .app.conversation-workspace:not(.voice-studio-app) .messages { width: 100%; min-height: 0; margin: 0; padding: 0 4px 4px 0; overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 12px; scroll-padding: 16px; }
-.app.conversation-workspace:not(.voice-studio-app) .messages article { max-width: 100%; background: var(--color-chat-panel); border-color: var(--color-chat-rule); color: var(--color-chat-ink); }
+.app.conversation-workspace:not(.voice-studio-app) .messages article { max-width: min(78%, 820px); background: var(--color-chat-panel); border-color: var(--color-chat-rule); color: var(--color-chat-ink); }
+.app.conversation-workspace:not(.voice-studio-app) .messages article.user { max-width: min(70%, 680px); background: transparent; border: 0; }
+.app.conversation-workspace:not(.voice-studio-app) .messages article.companion { width: min(100%, 900px); max-width: 100%; margin-left: 0; }
+.app.conversation-workspace:not(.voice-studio-app) .messages article .message-body { padding: 12px 16px; border-radius: 14px; }
+.app.conversation-workspace:not(.voice-studio-app) .messages article.user .message-body { background: var(--color-chat-accent); color: var(--color-chat-accent-ink); }
 .app.conversation-workspace:not(.voice-studio-app) .multimodal-composer { position: static; inset: auto; transform: none; width: 100%; max-width: none; margin: 0; z-index: auto; }
 .app.conversation-workspace:not(.voice-studio-app) .session-inspector { display: none; align-self: stretch; min-height: 0; overflow: auto; border: 1px solid var(--color-chat-rule); background: var(--color-chat-panel); border-radius: 10px; padding: 16px; }
 .app.conversation-workspace:not(.voice-studio-app) .inspector-block strong { white-space: normal; overflow-wrap: anywhere; color: var(--color-chat-ink); }

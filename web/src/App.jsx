@@ -1488,8 +1488,8 @@ export default function App() {
     className={`${message.role}${message.companion ? ' companion' : ''}`}
   >
     <label>{message.role === 'user'
-      ? t('你')
-      : message.companion ? resultLabel(message) : 'qwen-audio'}</label>
+      ? '你'
+      : message.companion ? resultLabel(message) : '聆界'}</label>
     <MessageContent
       role={message.role}
       content={message.content}
