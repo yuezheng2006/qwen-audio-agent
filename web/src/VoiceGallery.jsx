@@ -156,6 +156,7 @@ export default function VoiceGallery({
   onModeSwitching,
   onConversationVoiceSelected,
   onUseVoice,
+  onOpenClone,
 }) {
   const [voiceProfiles, setVoiceProfiles] = useState([])
   const [activeVoice, setActiveVoice] = useState(null)
@@ -541,7 +542,14 @@ export default function VoiceGallery({
                       <small>{reference.style}</small>
                       <small className="voice-curated-source">{reference.source} · 仅展示风格卡</small>
                     </div>
-                    <span className="voice-curated-badge">待授权</span>
+                    <div className="voice-curated-actions">
+                      <span className="voice-curated-badge">待授权</span>
+                      {onOpenClone && (
+                        <button type="button" className="voice-curated-link" onClick={() => onOpenClone(reference)}>
+                          导入授权样本
+                        </button>
+                      )}
+                    </div>
                   </article>
                 ))}
                 {visibleVoiceProfiles.map(profile => {
