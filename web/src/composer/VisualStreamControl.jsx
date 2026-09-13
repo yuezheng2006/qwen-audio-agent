@@ -8,6 +8,7 @@ import {
   stopCameraStream,
 } from './camera-input.js'
 import { t } from '../i18n.js'
+import { createVisualObservationGate } from './visual-observation-policy.js'
 
 const WIDE_VISUAL_DOCK_QUERY = '(min-width: 1400px)'
 
@@ -31,6 +32,8 @@ export default function VisualStreamControl({
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const streamingRef = useRef(false)
+  const observationGateRef = useRef(null)
+  if (!observationGateRef.current) observationGateRef.current = createVisualObservationGate({ minIntervalMs: CAMERA_FRAME_INTERVAL_MS })
   const transportReady = (
     available
     && inputEnabled
@@ -51,6 +54,7 @@ export default function VisualStreamControl({
 
   const stopStreaming = useCallback(() => {
     streamingRef.current = false
+    observationGateRef.current.disable()
     setStreamRequested(false)
     setFrameCount(0)
     onStop?.()
@@ -104,6 +108,7 @@ export default function VisualStreamControl({
         const blob = await captureCameraFrame(videoRef.current)
         const image = await blobToBase64(blob)
         if (disposed || !streamingRef.current) return
+        if (!observationGateRef.current.accept(image, Date.now())) return
         if (onFrame?.(image, Date.now()) === false) {
           setError(t('视觉输入连接不可用'))
           return
@@ -157,6 +162,7 @@ export default function VisualStreamControl({
   const startStreaming = useCallback(() => {
     if (!cameraReady || !transportReady) return
     streamingRef.current = true
+    observationGateRef.current.enable()
     setStreamRequested(true)
     setError('')
   }, [cameraReady, transportReady])
