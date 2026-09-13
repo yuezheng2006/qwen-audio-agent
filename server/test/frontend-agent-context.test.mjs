@@ -13,6 +13,13 @@ import { buildMemoryContext } from '../src/memory/context.mjs'
 import { renderObservedSection, PROMOTER_MARKERS } from '../src/memory/learning/preference-promoter.mjs'
 import { buildFrontendInstructions } from '../src/frontend/frontend-tools.mjs'
 
+test('frontend prompt routes time-sensitive external questions to web search', () => {
+  const prompt = loadFrontendPrompt()
+  assert.match(prompt, /现在、刚刚、最近、今天、当前/)
+  assert.match(prompt, /优先调用 `web_search`/)
+  assert.match(prompt, /具体网址时调用 `fetch_url`/)
+})
+
 test('uses a valid client timezone and returns an exact local clock snapshot', () => {
   const snapshot = currentTimeSnapshot({
     timeZone: 'Asia/Shanghai',
