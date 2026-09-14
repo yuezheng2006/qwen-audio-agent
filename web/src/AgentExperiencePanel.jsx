@@ -50,7 +50,7 @@ export default function AgentExperiencePanel({
         </button>
       ))}
     </div>
-    {onOpenDemos && <button type="button" className="voice-text-btn" onClick={onOpenDemos}>样本与演示</button>}
+    {onOpenDemos && <button type="button" className="voice-text-btn agent-demo-link" onClick={onOpenDemos}>样本与演示</button>}
     <nav className="agent-experience-links" aria-label="能力入口">
       {CAPABILITY_ENTRIES.map(entry => (
         <button
