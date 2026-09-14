@@ -480,6 +480,7 @@ export default function VoiceGallery({
       </div>
 
       {(runtime?.realtimeProvider || runtime?.frontendMode) !== 'cascade' && <p className="studio-form-hint">当前为实时语音模式；设为对话音色会切换到级联语音模式。</p>}
+      <p className="voice-curated-disclaimer" role="note">声音参考卡仅用于风格参考。使用真人音色前，请确认你拥有录音、克隆和发布所需的授权。</p>
       <>
           {!voiceStudioAvailable ? (
             <p className="voice-studio-note">语音工作室未启用，请到「克隆」导入音色 ID。</p>
@@ -543,7 +544,6 @@ export default function VoiceGallery({
                       <small className="voice-curated-source">{reference.source} · 仅展示风格卡</small>
                     </div>
                     <div className="voice-curated-actions">
-                      <span className="voice-curated-badge">待授权</span>
                       {onOpenClone && (
                         <button type="button" className="voice-curated-link" onClick={() => onOpenClone(reference)}>
                           导入授权样本
