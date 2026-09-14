@@ -338,9 +338,6 @@
 #root .voice-row.voice-curated:hover { border-color: var(--color-chat-rule); transform: none; }
 #root .voice-curated-source { color: var(--color-text-tertiary); }
 #root .voice-curated-disclaimer { margin: 0 0 var(--space-3); color: var(--color-text-tertiary); font-size: var(--font-size-caption); }
-#root .voice-curated-actions { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); }
-#root .voice-curated-link { border: 1px solid var(--color-chat-rule); background: transparent; color: var(--color-text-secondary); border-radius: var(--radius-sm); padding: 6px 10px; font: inherit; cursor: pointer; }
-#root .voice-curated-link:hover, #root .voice-curated-link:focus-visible { border-color: var(--color-accent); color: var(--color-text-primary); }
 
 #root .voice-row .voice-play-btn {
   position: absolute;

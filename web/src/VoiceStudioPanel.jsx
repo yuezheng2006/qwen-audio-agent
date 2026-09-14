@@ -1134,7 +1134,6 @@ export default function VoiceStudioPanel({
         <section role="tabpanel" id="studio-panel-gallery" aria-labelledby="studio-tab-gallery" hidden={view !== 'gallery'}>
           <VoiceGallery
             onUseVoice={profile => { setPreferredProfile(profile); setView('launchpad') }}
-            onOpenClone={() => setView('clone')}
             onConversationVoiceSelected={onConversationVoiceSelected}
             open={open && view === 'gallery' && !needsCloudSetup}
             runtime={runtime}
