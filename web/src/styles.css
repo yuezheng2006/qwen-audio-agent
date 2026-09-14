@@ -2205,6 +2205,9 @@ header select.frontend-provider option {
     display: grid;
     min-width: 0;
     gap: 3px;
+    flex: 1;
+    justify-items: center;
+    text-align: center;
   }
 
   .rail-footer-copy small,
