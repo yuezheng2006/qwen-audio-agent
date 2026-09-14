@@ -202,6 +202,55 @@
   }
 }
 
+/* Keep clone controls in one visual language: quiet surfaces, one accent action. */
+#root .voice-studio-app .voice-clone-body .clone-shared-settings {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+#root .voice-studio-app .voice-clone-body .clone-advanced-model {
+  background: var(--color-bg-canvas);
+  border-radius: var(--radius-md);
+}
+#root .voice-studio-app .voice-clone-body .voice-recorder,
+#root .voice-studio-app .voice-clone-body .voice-recorded-clone-form {
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+#root .voice-studio-app .voice-source-switch {
+  display: inline-flex;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+}
+#root .voice-studio-app .voice-source-switch button {
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+#root .voice-studio-app .voice-source-switch button.active {
+  background: var(--color-accent-muted);
+  color: var(--color-accent);
+}
+#root .voice-studio-app .voice-clone-body .voice-primary-btn {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-color: var(--color-accent);
+}
+#root .voice-studio-app .voice-clone-body .voice-primary-btn:disabled {
+  background: var(--color-bg-raised);
+  color: var(--color-text-tertiary);
+  border-color: var(--color-border);
+}
+
 /* Keep the three ordering actions together above legacy page grid rules. */
 #root .story-body .story-segment-meta {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
