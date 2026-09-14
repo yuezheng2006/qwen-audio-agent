@@ -2201,6 +2201,24 @@ header select.frontend-provider option {
     font-size: 10px;
   }
 
+  .rail-footer-copy {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .rail-footer-copy small,
+  .rail-footer-copy span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rail-footer-copy span {
+    color: #b9b5c0;
+    font-size: 11px;
+  }
+
   .rail-health {
     width: 6px;
     height: 6px;
@@ -2509,7 +2527,8 @@ header select.frontend-provider option {
 }
 .voice-studio-app .rail-kicker,
 .voice-studio-app .rail-item span:last-child,
-.voice-studio-app .rail-footer small { display: none; }
+.voice-studio-app .rail-footer small,
+.voice-studio-app .rail-footer-copy { display: none; }
 .voice-studio-app .rail-nav { gap: 8px; }
 .voice-studio-app .rail-item {
   width: 40px;

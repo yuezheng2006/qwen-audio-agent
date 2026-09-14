@@ -1687,7 +1687,10 @@ export default function App() {
       </div>
       <div className="rail-footer">
         <span className={`rail-health${healthValidated ? ' ready' : ''}`} aria-hidden="true" />
-        <small>{healthValidated ? t('本地已连接') : t('正在连接')}</small>
+        <div className="rail-footer-copy">
+          <small>{healthValidated ? t('本地已连接') : t('正在连接')}</small>
+          <span title={backend?.label || '本地 Agent'}>{backend?.label || '本地 Agent'}</span>
+        </div>
       </div>
     </aside>}
 
