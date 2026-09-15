@@ -231,7 +231,6 @@ test('omits user preferences when the user has only factual memory', () => {
   assert.match(context, /<user_memory>/)
 })
 
-
 test('keeps all profile memories and only the newest long_term Top-K', () => {
   const selected = selectMemoriesForPrompt([
     { id: 'p1', scope: 'profile', content: '称呼：峰哥', updated_at: 1 },
@@ -252,8 +251,6 @@ test('keeps all profile memories and only the newest long_term Top-K', () => {
   assert.match(context, /fact-14/)
   assert.doesNotMatch(context, /fact-0/)
 })
-
-
 
 test('projects visible Markdown facts without treating template comments as saved preferences', () => {
   const document = {

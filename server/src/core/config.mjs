@@ -20,6 +20,8 @@ import {
   loadFrontendProfile,
   resolveFrontendProfileConfiguration,
 } from './frontend-profile.mjs'
+import { resolveWebSearchConfiguration } from '../../../shared/web-search-configuration.mjs'
+export { resolveWebSearchConfiguration } from '../../../shared/web-search-configuration.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const sourceRoot = resolve(here, '../../..')
@@ -40,6 +42,27 @@ export function numberSetting(value, fallback, {
   const parsed = Number(source)
   if (!Number.isFinite(parsed)) return fallback
   return Math.min(max, Math.max(min, parsed))
+}
+
+function featureEnabled(value) {
+  return !['0', 'false', 'no', 'off'].includes(
+    String(value || '').trim().toLowerCase(),
+  )
+}
+
+export function resolveDisabledFrontendTools(env = process.env) {
+  return [
+    ...(!featureEnabled(env.QWEN_AUDIO_SCHEDULE_TOOL_ENABLED)
+      ? ['schedule_reminder'] : []),
+    ...(!featureEnabled(env.QWEN_AUDIO_WEB_TOOLS_ENABLED)
+      ? ['web_search', 'fetch_url'] : []),
+    ...(!featureEnabled(env.QWEN_AUDIO_KNOWLEDGE_TOOL_ENABLED)
+      ? ['knowledge'] : []),
+    ...(!featureEnabled(env.QWEN_AUDIO_NOTES_TOOL_ENABLED)
+      ? ['notes'] : []),
+    ...(!featureEnabled(env.QWEN_AUDIO_RECALL_TOOL_ENABLED)
+      ? ['recall'] : []),
+  ]
 }
 
 export function resolveBackendWorkspace(
@@ -93,6 +116,7 @@ export function resolveBackendModels(env = process.env) {
     openClaw: common ? `bailian/${name}` : '',
     qoder: common,
     qwen: common,
+    minimax: common,
     kimi: common,
     hermes: common,
     codeBuddy: common,
@@ -101,37 +125,6 @@ export function resolveBackendModels(env = process.env) {
     deepSeekHarness: String(env.DEEPSEEK_HARNESS_MODEL || '').trim(),
     pi: common,
     acp: common,
-  }
-}
-
-export function resolveWebSearchConfiguration(env = process.env) {
-  const bailianMcpUrl = 'https://dashscope.aliyuncs.com/api/v1/mcps/WebSearch/mcp'
-  const explicitMcpUrl = String(env.QWEN_AUDIO_WEB_SEARCH_MCP_URL || '').trim()
-  const dashscopeApiKey = String(env.DASHSCOPE_API_KEY || '').trim()
-  const requestedProvider = String(
-    env.QWEN_AUDIO_WEB_SEARCH_PROVIDER || '',
-  ).trim().toLowerCase()
-  const requestedProviderId = requestedProvider === 'ddgs'
-    ? 'so360'
-    : requestedProvider
-  const provider = requestedProviderId || (explicitMcpUrl ? 'mcp' : 'so360')
-  if (!['bailian', 'bing', 'mcp', 'none', 'so360'].includes(provider)) {
-    throw new Error(
-      '不支持的 Web Search Provider：'
-      + `${provider}（可选 bailian、bing、mcp、none、so360）`,
-    )
-  }
-  const mcpUrl = provider === 'bailian' ? bailianMcpUrl : explicitMcpUrl
-  const usesBailianMcp = provider === 'bailian'
-  return {
-    provider,
-    mcpUrl,
-    mcpToken: String(
-      env.QWEN_AUDIO_WEB_SEARCH_MCP_TOKEN
-      || (usesBailianMcp ? dashscopeApiKey : ''),
-    ).trim(),
-    mcpTool: String(env.QWEN_AUDIO_WEB_SEARCH_MCP_TOOL || '').trim()
-      || (usesBailianMcp ? 'bailian_web_search' : 'web_search'),
   }
 }
 
@@ -379,6 +372,7 @@ export const config = {
   webSearchMcpUrl: webSearch.mcpUrl,
   webSearchMcpToken: webSearch.mcpToken,
   webSearchMcpTool: webSearch.mcpTool,
+  frontendDisabledTools: resolveDisabledFrontendTools(process.env),
   frontendProfile: frontendProfileConfiguration.frontendProfile,
   frontendMcpConfigPath: frontendProfileConfiguration.frontendMcpConfigPath,
   frontendOpenApiConfigPath: frontendProfileConfiguration.frontendOpenApiConfigPath,
@@ -448,6 +442,11 @@ export const config = {
       model: String(backendModels.qwen).trim(),
       directory: resolveBackendWorkspace('qwen'),
       cliPath: String(process.env.QWEN_CODE_BIN || '').trim(),
+    },
+    minimax: {
+      model: String(backendModels.minimax).trim(),
+      directory: resolveBackendWorkspace('minimax'),
+      cliPath: String(process.env.MINIMAX_CODE_BIN || '').trim(),
     },
     kimi: {
       model: String(backendModels.kimi).trim(),

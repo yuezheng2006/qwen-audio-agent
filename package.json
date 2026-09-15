@@ -54,6 +54,7 @@
     "./knowledge-provider": "./server/src/frontend/knowledge/retrieval-provider.mjs",
     "./web-retrieval": "./server/src/frontend/retrieval/providers/web-retrieval.mjs",
     "./memory-provider": "./server/src/conversation/memory-provider.mjs",
+    "./voicemem-provider": "./server/src/memory/providers/voicemem/provider.mjs",
     "./plugin-sdk": "./server/src/plugins/sdk.mjs",
     "./turn-context-provider": "./server/src/voice/cascade/turn-context.mjs",
     "./platform-capabilities": "./shared/platform-capabilities.mjs",

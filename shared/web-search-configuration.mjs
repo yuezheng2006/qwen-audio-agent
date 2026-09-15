@@ -5,7 +5,10 @@ export function resolveWebSearchConfiguration(env = process.env) {
   const explicitMcpUrl = String(env.QWEN_AUDIO_WEB_SEARCH_MCP_URL || '').trim()
   const dashscopeApiKey = String(env.DASHSCOPE_API_KEY || '').trim()
   const requestedProvider = String(env.QWEN_AUDIO_WEB_SEARCH_PROVIDER || '').trim().toLowerCase()
-  const provider = requestedProvider || (explicitMcpUrl ? 'mcp' : 'so360')
+  const requestedProviderId = requestedProvider === 'ddgs'
+    ? 'so360'
+    : requestedProvider
+  const provider = requestedProviderId || (explicitMcpUrl ? 'mcp' : 'so360')
   if (!['bailian', 'bing', 'mcp', 'none', 'so360'].includes(provider)) {
     throw new Error(
       '不支持的 Web Search Provider：'
