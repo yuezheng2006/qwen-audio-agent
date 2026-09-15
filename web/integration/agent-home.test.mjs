@@ -94,7 +94,7 @@ test(
 );
 
 test(
-  "client Agent home: voice and task readiness stay separate and memory inspection is read-only with retry",
+  "client Agent home: voice and task readiness stay separate and memory can be inspected and forgotten",
   { timeout: 90000 },
   async (t) => {
     const { browser, url } = await browserFixture(t);
@@ -108,30 +108,74 @@ test(
       });
       let reads = 0;
       let memoryAvailable = false;
+      let documents = [
+        {
+          id: "user_document",
+          scope: "user",
+          format: "markdown",
+          editable: true,
+          revision: "r1",
+          content: "- 我偏好中文简洁回答。",
+        },
+      ];
       const writes = [];
+      async function handleMemory(route) {
+        const request = route.request();
+        if (request.method() === "GET") {
+          reads += 1;
+          if (!memoryAvailable) {
+            return route.fulfill({
+              status: 503,
+              json: { error: "暂时无法读取记忆，请检查服务后重试。" },
+            });
+          }
+          return route.fulfill({ json: { documents } });
+        }
+        if (request.method() === "PATCH") {
+          writes.push("PATCH /api/memory");
+          const body = request.postDataJSON() || {};
+          for (const change of body.changes || []) {
+            const scope = change.document === "user" ? "user" : "memory";
+            let document = documents.find((item) => item.scope === scope);
+            if (!document) {
+              document = {
+                id: `${scope}_document`,
+                scope,
+                format: "markdown",
+                editable: true,
+                revision: "r0",
+                content: `# ${scope.toUpperCase()}`,
+              };
+              documents = [...documents, document];
+            }
+            let content = document.content;
+            for (const edit of change.edits || []) {
+              content = content.replace(edit.old_text, edit.new_text);
+            }
+            if (change.append) {
+              content = `${content.replace(/\s+$/u, "")}\n${change.append}`;
+            }
+            const next = {
+              ...document,
+              revision: `r${writes.length + 1}`,
+              content,
+            };
+            documents = documents.map((item) =>
+              item.scope === scope ? next : item,
+            );
+          }
+          return route.fulfill({ json: { changed: 1, documents } });
+        }
+        return route.fallback();
+      }
       await page.route("**/api/health", (route) =>
         route.fulfill({ json: { ok: true, backend, realtimeProviders: [] } }),
       );
-      await page.route("**/api/memory?*", (route) => {
-        reads += 1;
-        assert.equal(route.request().method(), "GET");
-        const requestUrl = new URL(route.request().url());
-        assert.equal(requestUrl.searchParams.get("scope"), "all");
-        assert.equal(requestUrl.searchParams.get("limit"), "64");
-        return memoryAvailable
-          ? route.fulfill({
-              json: {
-                documents: [{ id: "user_document", scope: "user", format: "markdown", content: "我偏好中文简洁回答。" }],
-              },
-            })
-          : route.fulfill({ status: 503, json: { error: "test offline" } });
-      });
-      page.on("request", (request) => {
-        if (!["GET", "HEAD", "OPTIONS"].includes(request.method()))
-          writes.push(request.url());
-      });
+      await page.route("**/api/memory?*", handleMemory);
+      await page.route("**/api/memory", handleMemory);
       await page.goto(url);await page.getByRole("button", { name: "对话", exact: true }).click();
       const home = page.getByRole("region", { name: "聆界双 Agent 工作空间" });
+      await home.getByText(/打断可用不等于已验收全双工/).waitFor();
       await home.getByText("连接与能力", { exact: true }).click();
       const voice = home
         .locator(".agent-experience-line")
@@ -150,8 +194,25 @@ test(
       memoryAvailable = true;
       await home.getByRole("button", { name: "刷新记忆", exact: true }).click();
       await home.getByText("我偏好中文简洁回答。", { exact: true }).waitFor();
-      assert.equal(reads, 2);
+      assert.ok(reads >= 2, "opening then refresh should load memory");
       assert.equal(await home.getByRole("alert").count(), 0);
+      await home.getByRole("button", { name: "修改", exact: true }).click();
+      await home.getByLabel("修改记忆：我偏好中文简洁回答。").fill("改用更短的中文");
+      await home.getByRole("button", { name: "保存", exact: true }).click();
+      await home.getByText("改用更短的中文", { exact: true }).waitFor();
+      await home
+        .getByRole("button", { name: "忘记记忆：改用更短的中文", exact: true })
+        .click();
+      await home.getByText("暂无已保存的记忆。", { exact: true }).waitFor();
+      await home.getByLabel("新记忆").fill("讨论活动时先说地点");
+      await home.getByRole("button", { name: "记住", exact: true }).click();
+      await home.getByText("讨论活动时先说地点", { exact: true }).waitFor();
+      assert.deepEqual(writes, [
+        "PATCH /api/memory",
+        "PATCH /api/memory",
+        "PATCH /api/memory",
+      ]);
+      assert.ok(reads >= 3);
       for (const width of [320, 390, 640, 980, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         assert(
@@ -180,11 +241,16 @@ test(
         }
       }
       await home.getByRole("button", { name: "查看记忆", exact: true }).click();
+      await home.getByRole("button", { name: "查看记忆", exact: true }).click();
+      await home.getByText("讨论活动时先说地点", { exact: true }).waitFor();
       assert.equal(
         await home.getByText("我偏好中文简洁回答。", { exact: true }).count(),
         0,
       );
-      assert.deepEqual(writes, []);
+      assert.equal(
+        await home.getByText("改用更短的中文", { exact: true }).count(),
+        0,
+      );
       await page.close();
     }
   },

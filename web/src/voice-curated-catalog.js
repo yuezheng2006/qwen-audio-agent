@@ -9,8 +9,16 @@ export const CURATED_VOICE_REFERENCES = Object.freeze([
   { id: 'style-dub-narrator', name: '经典配音男声', style: '角色对白、故事、情绪变化', source: '可用公共领域或自录样本' },
 ])
 
-export function filterCuratedVoiceReferences(query = '') {
+export function filterCuratedVoiceReferences(query = '', { hideNames = [] } = {}) {
   const needle = String(query || '').trim().toLowerCase()
-  if (!needle) return [...CURATED_VOICE_REFERENCES]
-  return CURATED_VOICE_REFERENCES.filter(item => `${item.name} ${item.style}`.toLowerCase().includes(needle))
+  const hidden = new Set(
+    (Array.isArray(hideNames) ? hideNames : [])
+      .map(name => String(name || '').trim())
+      .filter(Boolean),
+  )
+  return CURATED_VOICE_REFERENCES.filter(item => {
+    if (hidden.has(item.name)) return false
+    if (!needle) return true
+    return `${item.name} ${item.style}`.toLowerCase().includes(needle)
+  })
 }

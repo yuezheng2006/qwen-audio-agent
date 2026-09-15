@@ -2877,7 +2877,8 @@ header select.frontend-provider option {
 .voice-studio-app .studio-history-panel { padding-left: 4px; }
 .voice-studio-app .studio-history-tabs { display: flex; gap: 7px; margin: 13px 0 70px; }
 .voice-studio-app .studio-history-tabs button { padding: 7px 12px; border: 1px solid var(--color-border); border-radius: 3px; color: var(--color-text-secondary); background: transparent; font-size: 11px; cursor: pointer; }
-.voice-studio-app .studio-history-tabs button.active { border-color: var(--color-border-strong); color: var(--color-accent); background: var(--color-accent-muted); }
+.voice-studio-app .studio-history-tabs button.active,
+.voice-studio-app .studio-history-tabs button[data-state="on"] { border-color: var(--color-border-strong); color: var(--color-accent); background: var(--color-accent-muted); }
 .voice-studio-app .studio-history-empty { padding: 0 12px; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.7; text-align: center; }
 .voice-studio-app .studio-history-list { display: grid; gap: 10px; }
 .voice-studio-app .studio-history-item { padding: 11px; border: 1px solid var(--color-border); border-radius: 5px; background: var(--color-bg-canvas); }

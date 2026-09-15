@@ -12,6 +12,8 @@ import './studio-workbench.css'
 import './local-resources.css'
 import './voice-gallery.css'
 import './audio-ui/audio-ui.css'
+import './ui/ui.css'
+import './ui/layout.css'
 import './ui-controls.css'
 
 applyStoredAppearance()

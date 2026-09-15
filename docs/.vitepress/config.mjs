@@ -81,6 +81,7 @@ function sidebar(prefix = '') {
       items: [
         page('扩展总览', 'Extension Overview', 'extensions'),
         page('架构总览', 'Architecture Overview', 'architecture/overview'),
+        page('落地场景', 'Landing Scenarios', 'architecture/landing-scenarios'),
         page('详细架构', 'Architecture Deep Dive', 'architecture/deep-dive'),
         page('稳定性契约', 'Gateway Contract', 'contract'),
         page('客户端协议', 'Client Protocol', 'gateway-protocol'),
@@ -105,6 +106,7 @@ function sidebar(prefix = '') {
         page('LightRAG', 'LightRAG', 'scenarios/lightrag'),
         page('演示文稿', 'Presentations', 'resources/presentations'),
         page('规划记录', 'Planning Records', 'resources/planning'),
+        page('参考项目', 'Reference Projects', 'research/reference-projects'),
         page('参考论文', 'Papers', 'resources/papers'),
       ],
     },

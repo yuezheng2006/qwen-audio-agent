@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserFixture, openStudio, openStudioView } from "./browser-fixture.mjs";
+import { browserFixture, openStudio, openStudioView, revealStudioHistory } from "./browser-fixture.mjs";
 
 test(
   "client layout: eleven tabs fit six widths and retain workbench and story state",
@@ -59,10 +59,7 @@ test(
       "这是需要保留的中文文稿。",
     );
     await page.getByRole("button", { name: "生成音频", exact: true }).click();
-    await page.locator(".studio-history-item").waitFor({ state: "attached" });
-    const history = page.locator(".studio-workbench .studio-history-panel");
-    if (!(await history.evaluate(element => element.open))) await history.locator("summary").click();
-    await page.locator(".studio-history-item").waitFor();
+    await revealStudioHistory(page);
     await page.getByRole("button", { name: "收藏", exact: true }).click();
     await page.getByRole("button", { name: "已收藏", exact: true }).click();
     assert.equal(await page.locator(".studio-history-item").count(), 1);

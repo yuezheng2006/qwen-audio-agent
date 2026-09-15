@@ -14,13 +14,14 @@ import {
   GatewayClientProtocolEvent,
 } from '../../../shared/gateway-client-protocol.mjs'
 import { GatewayClient } from '../../../shared/gateway-client-sdk.mjs'
-import { gatewayReferenceClientCapabilities } from '../../../clients/lingora-desktop/runtime/shared/gateway-client-profiles.mjs'
+import { gatewayReferenceClientCapabilities } from '../../../shared/gateway/client-profiles.mjs'
 import { decodePcm, pcmBase64, resample } from './audio.js'
 import { createMicrophoneCaptureLifecycle, microphoneErrorMessage } from './microphone-capture.js'
 import { confirmTrackedPlaybackStart } from './playback-lifecycle.js'
 import { t } from '../i18n.js'
 import { isNativeClient, nativeGatewayOrigin } from '../desktop-bridge.js'
 import { acquireMicrophoneStream } from '../audio-devices.js'
+import { avatarSessionOpen, initialAvatarState, reduceAvatarState } from './avatar-state.js'
 
 const DEFAULT_INPUT_RATE = 16000
 const OUTPUT_RATE = 24000
@@ -247,6 +248,9 @@ export default function useRealtimeVoice({
   )
   const [inputReady, setInputReady] = useState(false)
   const [outputActive, setOutputActive] = useState(false)
+  const [avatar, setAvatar] = useState(initialAvatarState)
+  const [avatarMuted, setAvatarMuted] = useState(false)
+  const avatarRef = useRef(initialAvatarState())
   const [connectionRevision, setConnectionRevision] = useState(0)
   const [connectionBlocked, setConnectionBlocked] = useState('')
   const [error, setError] = useState('')
@@ -383,7 +387,39 @@ export default function useRealtimeVoice({
     }
   }, [sendSocketEvent])
 
+  const updateAvatar = useCallback(event => {
+    avatarRef.current = reduceAvatarState(avatarRef.current, event)
+    setAvatar(avatarRef.current)
+  }, [])
+
+  const startAvatar = useCallback(() => {
+    if (!avatarRef.current.available) return
+    if (sendSocketEvent({ type: GatewayClientEvent.AVATAR_START })) {
+      updateAvatar({ type: GatewayServerEvent.AVATAR_STATE, state: 'connecting', reason: '' })
+    }
+  }, [sendSocketEvent, updateAvatar])
+
+  const stopAvatar = useCallback((reason = 'disabled') => {
+    // Detach remote tracks immediately; do not wait for HTTP session cleanup.
+    updateAvatar({ type: GatewayServerEvent.AVATAR_STATE, state: 'stopping', reason })
+    setOutputActive(false)
+    sendSocketEvent({ type: GatewayClientEvent.AVATAR_STOP, reason })
+  }, [sendSocketEvent, updateAvatar])
+
+  const avatarReady = useCallback(sessionId => (
+    sendSocketEvent({ type: GatewayClientEvent.AVATAR_READY, sessionId })
+  ), [sendSocketEvent])
+
+  useEffect(() => {
+    const release = () => {
+      if (avatarSessionOpen(avatarRef.current)) stopAvatar('disabled')
+    }
+    window.addEventListener('pagehide', release)
+    return () => window.removeEventListener('pagehide', release)
+  }, [stopAvatar])
+
   const stopPlayback = useCallback((reason = '') => {
+    setAvatarMuted(true)
     setOutputActive(false)
     playbackEpoch.current += 1
     const playback = playbackRef.current
@@ -655,6 +691,15 @@ export default function useRealtimeVoice({
     const handleEvent = event => {
       if (!currentConnection()) return
       dispatchClientState(event)
+      if (event.type === GatewayServerEvent.AVATAR_STATE) {
+        updateAvatar(event)
+        if (event.state === 'ready' || event.state === 'active') setAvatarMuted(false)
+        if (event.state !== 'active') setOutputActive(false)
+      }
+      if (event.type === GatewayServerEvent.VOICE_STATE && avatarRef.current.state === 'active') {
+        setOutputActive(event.state === 'speaking')
+        if (event.state === 'speaking') setAvatarMuted(false)
+      }
       if (event.type === GatewayServerEvent.VOICE_READY && event.inputSampleRate) {
         inputSampleRate.current = event.inputSampleRate
         hasConnectedRef.current = true
@@ -762,6 +807,7 @@ export default function useRealtimeVoice({
           dispatchClientState(connectedEvent)
           eventRef.current?.(connectedEvent)
         } else if (status.state === 'occupied') {
+          updateAvatar({ type: GatewayServerEvent.AVATAR_STATE, ...initialAvatarState() })
           releaseManualInputGuard()
           stopPlayback()
           setConnectionBlocked('client_occupied')
@@ -776,6 +822,7 @@ export default function useRealtimeVoice({
           setError(t('实时语音连接中断，正在重连'))
           setVisualError(true)
         } else if (status.state === 'disconnected') {
+          updateAvatar({ type: GatewayServerEvent.AVATAR_STATE, ...initialAvatarState() })
           releaseManualInputGuard()
           stopPlayback()
           const disconnectedEvent = {
@@ -798,6 +845,7 @@ export default function useRealtimeVoice({
 
     return () => {
       connectionDisposed = true
+      updateAvatar({ type: GatewayServerEvent.AVATAR_STATE, ...initialAvatarState() })
       stopPlayback('connection_closed')
       client.stop()
       socketRef.current = null
@@ -806,6 +854,7 @@ export default function useRealtimeVoice({
     }
   }, [
     connectionRevision,
+    updateAvatar,
     clientLabel,
     clientStatesSignature,
     clientType,
@@ -1071,6 +1120,11 @@ export default function useRealtimeVoice({
     visualState: visualVoiceState(state),
     inputReady,
     outputActive,
+    avatar,
+    avatarMuted,
+    startAvatar,
+    stopAvatar,
+    avatarReady,
     error,
     visualError,
     connectionState,

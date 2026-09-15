@@ -31,14 +31,14 @@ test('friendly names drop source and denoise suffixes', () => {
 })
 
 test('active roster after QA removals', () => {
-  for (const name of ['刘震云', '罗永浩', '雷军', '马云', '白岩松', '单田芳', '马季']) {
+  for (const name of ['刘震云', '罗永浩', '雷军', '马云', '白岩松', '单田芳', '马季', '刘强东', '马化腾', '张一鸣', '郭德纲', '赵本山', '赵丽蓉']) {
     assert.ok(CURATED_CELEB_NAMES.includes(name), name)
     assert.equal(isDraftCelebVoice({ label: `${name}·样本·降噪` }), false)
   }
 })
 
 test('QA rejects are demoted and hidden', () => {
-  for (const name of ['周迅', '黄渤', '徐峥', '林志玲', '冯巩', '郭德纲']) {
+  for (const name of ['周迅', '黄渤', '徐峥', '林志玲', '冯巩']) {
     assert.ok(DEMOTED_CELEB_NAMES.includes(name), name)
     assert.equal(isDraftCelebVoice({ label: `${name}·任意·降噪` }), true)
   }

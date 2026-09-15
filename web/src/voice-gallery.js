@@ -10,20 +10,25 @@ export const CURATED_CELEB_NAMES = [
   '白岩松',
   '单田芳',
   '马季',
+  '刘强东',
+  '马化腾',
+  '张一鸣',
+  '郭德纲',
+  '赵本山',
+  '赵丽蓉',
   // kept only for draft/demoted matching:
   '周迅',
   '黄渤',
   '徐峥',
   '林志玲',
   '冯巩',
-  '郭德纲',
 ]
 
 /**
  * Removed from gallery after QA — likeness failed / unused / bad source audio.
  * Hidden even with 「降噪」label; profiles are also deleted from disk.
  */
-export const DEMOTED_CELEB_NAMES = ['周迅', '郭德纲', '黄渤', '徐峥', '林志玲', '冯巩']
+export const DEMOTED_CELEB_NAMES = ['周迅', '黄渤', '徐峥', '林志玲', '冯巩']
 
 export function celebNameFromLabel(label) {
   const text = String(label || '').trim()

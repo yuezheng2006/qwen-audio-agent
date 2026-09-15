@@ -28,6 +28,7 @@
       },
       "notes": "中性演示女声，语气柔和亲切。"
       ,"styleTags": ["温暖", "陪伴", "睡前"]
+      ,"memoryScopes": ["user", "conversation"]
     },
     {
       "id": "demo-bright-female",
@@ -41,6 +42,7 @@
       },
       "notes": "中性演示女声，节奏轻快。"
       ,"styleTags": ["明快", "播客", "活力"]
+      ,"memoryScopes": ["user", "conversation"]
     },
     {
       "id": "demo-story-male",

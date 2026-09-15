@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { browserFixture, openStudio, openStudioView } from './browser-fixture.mjs'
+import { browserFixture, openStudio, openStudioView, revealStudioHistory } from './browser-fixture.mjs'
 
 async function openClone(t) {
   const { browser, url } = await browserFixture(t)
@@ -137,9 +137,7 @@ test('native workbench switches real decoded results through one playback channe
     }
   })
   await page.getByRole('button', { name: '生成音频', exact: true }).click()
-  await page.locator(".studio-history-item").waitFor({ state: "attached" });
-    if (!(await page.locator(".studio-workbench .studio-history-panel").evaluate(element => element.open))) await page.locator(".studio-workbench .studio-history-panel > summary").click();
-    await page.locator(".studio-history-item").waitFor();
+  await revealStudioHistory(page)
   await page.getByRole('button', { name: '生成音频', exact: true }).click()
   await page.waitForFunction(() => document.querySelectorAll('.studio-history-item').length === 2)
   await page.locator('.studio-history-item').nth(0).getByRole('button', { name: '播放生成结果' }).click()

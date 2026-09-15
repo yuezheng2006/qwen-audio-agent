@@ -6,9 +6,22 @@ const tokens = read('../../tokens.css')
 const controls = read('../src/ui-controls.css')
 
 test('locked UI control tokens keep one scale and consume only defined design tokens', () => {
-  for (const [name, value] of Object.entries({ '--control-height-sm': '32px', '--control-height-md': '36px', '--control-height-primary': '44px', '--radius-md': '8px', '--control-radius': 'var(--radius-md)' })) assert.ok(tokens.includes(`${name}: ${value};`), name)
+  for (const [name, value] of Object.entries({
+    '--control-height-sm': '32px',
+    '--control-height-md': '36px',
+    '--control-height-primary': '44px',
+    '--control-min-width': '72px',
+    '--control-max-width': '100%',
+    '--radius-md': '8px',
+    '--control-radius': 'var(--radius-md)',
+    '--layout-page-padding-inline': 'var(--space-4)',
+    '--layout-header-min-height': 'var(--control-height-lg)',
+    '--layout-content-gap': 'var(--space-5)',
+  })) assert.ok(tokens.includes(`${name}: ${value};`), name)
   const declared = new Set([...tokens.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]))
-  for (const [, name] of controls.matchAll(/var\((--[\w-]+)/g)) assert.ok(declared.has(name), `Undefined control token ${name}`)
+  for (const file of [controls, read('../src/ui/layout.css'), read('../src/ui/ui.css')]) {
+    for (const [, name] of file.matchAll(/var\((--[\w-]+)/g)) assert.ok(declared.has(name), `Undefined control token ${name}`)
+  }
   assert.doesNotMatch(controls, /!important/)
   const composerSelector = ':is(#root, [role="dialog"], [role="alertdialog"]) .composer-row textarea, :is(#root, [role="dialog"], [role="alertdialog"]) textarea.ui-control--composer'
   for (const [, selector, declarations] of controls.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -24,8 +37,9 @@ test('control final layer includes portals all interaction states and explicit s
   const main = read('../src/main.jsx')
   const stylesheets = [...main.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map(match => match[1])
   assert.equal(stylesheets.at(-1), './ui-controls.css')
+  assert.ok(stylesheets.includes('./ui/layout.css'))
   assert.match(read('../src/styles.css'), /@import ['"]\.\.\/\.\.\/tokens\.css['"]/)
-  for (const selector of ['[role="dialog"]', '[data-radix-popper-content-wrapper]', '.ui-structural-button', '.header-mic', '.conversation-settings-trigger', ':hover', ':focus-visible', ':active', ':disabled', '[aria-busy="true"]', '[aria-invalid="true"]', '[data-state="success"]', '[type="checkbox"]', '[type="range"]', '[type="file"]']) assert.ok(controls.includes(selector), selector)
+  for (const selector of ['[role="dialog"]', '[data-radix-popper-content-wrapper]', '.ui-structural-button', '.header-mic', '.conversation-settings-trigger', ':hover', ':focus-visible', ':active', ':disabled', '[aria-busy="true"]', '[aria-invalid="true"]', '[data-state="success"]', '[data-state="on"]', '[type="checkbox"]', '[type="range"]', '[type="file"]', 'min-width', '--color-control-active', '--color-primary-active']) assert.ok(controls.includes(selector), selector)
   assert.match(controls, /prefers-reduced-motion/)
   assert.match(controls, /textarea:not\(\.ui-control--composer\)\s*\{\s*height:\s*auto/)
 })

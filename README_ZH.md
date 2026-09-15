@@ -102,7 +102,7 @@ npm install -g qwen-audio-agent
 ```
 
 从源码安装、从 GitHub 安装最新代码以及获取 DashScope API Key 的详细步骤见
-[安装指南](docs/getting-started/install.zh.md)。
+[安装指南](docs/getting-started/install.zh.md)。把仓库交给 Cursor / Codex 时，使用该页的「交给 Agent 安装」整段提示词；人只写入 `config.env`，不要把 Key 贴进聊天。
 
 ## 快速开始
 

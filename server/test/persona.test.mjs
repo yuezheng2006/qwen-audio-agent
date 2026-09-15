@@ -95,6 +95,12 @@ test('Nuwa persona VOICE/SKILL exist for curated gallery names', () => {
     'mayun',
     'baiyansong',
     'shantianfang',
+    'liuqiangdong',
+    'mahuateng',
+    'zhangyiming',
+    'guodegang',
+    'zhaobenshan',
+    'zhaolirong',
     'support',
   ]) {
     const body = loadPersonaBody(id)

@@ -52,6 +52,7 @@ export const GatewayClientCapability = Object.freeze({
   INPUT_IMAGE: 'input.image',
   INPUT_FILE: 'input.file',
   PLAYBACK_RECEIPTS: 'playback.receipts',
+  AVATAR_OUTPUT: 'avatar.output',
   TASK_COMMANDS: 'tasks.commands',
   PERMISSION_RESPOND: 'permissions.respond',
   INPUT_RESPOND: 'tasks.input.respond',
@@ -81,6 +82,7 @@ export const GATEWAY_CLIENT_IMPLEMENTED_CAPABILITIES = Object.freeze([
   GatewayClientCapability.INPUT_IMAGE,
   GatewayClientCapability.INPUT_FILE,
   GatewayClientCapability.PLAYBACK_RECEIPTS,
+  GatewayClientCapability.AVATAR_OUTPUT,
   GatewayClientCapability.TASK_COMMANDS,
   GatewayClientCapability.PERMISSION_RESPOND,
   GatewayClientCapability.INPUT_RESPOND,
@@ -374,6 +376,9 @@ const GATEWAY_RUNTIME_SERVER_MESSAGE_SCHEMAS = Object.freeze({
 })
 
 const GATEWAY_RUNTIME_REQUIRED_CAPABILITIES = Object.freeze({
+  [GatewayClientEvent.AVATAR_START]: GatewayClientCapability.AVATAR_OUTPUT,
+  [GatewayClientEvent.AVATAR_READY]: GatewayClientCapability.AVATAR_OUTPUT,
+  [GatewayClientEvent.AVATAR_STOP]: GatewayClientCapability.AVATAR_OUTPUT,
   [GatewayClientProtocolEvent.CLIENT_EVENT_PUBLISH]: GatewayClientCapability.CLIENT_EVENTS,
   [GatewayClientProtocolEvent.SESSION_OUTPUT_VOICE_UPDATE]: GatewayClientCapability.SESSION_OUTPUT_VOICE,
   [GatewayClientProtocolEvent.CLIENT_ACTION_RESULT]: GatewayClientCapability.CLIENT_ACTION_ENTER_SLEEP,

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserFixture, openStudio, openStudioView } from "./browser-fixture.mjs";
+import { browserFixture, openStudio, openStudioView, revealStudioHistory } from "./browser-fixture.mjs";
 
 test(
   "studio design: approval gates workbench use and shares the created voice with library",
@@ -93,9 +93,7 @@ test(
       .getByRole("textbox", { name: "文稿", exact: true })
       .fill("这里用刚刚设计的音色生成文稿。");
     await p.getByRole("button", { name: "生成音频", exact: true }).click();
-    await p.locator(".studio-history-item").waitFor({ state: "attached" });
-    if (!(await p.locator(".studio-workbench .studio-history-panel").evaluate(element => element.open))) await p.locator(".studio-workbench .studio-history-panel > summary").click();
-    await p.locator(".studio-history-item").waitFor();
+    await revealStudioHistory(p);
     assert.equal(narrated.profile_id, "design-voice");
     assert.equal(narrated.voice, "cosyvoice-design-remote");
     await openStudioView(p, "声音库");

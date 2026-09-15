@@ -281,7 +281,9 @@ export default function VoiceGallery({
       return hay.includes(query)
     })
   })()
-  const curatedReferences = filterCuratedVoiceReferences(galleryQuery)
+  const curatedReferences = filterCuratedVoiceReferences(galleryQuery, {
+    hideNames: visibleVoiceProfiles.map(profile => friendlyVoiceName(profile)),
+  })
 
   const run = async (fn) => {
     setPreviewRetry(null)
@@ -597,7 +599,7 @@ export default function VoiceGallery({
                           {voiceServiceLabel(profile.provider)}
                           {profile.personaId && (
                             <span className="voice-persona-badge">
-                              {profile.personaId === 'fengge' ? '峰哥案例' : profile.personaId === 'luoyonghao' ? '罗永浩案例' : '人格案例'}
+                              {`${friendlyVoiceName(profile)}案例`}
                             </span>
                           )}
                         </div>

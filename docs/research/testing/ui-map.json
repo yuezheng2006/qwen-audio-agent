@@ -97,7 +97,7 @@
   },
   {
     "id": "client.agent-home",
-    "label": "双Agent首页、示例草稿、能力导航与记忆只读查看",
+    "label": "双Agent首页、示例草稿、能力导航与记忆查看修改忘记备份",
     "unit": [
       {
         "file": "web/test/agent-experience.test.mjs",
@@ -106,6 +106,22 @@
       {
         "file": "web/test/agent-experience.test.mjs",
         "test": "agent examples contain editable prompts covering conversation files memory and knowledge"
+      },
+      {
+        "file": "web/test/memory-control.test.mjs",
+        "test": "deleting a short fact never damages a longer fact with the same prefix"
+      },
+      {
+        "file": "web/test/memory-control.test.mjs",
+        "test": "edits only the selected visible fact"
+      },
+      {
+        "file": "web/test/memory-control.test.mjs",
+        "test": "memory backup exports documents without keys or extra fields"
+      },
+      {
+        "file": "web/test/memory-control.test.mjs",
+        "test": "memory backup import replaces documents and rejects secrets"
       }
     ],
     "integration": [
@@ -115,10 +131,10 @@
       },
       {
         "file": "web/integration/agent-home.test.mjs",
-        "test": "client Agent home: voice and task readiness stay separate and memory inspection is read-only with retry"
+        "test": "client Agent home: voice and task readiness stay separate and memory can be inspected and forgotten"
       }
     ],
-    "boundary": "HTTP和WebSocket隔离；验证示例不提交、不清附件、记忆仅读取及失败重试，不能证明真实Agent完成任务或保存记忆。"
+    "boundary": "HTTP和WebSocket隔离；验证示例不提交、不清附件、记忆读取失败重试、PATCH 修改/忘记/记住、以及不含密钥的导出/导入。不能证明真实 Agent 完成任务或云端记忆质量。"
   },
   {
     "id": "client.conversation",
@@ -325,7 +341,7 @@
         "test": "global settings: category switch search and agent save stay on a 3-pane shell"
       }
     ],
-    "boundary": "Native IPC隔离模拟保存/失败草稿保留、安装状态、运行任务保护、重启失败重试及四导航响应式；不调用真实认证/安装或修改用户配置。"
+    "boundary": "Native IPC隔离模拟保存/失败草稿保留、安装状态、运行任务保护、重启失败重试、一般→记忆文档面板及四导航响应式；不调用真实认证/安装或修改用户配置。"
   },
   {
     "id": "media.autosubs",

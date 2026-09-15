@@ -1,6 +1,7 @@
 # 配置总览
 
 通常只需配置语音前台凭据；要让助手办事，再选择后台 Agent。
+Web 对话的可选数字人输出见 [LiveAvatar 配置](configuration/liveavatar.zh.md)。
 桌面版可在设置页编辑常用项，CLI 用户通过以下命令找到配置文件：
 
 ```bash

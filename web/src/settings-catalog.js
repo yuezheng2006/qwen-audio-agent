@@ -13,6 +13,12 @@ export const SETTINGS_GROUPS = [
         icon: 'palette',
         keywords: ['主题', '语言', '字体', '密度', '深色', '浅色', '简体中文', 'theme', 'language'],
       },
+      {
+        id: 'memory',
+        label: '记忆',
+        icon: 'bookmark',
+        keywords: ['记忆', '忘记', '偏好', '导出', '导入', '备份', 'USER.md', 'MEMORY.md', 'memory'],
+      },
     ],
   },
   {
@@ -41,7 +47,7 @@ export const SETTINGS_GROUPS = [
         id: 'agent',
         label: '本地 Agent',
         icon: 'bot',
-        keywords: ['claude', 'codex', '工作目录', '执行端', '技能', '记忆'],
+        keywords: ['claude', 'codex', '工作目录', '执行端', '技能'],
       },
       {
         id: 'keys',

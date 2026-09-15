@@ -46,7 +46,10 @@ Adapting the runtime to a new scenario means swapping the client (the
 environment) and the backend (the tools for that environment). The Gateway
 changes only through declarative seams: persona files, announcement
 policy, frontend MCP tools and OpenAPI operations, and knowledge/memory
-providers. See the [scenario examples](../scenarios/smart-cockpit.md).
+providers. Future landings are two thin apps: **presence conversation**
+(Mural class) and **voice mutates a world** (Sketchpad class). The core
+must make lookalike apps cheap; see [Landing scenarios](./landing-scenarios.md).
+Cockpit example: [scenario examples](../scenarios/smart-cockpit.md).
 
 ## The nonblocking loop
 
@@ -58,6 +61,8 @@ backend.
 
 ## Read next
 
+- [Landing scenarios](./landing-scenarios.md) — presence conversation and
+  voice-mutates-a-world: the core must make lookalike apps cheap.
 - [Deep dive](deep-dive.md) — the product-boundary invariants: realtime
   tool surface, session ownership, work states, result delivery, process
   ownership, and the review checklist.

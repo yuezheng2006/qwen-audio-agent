@@ -110,7 +110,7 @@ function inputSchemaSummary(schema) {
   return fields.length ? JSON.stringify(fields) : ''
 }
 
-function send(ws, event) {
+function sendWire(ws, event) {
   if (ws.readyState !== WebSocket.OPEN) return
   const protocol = clientProtocolSessions.get(ws)
   const wireEvent = protocol ? protocol.encode(event) : event
@@ -174,6 +174,7 @@ export function attachRealtimeGateway(server, {
   realtimeProviderRegistry = defaultRealtimeProviderRegistry,
   defaultRealtimeProvider = config.audioProvider,
   realtimeFrontendFactory = undefined,
+  avatarOutputFactory = null,
   frontendRetrieval = null,
   frontendKnowledge = null,
   frontendToolSources = [],
@@ -189,6 +190,7 @@ export function attachRealtimeGateway(server, {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 20 * 1024 * 1024 })
   const supportedClientCapabilities = GATEWAY_CLIENT_IMPLEMENTED_CAPABILITIES
     .filter(capability => {
+      if (capability === GatewayClientCapability.AVATAR_OUTPUT) return Boolean(avatarOutputFactory)
       if (capability === GatewayClientCapability.CLIENT_EVENTS) {
         return Boolean(clientEventRouter)
       }
@@ -207,6 +209,7 @@ export function attachRealtimeGateway(server, {
   const voiceConnections = new Map()
   const activeClientSockets = new Map()
   const replayBuffers = new Map()
+  const avatarOutputs = new Set()
   const frontendToolSourcesReady = Promise.all(
     frontendToolSources.map(source => source.initialize()),
   ).catch(error => {
@@ -230,7 +233,7 @@ export function attachRealtimeGateway(server, {
     const active = activeVoiceClients.active(ownerId)
     const holder = active?.descriptor || null
     for (const client of voiceConnections.get(ownerId) || []) {
-      send(client.ws, {
+      sendWire(client.ws, {
         type: 'voice.ownership',
         state: active === client
           ? 'active'
@@ -265,6 +268,11 @@ export function attachRealtimeGateway(server, {
   })
 
   wss.on('connection', (ws, url, identity) => {
+    let avatarOutput = null
+    const send = (target, event) => {
+      if (target === ws && avatarOutput?.handle(event)) return
+      sendWire(target, event)
+    }
     const workspace = normalizeWorkspace(url.searchParams.get('workspace'))
     const ownerId = workspaceOwnerId(identity.ownerId, workspace)
     const sessionId = url.searchParams.get('sessionId') || 'main'
@@ -920,6 +928,21 @@ export function attachRealtimeGateway(server, {
       turnCitations,
     })
 
+    avatarOutput = avatarOutputFactory?.({
+      send: event => sendWire(ws, event),
+      log: (event, fields) => connectionLogger.warn(event, fields),
+      onPlayback: (state, id, reason) => {
+        if (!presentationRuntime.has(id)) return
+        // Cancellation must also release state when ownership has just moved.
+        if (state === 'cancelled') presentationRuntime.cancelPlayback(id, { reason })
+        else if (outputEnabled && activeVoiceClients.isActive(ownerId, voiceClient)) {
+          if (state === 'started') presentationRuntime.startPlayback(id)
+          else presentationRuntime.finishPlayback(id)
+        }
+      },
+    }) || null
+    if (avatarOutput) avatarOutputs.add(avatarOutput)
+
     const queueNotification = task => {
       if (task.status === 'completed') {
         announcements.completed(task)
@@ -1501,6 +1524,11 @@ export function attachRealtimeGateway(server, {
         }
         descriptor = clientDescriptor(event)
         voiceClient.descriptor = descriptor
+        send(ws, {
+          type: GatewayServerEvent.AVATAR_STATE,
+          available: Boolean(avatarOutputFactory),
+          state: 'off',
+        })
         connectionLogger.info('voice_client.configured', {
           clientType: descriptor.type,
           clientLabel: descriptor.label,
@@ -1598,6 +1626,23 @@ export function attachRealtimeGateway(server, {
             realtimeSession.ensure().catch(reportFrontendError)
           }
         }).catch(reportFrontendError)
+      } else if (event.type === GatewayClientEvent.AVATAR_START) {
+        if (!admitted || !outputEnabled || !activeVoiceClients.isActive(ownerId, voiceClient)
+          || !avatarOutput || sleeping || inputSuspended) {
+          send(ws, { type: GatewayServerEvent.AVATAR_STATE, available: Boolean(avatarOutput), state: 'error', reason: 'voice_unavailable' })
+          return
+        }
+        realtimeSession.cancelResponse()
+        send(ws, { type: GatewayServerEvent.PLAYBACK_CLEAR, reason: 'output_changed' })
+        void avatarOutput.start()
+      } else if (event.type === GatewayClientEvent.AVATAR_READY) {
+        if (!outputEnabled || !activeVoiceClients.isActive(ownerId, voiceClient)
+          || !avatarOutput?.canActivate(event.sessionId)) return
+        realtimeSession.cancelResponse()
+        send(ws, { type: GatewayServerEvent.PLAYBACK_CLEAR, reason: 'output_changed' })
+        avatarOutput.activate(event.sessionId)
+      } else if (event.type === GatewayClientEvent.AVATAR_STOP) {
+        void avatarOutput?.stop(event.reason || 'disabled')
       } else if (event.type === GatewayClientEvent.UNMUTE) {
         if (nonVoiceClient) {
           inputEnabled = false
@@ -1663,6 +1708,7 @@ export function attachRealtimeGateway(server, {
         announcementWindow.interrupt()
         announcements.dismissActive()
         realtimeSession.cancelResponse()
+        send(ws, { type: GatewayServerEvent.PLAYBACK_CLEAR, reason: 'user_interruption' })
       } else if (event.type === GatewayClientEvent.PLAYBACK_STARTED) {
         const id = String(event.responseId || '')
         const playbackContext = presentationRuntime.get(id)
@@ -1698,6 +1744,7 @@ export function attachRealtimeGateway(server, {
           })
         }
       } else if (event.type === GatewayClientEvent.MUTE) {
+        void avatarOutput?.stop('disabled')
         releaseVoiceClient()
         sleeping = false
         waking = false
@@ -1725,6 +1772,9 @@ export function attachRealtimeGateway(server, {
     })
 
     ws.on('close', () => {
+      if (avatarOutput) {
+        void avatarOutput.close().finally(() => avatarOutputs.delete(avatarOutput))
+      }
       activeClientSockets.delete(ws)
       clientProtocolSessions.delete(ws)
       connectionLogger.info('voice_client.disconnected', {
@@ -1820,8 +1870,9 @@ export function attachRealtimeGateway(server, {
   })
 
   return {
-    close() {
+    async close() {
       for (const client of wss.clients) client.close()
+      await Promise.all([...avatarOutputs].map(output => output.close()))
       return new Promise(resolveClose => {
         wss.close(() => resolveClose())
       })

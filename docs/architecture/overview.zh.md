@@ -34,7 +34,10 @@ qwen-audio-agent 是一个实时语音运行时，让 AI Agent 持续交流、�
 
 把运行时适配到新场景 = 换客户端（环境）+ 换后台（操作环境的工具）。
 网关只通过声明式接缝变化：人设文件、播报策略、前台 MCP 工具与 OpenAPI
-操作、知识/记忆 Provider。见[场景示例](../scenarios/smart-cockpit.zh.md)。
+操作、知识/记忆 Provider。未来落地就是两类薄应用：**在场对话**（Mural 类）和
+**语音改世界**（Sketchpad 类）；核心必须让同类应用很快能做出来，见
+[落地场景](./landing-scenarios.zh.md)。座舱示例见
+[场景示例](../scenarios/smart-cockpit.zh.md)。
 
 ## 非阻塞循环
 
@@ -44,5 +47,6 @@ qwen-audio-agent 是一个实时语音运行时，让 AI Agent 持续交流、�
 
 ## 继续阅读
 
+- [落地场景](./landing-scenarios.zh.md)——在场对话与语音改世界：核心要支持很快做出同类应用。
 - [详细架构](deep-dive.zh.md)——产品边界不变量：前台工具面、会话归属、
   工作状态、结果投递、进程归属与评审清单。

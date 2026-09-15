@@ -2,23 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookMarked,
   BookOpen,
-  Check,
-  ChevronDown,
   FileText,
   Film,
   Fingerprint,
-  History,
   House,
   LibraryBig,
   Mic,
   Music2,
   Play,
   Plus,
-  Search,
   SlidersHorizontal,
-  Volume2,
   Wand2,
 } from 'lucide-react'
+import StudioWorkbench from './studio/StudioWorkbench.jsx'
 import VoiceGallery from './VoiceGallery.jsx'
 import './clone-story.css'
 import { parseStoryProject, serializeStoryProject, STORY_PROJECT_MAX_BYTES, STORY_MAX_SEGMENTS } from './story-project.js'
@@ -36,11 +32,9 @@ import MediaWorkspacePanel from './MediaWorkspacePanel.jsx'
 import ModelCataloguePanel from './ModelCataloguePanel.jsx'
 import {
   friendlyVoiceName,
-  voiceServiceLabel,
   recommendedVoiceProfiles,
 } from './voice-gallery.js'
 import { defaultVoiceStudioView, resolveVoiceStudioView } from './voice-studio-launchpad.js'
-import VoiceAvatar from './VoiceAvatar.jsx'
 
 const STUDIO_TABS = [
   ['overview', '首页', House],
@@ -635,10 +629,6 @@ function ClonePage({
   )
 }
 
-function audioDataUrl(base64) {
-  return `data:audio/wav;base64,${base64}`
-}
-
 function StoryPage({ open, onOpenGallery }) {
   const [profiles, setProfiles] = useState([])
   const [pendingProject, setPendingProject] = useState(null)
@@ -771,242 +761,6 @@ function StoryPage({ open, onOpenGallery }) {
       </div>
 
       {audioUrl && <div className="story-result"><strong>{draftChanged ? '上次生成结果' : '当前文稿的生成结果'}</strong>{draftChanged && <p role="status">下方音频对应上次合成的文稿，不包含刚才的修改。</p>}<WaveformPlayer src={audioUrl} open={open} label="故事结果" /><a href={audioUrl} download="聆界-故事.wav">下载故事音频</a><small>{report?.segment_count || '—'} 段台词 · {report?.speaker_count || '—'} 个角色</small></div>}
-    </div>
-  )
-}
-
-function StudioWorkbench({ open, nativeEnvironment, runtime, nativeGatewayReady, preferredProfile, onOpenGallery, onOpenClone, demoDraft }) {
-  const [profiles, setProfiles] = useState([])
-  const [loadingProfiles, setLoadingProfiles] = useState(true)
-  const [selectedProfile, setSelectedProfile] = useState(null)
-  useEffect(() => {
-    if (preferredProfile && ['ready', 'confirmed'].includes(preferredProfile.status) && preferredProfile.provider === 'dashscope') setSelectedProfile(preferredProfile)
-  }, [preferredProfile])
-  const [query, setQuery] = useState('')
-  const [text, setText] = useState('')
-  const appliedDemo = useRef(null)
-  useEffect(() => {
-    if (!demoDraft?.id || appliedDemo.current === demoDraft.id) return
-    appliedDemo.current = demoDraft.id
-    setText(current => current ? `${current}\n\n${demoDraft.text}` : demoDraft.text)
-  }, [demoDraft])
-  const [history, setHistory] = useState([])
-  const [historyFilter, setHistoryFilter] = useState('all')
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const workbenchRef = useRef(null)
-  useEffect(() => {
-    if (!open || !workbenchRef.current) return undefined
-    const element = workbenchRef.current
-    const measure = () => {
-      const rail = document.querySelector('.app-rail')?.getBoundingClientRect()
-      const bottom = rail && rail.top > innerHeight / 2 ? Math.min(innerHeight, rail.top) : innerHeight
-      element.style.setProperty('--studio-viewport-room', `${Math.max(240, bottom - element.getBoundingClientRect().top - 16)}px`)
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(element.parentElement)
-    window.addEventListener('resize', measure)
-    measure()
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
-  }, [open])
-  const importRef = useRef(null)
-  const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open) return undefined
-    let cancelled = false
-    setLoadingProfiles(true)
-    const loadProfiles = async () => {
-      if (nativeEnvironment?.localSpeech && !nativeEnvironment.services?.DASHSCOPE_API_KEY) { setLoadingProfiles(false); return }
-      let lastError
-      for (let attempt = 0; attempt < 30 && !cancelled; attempt += 1) {
-        if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 400))
-        try {
-          const response = await fetch(apiUrl('voice/profiles'), { cache: 'no-store' })
-          if (!response.ok) throw new Error(`声音库请求失败（${response.status}）`)
-          const payload = await response.json()
-          if (cancelled) return
-          const nextProfiles = recommendedVoiceProfiles(payload.profiles || [])
-            .filter(profile => ['ready', 'confirmed'].includes(profile.status) && profile.provider === 'dashscope')
-          setProfiles(nextProfiles)
-          setLoadingProfiles(false)
-          const activeId = payload.active?.voice
-          const active = nextProfiles.find(profile => profile.remote_voice_id === activeId)
-          // Do not silently turn the first gallery item into the active voice.
-          // The Gateway may be using a local/system voice that has no profile.
-          setSelectedProfile(current => nextProfiles.find(profile => profile.id === current?.id) || active || null)
-          setError('')
-          return
-        } catch (loadError) {
-          lastError = loadError
-        }
-      }
-      if (!cancelled) { setLoadingProfiles(false); setError(lastError?.message || '声音库加载失败，请重试。') }
-    }
-    loadProfiles()
-    return () => { cancelled = true }
-  }, [open, runtime?.frontendMode, nativeGatewayReady, nativeEnvironment])
-
-  const localProfile = { id: 'lingora-system-voice', label: '系统中文音色', provider: 'macos-say' }
-  const availableProfiles = nativeEnvironment?.localSpeech ? [localProfile, ...profiles] : profiles
-  const effectiveProfile = selectedProfile || (nativeEnvironment?.localSpeech ? localProfile : null)
-  const visibleProfiles = availableProfiles.filter(profile => {
-    const value = [friendlyVoiceName(profile), profile.provider, profile.label]
-      .join(' ')
-      .toLowerCase()
-    return value.includes(query.trim().toLowerCase())
-  })
-  const selectedName = effectiveProfile ? friendlyVoiceName(effectiveProfile) : (
-    (runtime?.cascade?.voiceLabel || runtime?.realtimeVoiceLabel)
-      ? friendlyVoiceName({ label: runtime?.cascade?.voiceLabel || runtime?.realtimeVoiceLabel })
-      : runtime?.cascade?.voice ? '自定义音色' : '未选择声音'
-  )
-
-  const generateAudio = async () => {
-    const draft = text.trim()
-    if (!draft || !effectiveProfile || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      if (effectiveProfile.provider === 'macos-say') {
-        const blob = await synthesizeNativeSpeech(draft)
-        const url = await blobToDataUrl(blob)
-        setHistoryOpen(window.innerWidth > 1100)
-        setHistory(current => [{ id: crypto.randomUUID(), text: draft, voice: selectedName, url, createdAt: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }, ...current])
-        return
-      }
-      const response = await fetch(apiUrl('voice/narrate'), {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          text: draft,
-          profile_id: selectedProfile.id,
-          voice: selectedProfile.remote_voice_id,
-        }),
-      })
-      const payload = await readJson(response)
-      const url = audioDataUrl(payload.audio_base64)
-      setHistoryOpen(window.innerWidth > 1100)
-        setHistory(current => [{
-        id: `${Date.now()}-${Math.random()}`,
-        text: draft,
-        voice: selectedName,
-        url,
-        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      }, ...current])
-    } catch (err) {
-      setError(err?.message || '生成音频失败，请检查声音配置。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const downloadGeneratedAudio = async (url, id) => {
-    try {
-      const response = await fetch(url)
-      if (!response.ok) throw new Error(`下载失败（${response.status}）`)
-      const blob = await response.blob()
-      const href = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = href
-      link.download = `聆界-${id}.wav`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(href), 1000)
-    } catch (error) { setError(error.message || '下载失败，请重试。') }
-  }
-
-  return (
-    <div className="studio-workbench" ref={workbenchRef}>
-      <aside className="studio-voices-panel">
-        <div className="studio-section-heading">
-          <div>
-            <span className="studio-eyebrow"><span className="studio-step">1</span> 选择音色</span>
-            <strong>{selectedName}</strong>
-          </div>
-          <button type="button" className="studio-icon-button" onClick={onOpenGallery} aria-label="打开声音库">
-            <ChevronDown size={16} aria-hidden="true" />
-          </button>
-        </div>
-        <p className="studio-voice-hint">为这次合成选择一个声音。</p>
-
-        <div className="studio-subheading"><span>可用音色</span><button type="button" onClick={onOpenClone}><Plus size={14} /> 新建</button></div>
-        <label className="studio-search">
-          <Search size={14} aria-hidden="true" />
-          <input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索音色…" aria-label="搜索可用音色" />
-        </label>
-        <div className="studio-voice-list">
-          {visibleProfiles.map(profile => {
-            const active = effectiveProfile?.id === profile.id
-            return (
-              <button
-                type="button"
-                key={profile.id}
-                aria-pressed={active}
-                className={`studio-voice-option ui-structural-button${active ? ' active' : ''}`}
-                onClick={() => setSelectedProfile(profile)}
-              >
-                <VoiceAvatar name={friendlyVoiceName(profile)} className="voice-avatar studio-voice-avatar" />
-                <span className="studio-voice-copy"><strong>{friendlyVoiceName(profile)}</strong><small>{profile.provider === 'macos-say' ? '本机朗读 · 免费使用' : '我的音色 · 在线合成'}</small></span>
-                {active && <Check className="studio-voice-selected" size={16} aria-label="已选中" />}
-              </button>
-            )
-          })}
-          {!visibleProfiles.length && (
-            <div className="studio-empty-voices">
-              {loadingProfiles ? '正在加载音色…' : error || (query.trim() ? '没有匹配的音色，请换个关键词。' : '暂无可用于文稿合成的音色。')}
-              <br />
-              <button type="button" onClick={onOpenGallery}>打开声音库</button>
-              {' · '}
-              <button type="button" onClick={onOpenClone}>创建我的声音</button>
-            </div>
-          )}
-        </div>
-      </aside>
-
-      <main className="studio-editor-panel">
-        <div className="studio-editor-heading"><span><span className="studio-step">2</span> 输入文稿</span><button type="button" className="studio-quiet-button" onClick={() => importRef.current?.click()}><Plus size={14} /> 导入文稿</button></div>
-        <input ref={importRef} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={async event => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (!file) return
-          if (file.size > 1024 * 1024) { setError('文稿请控制在 1 MB 以内。'); return }
-          try { setText(await file.text()); setError('') } catch { setError('读取文稿失败，请重新选择。') }
-        }} />
-        <textarea
-          className="studio-script-editor"
-          value={text}
-          onChange={event => setText(event.target.value)}
-          placeholder="在这里输入或粘贴要生成的文稿…"
-          aria-label="文稿"
-        />
-        <div className="studio-synthesis-controls">
-          <div className="studio-control-heading"><span><Volume2 size={16} /> 合成设置</span><span className="studio-selection-label">{selectedName}</span></div>
-          <div className="studio-advanced-row">
-            <span>语言随文稿自动识别</span>
-            <button type="button" className="studio-advanced-toggle" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen(value => !value)}><SlidersHorizontal size={14} /> 音色信息 <ChevronDown className={advancedOpen ? 'up' : ''} size={14} /></button>
-          </div>
-          {advancedOpen && <div className="studio-advanced-panel">{effectiveProfile ? `语音服务：${voiceServiceLabel(effectiveProfile.provider)} · 音色：${selectedName}` : '请先在左侧选择一个音色。'}</div>}
-          {(!text.trim() || !effectiveProfile) && <p className="studio-form-hint">{!effectiveProfile ? '先选择音色，再输入文稿即可生成。' : '请输入或导入需要朗读的文稿。'}</p>}
-          {error && <p className="settings-error">{error}</p>}
-          <button type="button" className="studio-generate-button" disabled={busy || !text.trim() || !effectiveProfile} onClick={generateAudio}>
-            <Play size={17} fill="currentColor" /> {busy ? '生成中…' : '生成音频'}
-          </button>
-        </div>
-      </main>
-
-      <details className="studio-history-panel" open={historyOpen} onToggle={event => setHistoryOpen(event.currentTarget.open)}>
-        <summary className="studio-history-heading"><span><History size={16} /> 生成记录{history.length ? ` · ${history.length}` : ''}</span><span className="studio-history-toggle">{historyOpen ? '收起' : '展开'}</span></summary>
-        <div className="studio-history-tabs">
-          {[['all', '全部'], ['saved', '已收藏']].map(([filter, label]) => <button type="button" key={filter} aria-pressed={historyFilter === filter} className={historyFilter === filter ? 'active' : ''} onClick={() => setHistoryFilter(filter)}>{label}</button>)}
-        </div>
-        {!history.filter(item => historyFilter !== 'saved' || item.saved).length ? <div className="studio-history-empty">{historyFilter === 'saved' ? '还没有收藏，生成后可点击「收藏」保留标记。' : '生成的音频会显示在这里，可试听、下载和收藏。本次打开期间保留。'}</div> : (
-          <div className="studio-history-list">{history.filter(item => historyFilter !== 'saved' || item.saved).map(item => <article key={item.id} className="studio-history-item"><div><strong>{item.voice}</strong><small>{item.createdAt}</small></div><p>{item.text}</p><WaveformPlayer src={item.url} open={open} label="生成结果" /><div className="studio-result-actions"><button type="button" onClick={() => downloadGeneratedAudio(item.url, item.id)}>下载音频</button><button type="button" aria-pressed={Boolean(item.saved)} onClick={() => setHistory(current => current.map(entry => entry.id === item.id ? { ...entry, saved: !entry.saved } : entry))}>{item.saved ? '取消收藏' : '收藏'}</button></div></article>)}</div>
-        )}
-      </details>
     </div>
   )
 }

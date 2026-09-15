@@ -11,3 +11,10 @@ test('curated references are searchable by name or style', () => {
   assert.equal(filterCuratedVoiceReferences('雷军')[0].name, '雷军')
   assert.equal(filterCuratedVoiceReferences('纪录片')[0].name, '沉稳播音男声')
 })
+
+test('curated references hide names that already have clones', () => {
+  assert.deepEqual(
+    filterCuratedVoiceReferences('', { hideNames: ['刘强东', '马化腾', '张一鸣'] }).map(item => item.name),
+    ['雷军', '沉稳播音男声', '经典配音男声'],
+  )
+})

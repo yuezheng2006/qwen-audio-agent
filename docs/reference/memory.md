@@ -55,6 +55,7 @@ See [Memory Provider](memory-provider.md#the-memory-tool) for operations and dev
 ## Client Control Plane
 
 See [Memory Provider](memory-provider.md#client-control-plane) for custom-client read/write interfaces.
+The Web conversation and Settings → General → Memory use `GET/PATCH /api/memory`, plus a JSON export/import that excludes keys. User-visible capability limits follow [Mural](../research/mural-reference.md).
 
 ## Session Digests and Recall (off by default)
 

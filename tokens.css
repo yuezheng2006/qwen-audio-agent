@@ -83,11 +83,16 @@
   --duration-base: 200ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Density / controls / layers */
+  /* Density / controls / layers
+   * Heights are locked (min = max). Widths: text 72–100%, icon 32×32. */
   --control-height-sm: 32px;
   --control-height-md: 36px;
   --control-height-lg: 40px;
   --control-height-primary: 44px;
+  --control-height-min: var(--control-height-sm);
+  --control-height-max: var(--control-height-primary);
+  --control-min-width: 72px;
+  --control-max-width: 100%;
   --control-radius: var(--radius-md);
   --control-padding-inline: var(--space-3);
   --control-font-size: var(--font-size-body);
@@ -103,11 +108,13 @@
   --studio-voice-list-max-height: 232px;
   --control-composer-min-height: 44px;
   --control-composer-max-height: 140px;
+  --color-control-default: var(--color-bg-raised);
   --color-control-hover: color-mix(in srgb, var(--color-bg-raised), var(--color-text-primary) 8%);
   --color-control-active: color-mix(in srgb, var(--color-bg-raised), var(--color-text-primary) 12%);
   --color-primary: #e4e8e5;
   --color-primary-ink: #171b19;
   --color-primary-hover: #f4f6f4;
+  --color-primary-active: color-mix(in srgb, var(--color-primary-hover), var(--color-primary-ink) 10%);
   --color-danger-muted: color-mix(in srgb, var(--color-bg-raised), var(--color-danger) 14%);
   --icon-size-sm: 16px;
   --icon-size-md: 18px;
@@ -118,6 +125,24 @@
   --z-overlay: 350;
   --z-dialog: 351;
   --z-tooltip: 400;
+
+  /* Page chrome — 4/8pt only. Studio drawer / header / content consume these. */
+  --layout-app-header-height: 64px;
+  --layout-page-padding-inline: var(--space-4);
+  --layout-page-padding-block: var(--space-4);
+  --layout-page-padding-block-end: var(--space-6);
+  --layout-header-min-height: var(--control-height-lg);
+  --layout-header-padding-bottom: var(--space-3);
+  --layout-header-margin-bottom: var(--space-4);
+  --layout-content-gap: var(--space-5);
+  --layout-section-gap: var(--space-4);
+  --layout-cluster-gap: var(--space-2);
+  --layout-sheet-inset: var(--space-3);
+  --layout-sheet-offset-top: calc(var(--layout-app-header-height) + var(--layout-sheet-inset));
+  --layout-sheet-width: 420px;
+  --layout-popover-min-width: 180px;
+  --layout-popover-max-width: 280px;
+  --layout-popover-padding: var(--space-3);
 
   /* Component aliases — existing conversation CSS consumes these names. */
   --color-chat-page: var(--color-bg-canvas);

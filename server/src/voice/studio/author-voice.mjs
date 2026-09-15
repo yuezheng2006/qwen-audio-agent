@@ -3,13 +3,32 @@
  * Ranking mirrors web/src/voice-gallery.js so Gallery and book-sales-video stay aligned.
  */
 
-export const CURATED_CELEB_NAMES = ['刘震云', '郭德纲', '罗永浩']
+export const CURATED_CELEB_NAMES = [
+  '刘震云',
+  '罗永浩',
+  '雷军',
+  '马云',
+  '白岩松',
+  '单田芳',
+  '马季',
+  '刘强东',
+  '马化腾',
+  '张一鸣',
+  '郭德纲',
+  '赵本山',
+  '赵丽蓉',
+  '周迅',
+  '黄渤',
+  '徐峥',
+  '林志玲',
+  '冯巩',
+]
 
 /**
  * Celeb names kept in history / 试稿 only — likeness failed QA, do not prefer as finals.
- * 郭德纲·划船·降噪 rejected 2026-08-11: not recognizable as 郭德纲.
+ * 旧条 郭德纲·划船 仍作试稿；2026-09-15 用专访样本重做定稿。
  */
-export const DEMOTED_CELEB_NAMES = ['郭德纲']
+export const DEMOTED_CELEB_NAMES = ['周迅', '黄渤', '徐峥', '林志玲', '冯巩']
 
 export function celebNameFromLabel(label) {
   const text = String(label || '').trim()

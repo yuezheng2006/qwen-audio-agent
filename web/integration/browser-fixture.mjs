@@ -133,3 +133,12 @@ export async function openStudio(page, url) {
   await page.goto(url);
   await openStudioView(page, "合成");
 }
+
+/** History is a docked collapsible on wide screens and a portaled dialog on tablet. */
+export async function revealStudioHistory(page) {
+  const item = page.locator(".studio-history-item").first();
+  await item.waitFor({ state: "attached" });
+  if (await item.isVisible()) return;
+  await page.locator(".studio-workbench .studio-history-heading").first().click();
+  await item.waitFor({ state: "visible" });
+}

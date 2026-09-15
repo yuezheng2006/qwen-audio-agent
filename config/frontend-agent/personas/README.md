@@ -23,7 +23,12 @@ personas/
 | liuzhenyun | 刘震云 | 女娲方法论快速档 |
 | maji | 马季 | 女娲方法论快速档 |
 | shantianfang | 单田芳 | 女娲方法论快速档 |
-| guodegang | 郭德纲 | 女娲方法论快速档（gallery 试稿/降级） |
+| guodegang | 郭德纲 | 女娲方法论快速档 |
+| zhaobenshan | 赵本山 | 女娲方法论快速档 |
+| zhaolirong | 赵丽蓉 | 女娲方法论快速档（已故） |
+| liuqiangdong | 刘强东 | 女娲方法论快速档 |
+| mahuateng | 马化腾 | 女娲方法论快速档 |
+| zhangyiming | 张一鸣 | 女娲方法论快速档 |
 
 已移除：周迅（音色与人设均不再使用）。
 

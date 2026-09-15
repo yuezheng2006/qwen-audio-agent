@@ -1,9 +1,11 @@
 import { VOICE_PROFILE_STATUSES } from '../../../../shared/voice-profile-contract.mjs'
+import { enrichVoiceProfileTraining } from '../../../../shared/voice-persona-training.mjs'
 
 export { VOICE_PROFILE_STATUSES }
 
 export function serializeProfile(profile) {
   if (!profile) return null
+  const trained = enrichVoiceProfileTraining(profile)
   const {
     id,
     label,
@@ -24,7 +26,7 @@ export function serializeProfile(profile) {
     personaId,
     styleTags,
     memoryScopes,
-  } = profile
+  } = trained
   return {
     id,
     label,

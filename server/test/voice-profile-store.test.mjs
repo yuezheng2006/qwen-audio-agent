@@ -70,3 +70,24 @@ test('voice profile store persists persona binding and memory scopes', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('voice profile store fills missing persona training from a known gallery label', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'voice-profiles-training-'))
+  try {
+    const store = createVoiceProfileStore({ dir })
+    const row = store.upsert('owner', {
+      label: '马云·早期演讲·降噪',
+      provider: 'dashscope',
+      remoteId: 'voice-mayun',
+      status: 'ready',
+    })
+    assert.equal(row.personaId, 'mayun')
+    assert.deepEqual(row.styleTags, ['愿景', '故事', '激情'])
+    assert.deepEqual(row.memoryScopes, ['user', 'conversation'])
+    const json = serializeProfile({ ...row, personaId: null, styleTags: [], memoryScopes: [] })
+    assert.equal(json.personaId, 'mayun')
+    assert.deepEqual(json.styleTags, ['愿景', '故事', '激情'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

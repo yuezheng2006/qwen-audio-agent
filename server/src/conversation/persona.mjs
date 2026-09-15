@@ -17,7 +17,12 @@ export const PERSONA_BY_DISPLAY_NAME = Object.freeze({
   马云: 'mayun',
   白岩松: 'baiyansong',
   单田芳: 'shantianfang',
+  刘强东: 'liuqiangdong',
+  马化腾: 'mahuateng',
+  张一鸣: 'zhangyiming',
   郭德纲: 'guodegang',
+  赵本山: 'zhaobenshan',
+  赵丽蓉: 'zhaolirong',
   客服助手: 'support',
   客服: 'support',
 })

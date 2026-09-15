@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserFixture, openStudio, openStudioView } from "./browser-fixture.mjs";
+import { browserFixture, openStudio, openStudioView, revealStudioHistory } from "./browser-fixture.mjs";
 test(
   "client environment: native speech works without credentials and saved keys are not echoed",
   { timeout: 90000 },
@@ -55,9 +55,7 @@ test(
       .getByRole("textbox", { name: "文稿", exact: true })
       .fill("中文本地朗读测试");
     await p.getByRole("button", { name: "生成音频", exact: true }).click();
-    await p.locator(".studio-history-item").waitFor({ state: "attached" });
-    if (!(await p.locator(".studio-workbench .studio-history-panel").evaluate(element => element.open))) await p.locator(".studio-workbench .studio-history-panel > summary").click();
-    await p.locator(".studio-history-item").waitFor();
+    await revealStudioHistory(p);
     assert.equal(
       (await p.evaluate(() => window.nativeCalls)).filter(
         (x) => x === "local_synthesize",

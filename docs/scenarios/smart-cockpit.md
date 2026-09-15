@@ -1,6 +1,9 @@
 # Smart Cockpit
 
-Smart Cockpit is a runnable qwen-audio-agent scenario example. Users can
+Smart Cockpit is a runnable qwen-audio-agent scenario example. It is a
+“voice mutates a world” landing: the client owns the vehicle world, and the
+Gateway only emits events. Lookalike apps should reuse this core; see
+[Landing scenarios](../architecture/landing-scenarios.md). Users can
 naturally control the vehicle, plan routes, play music, check the weather,
 place flash-buy orders, and run custom workflows while the cockpit UI reflects
 vehicle and task state.

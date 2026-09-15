@@ -1,4 +1,4 @@
-import { clientInputCapabilities } from './client-input-capabilities.mjs'
+import { clientInputCapabilities } from '../client-input-capabilities.mjs'
 import { GatewayClientCapability } from '../protocol/gateway-client-protocol.mjs'
 
 export const GatewayReferenceClientType = Object.freeze({
@@ -15,6 +15,7 @@ export function gatewayReferenceClientCapabilities(clientType = 'web') {
     ...(input.image ? [GatewayClientCapability.INPUT_IMAGE] : []),
     ...(input.resource ? [GatewayClientCapability.INPUT_FILE] : []),
     GatewayClientCapability.PLAYBACK_RECEIPTS,
+    ...(clientType === GatewayReferenceClientType.WEB ? [GatewayClientCapability.AVATAR_OUTPUT] : []),
     GatewayClientCapability.TASK_COMMANDS,
     GatewayClientCapability.PERMISSION_RESPOND,
     GatewayClientCapability.CONVERSATION_HISTORY,

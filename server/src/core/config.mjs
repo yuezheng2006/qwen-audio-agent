@@ -16,6 +16,7 @@ import {
 } from '../../../shared/realtime-provider-catalog.mjs'
 import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugins.mjs'
 import { resolveDomainLibraryEnabled } from '../../../shared/domain-library-policy.mjs'
+import { resolveLiveAvatarConfig } from '../avatar/config.mjs'
 import {
   loadFrontendProfile,
   resolveFrontendProfileConfiguration,
@@ -305,6 +306,7 @@ export const config = {
     ? 0
     : numberSetting(process.env.PORT, 3101, { min: 1, max: 65535 }),
   audioProvider: realtimeFrontend.provider,
+  liveavatar: resolveLiveAvatarConfig(),
   realtimeConfigSignature: realtimeFrontend.signature,
   dashscopeApiKey: realtimeFrontend.dashscopeApiKey,
   cascade: resolveCascadeConfig(),

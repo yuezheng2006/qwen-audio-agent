@@ -10,15 +10,27 @@
       {
         "file": "server/test/cascade-llm-adapter.test.mjs",
         "test": "assembles a tool call streamed across multiple chunks"
+      },
+      {
+        "file": "server/test/cascade-input-audio-fixture.test.mjs",
+        "test": "utterance_a.wav drives a full cascade turn end-to-end"
       }
     ],
     "integration": [
       {
         "file": "server/test/core-capability-integration.test.mjs",
         "test": "loopback cascade carries PCM through real ASR, LLM and TTS transports"
+      },
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "records loopback cascade first-audio timing without claiming hardware duplex"
+      },
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "records reference-audio loopback first-audio and barge-in without a microphone"
       }
     ],
-    "boundary": "真实级联 WebSocket、VAD、生产 ASR/TTS 适配器和 LLM SSE 跨本地端口；供应商是受控协议服务器，未评价真实语音识别质量或云可用性。"
+    "boundary": "真实级联 WebSocket、VAD、生产 ASR/TTS 适配器和 LLM SSE 跨本地端口；供应商是受控协议服务器。参考音是 16 kHz fixture WAV，不是麦克风；未评价真实语音识别质量、云可用性或硬件全双工。"
   },
   {
     "id": "realtime.interrupt",
@@ -31,15 +43,27 @@
       {
         "file": "server/test/cascade-barge-in.test.mjs",
         "test": "session cancels after sustained non-backchannel partial"
+      },
+      {
+        "file": "server/test/cascade-input-audio-fixture.test.mjs",
+        "test": "utterance_b.wav barges in and cancels the active reply"
+      },
+      {
+        "file": "server/test/cascade-input-audio-fixture.test.mjs",
+        "test": "reference utterance that matches assistant speech is suppressed as echo"
       }
     ],
     "integration": [
       {
         "file": "server/test/core-capability-integration.test.mjs",
         "test": "loopback cancellation terminates active speech and permits a new response"
+      },
+      {
+        "file": "server/test/core-capability-integration.test.mjs",
+        "test": "records reference-audio loopback first-audio and barge-in without a microphone"
       }
     ],
-    "boundary": "集成显式 response.cancel、活动 TTS 连接与下一次文本回复；真人抢话/扬声器回声由单元场景覆盖，未做麦克风硬件端到端。"
+    "boundary": "集成覆盖显式 response.cancel、参考 WAV 抢话与回声转写抑制；ASR 文本由夹具脚本给出。未做麦克风、扬声器回灌或 CoreAudio AEC 硬件端到端。"
   },
   {
     "id": "agent.local",

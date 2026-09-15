@@ -14,6 +14,8 @@
 1. **实时前端** — 全双工语音、自然对话、时间与记忆，以及按配置提供的检索等轻量工具。
 2. **后端 Agent** — 一个用户配置的办事 Agent，负责处理需要操作用户环境、持续执行或制作交付物的请求。
 
+落地应用是薄客户端：在场对话（Mural 类）或语音改世界（Sketchpad 类）。核心必须让换一套界面就能做出同类应用；课程、画布 schema 和皮肤不属于核心。见[落地场景](./landing-scenarios.zh.md)。
+
 后端可以是 OpenCode、OpenClaw、Qoder、Qwen Code、MiniMax Code、Kimi Code、Pi 等 ACP Agent，
 也可以是远程 A2A Agent 或自定义 BackendPort Adapter。
 它内部可以使用工具、技能、Agent 或其他 Session。这些都是后端私有实现细节，

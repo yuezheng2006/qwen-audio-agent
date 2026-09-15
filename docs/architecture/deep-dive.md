@@ -21,6 +21,11 @@ layers:
    requiring operations in the user's environment, sustained execution, or
    deliverable creation.
 
+Landed apps are thin clients: presence conversation (Mural class) or voice
+mutating a world (Sketchpad class). The core must make a lookalike app cheap
+to build; curriculum, canvas schema, and skins are not core. See
+[Landing scenarios](./landing-scenarios.md).
+
 The backend may be an ACP Agent such as OpenCode, OpenClaw, Qoder, Qwen Code,
 MiniMax Code, Kimi Code, or Pi; a remote A2A Agent; or a custom BackendPort adapter.
 It may internally use tools, skills, agents, or other Sessions. Those are

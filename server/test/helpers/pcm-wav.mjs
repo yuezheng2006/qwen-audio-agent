@@ -52,6 +52,48 @@ export function chunkPcm(pcm, frameMs = 20, sampleRate = 16000) {
   return frames
 }
 
+export function silencePcm(durationMs, sampleRate = 16000) {
+  const samples = Math.max(0, Math.round(sampleRate * durationMs / 1000))
+  return Buffer.alloc(samples * 2)
+}
+
+export function tonePcm({
+  durationMs,
+  sampleRate = 16000,
+  amplitude = 8000,
+  hz = 440,
+} = {}) {
+  const samples = Math.max(0, Math.round(sampleRate * durationMs / 1000))
+  const pcm = Buffer.alloc(samples * 2)
+  for (let i = 0; i < samples; i += 1) {
+    const sample = Math.round(amplitude * Math.sin((2 * Math.PI * hz * i) / sampleRate))
+    pcm.writeInt16LE(Math.max(-32768, Math.min(32767, sample)), i * 2)
+  }
+  return pcm
+}
+
+export function mixPcm16(base, overlay, { gain = 1, offsetBytes = 0 } = {}) {
+  const out = Buffer.from(base)
+  const start = Math.max(0, offsetBytes - (offsetBytes % 2))
+  const end = Math.min(out.length, start + overlay.length)
+  for (let i = start; i + 1 < end; i += 2) {
+    const mixed = Math.round(out.readInt16LE(i) + overlay.readInt16LE(i - start) * gain)
+    out.writeInt16LE(Math.max(-32768, Math.min(32767, mixed)), i)
+  }
+  return out
+}
+
+export async function feedPcmFrames(sendFrame, pcm, {
+  frameMs = 20,
+  sampleRate = 16000,
+  paceMs = 0,
+} = {}) {
+  for (const frame of chunkPcm(pcm, frameMs, sampleRate)) {
+    sendFrame(frame)
+    if (paceMs > 0) await new Promise(resolve => setTimeout(resolve, paceMs))
+  }
+}
+
 export function fixturePath(name) {
   return resolve(FIXTURE_DIR, name)
 }

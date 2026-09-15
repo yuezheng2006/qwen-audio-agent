@@ -1,0 +1,27 @@
+.live-avatar-stage {
+  position: relative;
+  margin: 0 auto 10px;
+  width: min(100%, 620px);
+  height: clamp(120px, 28dvh, 260px);
+  overflow: hidden;
+  border: 1px solid var(--color-chat-rule);
+  border-radius: var(--control-radius, 12px);
+  background: var(--color-chat-raised, #161b22);
+}
+.live-avatar-stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.live-avatar-stage audio { display: none; }
+.live-avatar-unblock {
+  position: absolute;
+  inset: auto 50% 16px auto;
+  transform: translateX(50%);
+  padding: 10px 16px;
+  border: 1px solid var(--color-chat-rule);
+  border-radius: var(--control-radius, 8px);
+  background: var(--color-chat-raised, #fff);
+  color: var(--color-chat-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.live-avatar-unblock:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
+.conversation-stage .live-avatar-toggle[aria-pressed=true] { border-color: var(--color-accent); color: var(--color-accent); }
+@media (max-height: 560px) { .live-avatar-stage { height: 100px; } }

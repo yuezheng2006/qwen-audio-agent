@@ -46,6 +46,7 @@ Markdown 精确编辑保留未选中的条目（包括其他章节的同文条�
 ## 客户端控制面
 
 自定义客户端读写接口见[Memory Provider](memory-provider.zh.md#客户端控制面)。
+Web 对话与设置「一般 → 记忆」走 `GET/PATCH /api/memory`，并提供不含密钥的 JSON 导出/导入。用户可见的能力边界对照 [Mural 参考](../research/mural-reference.zh.md)。
 
 ## 会话摘要与回溯（默认关闭）
 

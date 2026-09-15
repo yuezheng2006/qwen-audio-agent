@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { enrichVoiceProfileTraining } from '../../../../shared/voice-persona-training.mjs'
 
 const MAX_TAG_LEN = 32
 const MAX_TAGS = 16
@@ -134,6 +135,12 @@ function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
     : safeTagsFromStored(profile.tags)
   const styleTags = normalizeStringList(profile.styleTags, MAX_STYLE_TAGS)
   const memoryScopes = normalizeStringList(profile.memoryScopes, MAX_MEMORY_SCOPES)
+  const trained = enrichVoiceProfileTraining({
+    ...profile,
+    styleTags,
+    memoryScopes,
+    personaId: profile.personaId ? String(profile.personaId).trim().slice(0, 64) : null,
+  })
   return {
     label: String(profile.label || ''),
     source: String(profile.source || 'preset'),
@@ -153,9 +160,9 @@ function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
     ...profile,
     favorite,
     tags,
-    personaId: profile.personaId ? String(profile.personaId).trim().slice(0, 64) : null,
-    styleTags,
-    memoryScopes,
+    personaId: trained.personaId ? String(trained.personaId).trim().slice(0, 64) : null,
+    styleTags: normalizeStringList(trained.styleTags, MAX_STYLE_TAGS),
+    memoryScopes: normalizeStringList(trained.memoryScopes, MAX_MEMORY_SCOPES),
     id,
     ownerId: key,
     createdAt: isNew ? ts : (Number(profile.createdAt) || ts),
@@ -189,14 +196,17 @@ export function createVoiceProfileStore({
       }
     }
     // Hydrate defaults for older rows without mutating disk until next write.
-    profiles = profiles.map(item => ({
-      ...item,
-      favorite: normalizeFavorite(item?.favorite),
-      tags: safeTagsFromStored(item?.tags),
-      personaId: item?.personaId ? String(item.personaId).trim().slice(0, 64) : null,
-      styleTags: normalizeStringList(item?.styleTags, MAX_STYLE_TAGS),
-      memoryScopes: normalizeStringList(item?.memoryScopes, MAX_MEMORY_SCOPES),
-    }))
+    profiles = profiles.map(item => {
+      const trained = enrichVoiceProfileTraining(item)
+      return {
+        ...trained,
+        favorite: normalizeFavorite(trained?.favorite),
+        tags: safeTagsFromStored(trained?.tags),
+        personaId: trained?.personaId ? String(trained.personaId).trim().slice(0, 64) : null,
+        styleTags: normalizeStringList(trained?.styleTags, MAX_STYLE_TAGS),
+        memoryScopes: normalizeStringList(trained?.memoryScopes, MAX_MEMORY_SCOPES),
+      }
+    })
     cache.set(key, profiles)
     return profiles
   }
@@ -245,6 +255,15 @@ export function createVoiceProfileStore({
       }
       if (Object.prototype.hasOwnProperty.call(patch, 'label')) {
         next.label = String(patch.label || '').trim()
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'personaId')) {
+        next.personaId = patch.personaId ? String(patch.personaId).trim().slice(0, 64) : null
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'styleTags')) {
+        next.styleTags = normalizeStringList(patch.styleTags, MAX_STYLE_TAGS)
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'memoryScopes')) {
+        next.memoryScopes = normalizeStringList(patch.memoryScopes, MAX_MEMORY_SCOPES)
       }
       next.updatedAt = now()
       profiles[index] = next

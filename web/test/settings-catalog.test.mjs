@@ -17,11 +17,13 @@ test('settings catalog starts on appearance and only lists real pages', () => {
   assert.equal(SETTINGS_GROUPS[0].items[0].id, 'appearance')
   assert.deepEqual(ids, [
     'appearance',
+    'memory',
     'voices',
     'connection',
     'audio',
     'agent',
     'keys',
+    'resources',
     'permissions',
     'storage',
     'network',
@@ -35,6 +37,11 @@ test('settings catalog starts on appearance and only lists real pages', () => {
 })
 
 test('settings search filters pane-2 items by label and keywords', () => {
+  const memory = filterSettingsGroups('忘记')
+  assert.deepEqual(memory.map(group => group.label), ['一般'])
+  assert.deepEqual(memory[0].items.map(item => item.id), ['memory'])
+  assert.deepEqual(filterSettingsGroups('导出')[0].items.map(item => item.id), ['memory'])
+
   const voice = filterSettingsGroups('音色')
   assert.deepEqual(voice.map(group => group.label), ['语音和引擎'])
   assert.deepEqual(voice[0].items.map(item => item.id), ['voices'])
@@ -49,7 +56,7 @@ test('settings search filters pane-2 items by label and keywords', () => {
 
 test('settings keyboard helper walks visible items', () => {
   const items = flattenSettingsItems(filterSettingsGroups(''))
-  assert.equal(adjacentSettingsId(items, 'appearance', 1), 'voices')
+  assert.equal(adjacentSettingsId(items, 'appearance', 1), 'memory')
   assert.equal(adjacentSettingsId(items, 'appearance', -1), 'appearance')
   assert.equal(adjacentSettingsId(items, 'about', 1), 'about')
   assert.equal(adjacentSettingsId(['voices', 'audio'].map(id => ({ id })), 'voices', 1), 'audio')

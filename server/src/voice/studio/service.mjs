@@ -343,14 +343,23 @@ export function createVoiceStudioService({
       const hasFavorite = Object.prototype.hasOwnProperty.call(patch, 'favorite')
       const hasTags = Object.prototype.hasOwnProperty.call(patch, 'tags')
       const hasLabel = Object.prototype.hasOwnProperty.call(patch, 'label')
-      if (!hasFavorite && !hasTags && !hasLabel) {
-        return failure('invalid_patch', '至少提供 favorite、tags 或 label。')
+      const hasPersona = Object.prototype.hasOwnProperty.call(patch, 'personaId')
+        || Object.prototype.hasOwnProperty.call(patch, 'persona_id')
+      const hasStyleTags = Object.prototype.hasOwnProperty.call(patch, 'styleTags')
+        || Object.prototype.hasOwnProperty.call(patch, 'style_tags')
+      const hasMemoryScopes = Object.prototype.hasOwnProperty.call(patch, 'memoryScopes')
+        || Object.prototype.hasOwnProperty.call(patch, 'memory_scopes')
+      if (!hasFavorite && !hasTags && !hasLabel && !hasPersona && !hasStyleTags && !hasMemoryScopes) {
+        return failure('invalid_patch', '至少提供 favorite、tags、label 或人设训练字段。')
       }
       try {
         const row = store.patch(ownerId, profileId, {
           ...(hasFavorite ? { favorite: patch.favorite } : {}),
           ...(hasTags ? { tags: patch.tags } : {}),
           ...(hasLabel ? { label: patch.label } : {}),
+          ...(hasPersona ? { personaId: patch.personaId ?? patch.persona_id } : {}),
+          ...(hasStyleTags ? { styleTags: patch.styleTags ?? patch.style_tags } : {}),
+          ...(hasMemoryScopes ? { memoryScopes: patch.memoryScopes ?? patch.memory_scopes } : {}),
         })
         if (!row) return failure('profile_not_found', '未找到音色 profile。')
         return { status: 'ok', profile: serializeProfile(row) }

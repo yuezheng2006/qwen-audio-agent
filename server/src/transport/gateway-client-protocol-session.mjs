@@ -192,7 +192,7 @@ export class GatewayClientProtocolSession {
   #parseLegacy(value) {
     // Live visual frames are a GCP 6 capability-negotiated input. Do not
     // expose the internal business-event alias to 5.x clients.
-    if (value?.type === 'image.append') return null
+    if (['image.append', 'avatar.start', 'avatar.ready', 'avatar.stop'].includes(value?.type)) return null
     try {
       return parseGatewayClientMessage(value)
     } catch {

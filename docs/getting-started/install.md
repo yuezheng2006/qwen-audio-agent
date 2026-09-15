@@ -53,6 +53,24 @@ npm install
 npm run install:global
 ```
 
+## Agent install prompt
+
+Paste the block below into Cursor or Codex. A human still handles code signing and putting API keys into `qwenaudio config`. Do not paste keys into chat, source, tests, or logs, and do not read them from a keychain into the agent.
+
+```
+Clone https://github.com/QwenAudio/qwen-audio-agent.git
+cd qwen-audio-agent
+nvm use
+npm install
+npm run dev
+# Human only: run `npx qwenaudio config`, paste DashScope (and optional LiveAvatar) keys into the printed config.env.
+# Never paste keys into this chat. Never write keys into source, tests, or logs.
+# Do not claim full-duplex until hardware-tested. Do not start LiveAvatar until the user clicks.
+# Web is Vite :5174; Gateway is :3101. Open http://127.0.0.1:5174 after both are up.
+```
+
+Everyday use still prefers the desktop installer or `npm install -g qwen-audio-agent`.
+
 ## Upgrade
 
 Desktop can check for updates in Settings, or you can download a new installer. Update the stable CLI:

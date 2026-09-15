@@ -112,6 +112,8 @@ npm install -g qwen-audio-agent
 
 For building from source, installing from GitHub, and obtaining a DashScope
 API Key, see the [installation guide](docs/getting-started/install.md).
+When handing the repo to Cursor or Codex, use the Agent install prompt on that
+page. A human still writes keys into `config.env`; never paste keys into chat.
 
 ## Quick Start
 

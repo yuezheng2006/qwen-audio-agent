@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AudioLines,
+  Bookmark,
   Bot,
   HardDrive,
   Headphones,
@@ -22,6 +23,7 @@ import EnvironmentPanel from './EnvironmentPanel.jsx'
 import AppUpdateSettings from './AppUpdateSettings.jsx'
 import AudioDeviceSettings from './AudioDeviceSettings.jsx'
 import AppearanceSettings from './AppearanceSettings.jsx'
+import MemoryControlPanel from './MemoryControlPanel.jsx'
 import { apiUrl } from './app-paths.js'
 import { WEB_APP_VERSION } from './app-version.js'
 import { providerOptions } from './header-voice-state.js'
@@ -47,6 +49,7 @@ import './settings-shell.css'
 
 const PAGE_ICONS = {
   palette: Palette,
+  bookmark: Bookmark,
   audio: AudioLines,
   layers: Layers,
   headphones: Headphones,
@@ -299,6 +302,14 @@ export default function GlobalSettingsPanel({
           <AppearanceSettings onLanguageChange={onLanguageChange} />
         </div>
 
+        <div hidden={page !== 'memory'} className="settings-page-slot">
+          <div className="settings-page">
+            <section className="settings-card">
+              <MemoryControlPanel active={active && page === 'memory'} />
+            </section>
+          </div>
+        </div>
+
         <div hidden={page !== 'voices'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
@@ -382,7 +393,7 @@ export default function GlobalSettingsPanel({
             </section>
             <section className="settings-card">
               <h2>技能与记忆</h2>
-              <p>技能由所选执行端原生加载，工作目录影响项目级技能。记忆可在对话页查看；切换执行端不会自动复制其配置。</p>
+              <p>技能由所选执行端原生加载，工作目录影响项目级技能。记忆在「一般 → 记忆」或对话页查看、修改和忘记；切换执行端不会自动复制其配置。</p>
             </section>
           </div>
         </div>
@@ -419,7 +430,7 @@ export default function GlobalSettingsPanel({
           <div className="settings-page">
             <section className="settings-card">
               <h2>本机数据</h2>
-              <p>用户档案、记忆、任务和配置默认保存在 ~/.config/qwaudio/。卸载不会自动删除该目录。</p>
+              <p>用户档案、记忆、任务和配置默认保存在 ~/.config/qwaudio/。卸载不会自动删除该目录。记忆备份只含 USER/MEMORY 正文，不含 config.env 里的密钥。</p>
               {configDirectory ? (
                 <p className="settings-code">{configDirectory}</p>
               ) : (
@@ -460,8 +471,8 @@ export default function GlobalSettingsPanel({
           <div className="settings-page">
             <section className="settings-card">
               <h2>隐私与数据</h2>
-              <p>聆界是本地运行的语音前台，不含内置遥测或广告分析。对话音频与任务会发往你选择的语音服务和后台 Agent。</p>
-              <p>API Key 不要写入仓库或对话。配置目录见「存储」。</p>
+              <p>聆界是本地运行的语音前台，不含内置遥测或广告分析。对话音频与任务会发往你选择的语音服务和后台 Agent；供应商可能留存。全双工尚未做硬件验收。用量与额度以供应商控制台为准，本应用显示的是估算。</p>
+              <p>API Key 不要写入仓库、对话或记忆备份。配置目录见「存储」。</p>
             </section>
           </div>
         </div>

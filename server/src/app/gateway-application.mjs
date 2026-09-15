@@ -111,6 +111,7 @@ import {
 } from '../voice/cascade/server.mjs'
 import { MarkdownContentStore } from '../voice/reader/content-store.mjs'
 import { createReaderProgressStore } from '../voice/reader/reader-progress.mjs'
+import { createLiveAvatarOutputFactory } from '../avatar/liveavatar-output.mjs'
 
 export function createGatewayApplication({
   config = defaultConfig,
@@ -125,6 +126,7 @@ export function createGatewayApplication({
   autoStart = true,
   realtimeProviderRegistry = defaultRealtimeProviderRegistry,
   realtimeProvider = config.audioProvider,
+  avatarOutputFactory = createLiveAvatarOutputFactory(config.liveavatar),
   webSearchProvider = undefined,
   urlFetcher = undefined,
   frontendRetrieval = null,
@@ -1160,6 +1162,7 @@ const backendAvailability = new BackendAvailability({
 })
 backendAvailability.refresh()
 realtimeGateway = attachRealtimeGateway(server, {
+  avatarOutputFactory,
   voiceDiagnostics,
   identityManager,
   memoryService: frontendMemoryRuntime,

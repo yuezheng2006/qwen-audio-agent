@@ -10,30 +10,48 @@
 
 ## 控件尺度
 
-| 用途 | 高度 | 类 / token |
-|---|---:|---|
-| 普通操作按钮、单行输入、选择器 | 36px | `.ui-button` / `.ui-control`、`--control-height-md` |
-| 紧凑辅助操作 | 32px | `.ui-button--sm`、`--control-height-sm` |
-| 生成、提交等主操作 | 44px | `.ui-button--primary`、`--control-height-primary` |
-| 图标按钮 | 32 × 32px | `.ui-button--icon`；须有可访问名称 |
-| 多行编辑器 | 自适应，最小96px | `--control-textarea-min-height`，允许纵向调整 |
+| 用途 | 高度（min = max） | 宽度 | 类 / token |
+|---|---:|---|---|
+| 普通操作、单行输入、选择器 | 36px | 最小72px，最大100% | `.ui-button` / `.ui-control`、`--control-height-md`、`--control-min-width` |
+| 紧凑辅助操作 | 32px | 最小72px，最大100% | `.ui-button--sm`、`--control-height-sm` |
+| 生成、提交等主操作 | 44px | 最小72px，最大100%；工作台生成键拉满内容列 | `.ui-button--primary`、`--control-height-primary` |
+| 图标按钮 | 32 × 32px 锁定 | 32px | `.ui-button--icon`；须有可访问名称 |
+| 多行编辑器 | 自适应，最小96px | 100% | `--control-textarea-min-height` |
 
-控件统一 border-box；圆角8px（`--control-radius`）、边框1px、横向内边距12px、文字13px/20px。主操作使用近白底色与深色文字（--color-primary），普通操作使用中性灰背景与浅色文字。强调色不承担整页底色或普通按钮底色；禁止将所有语义都映射到同一种色相。按钮单行显示，窄屏由父级换行排列或缩短文案，不截断关键动作。
+控件统一 border-box；圆角8px（`--control-radius`）、边框1px、横向内边距12px、文字13px/20px。主操作使用近白底色与深色文字（`--color-primary`），普通操作使用 `--color-control-default`。强调色不承担整页底色或普通按钮底色。按钮单行显示，窄屏由父级换行，不截断关键动作。高度不得出现 27/35/42px 等例外。
 
-已有 `.voice-primary-btn`、`.studio-generate-button`、`.singing-submit` 等接入主操作别名；`.studio-quiet-button`、`.studio-icon-button` 接入紧凑别名。新页面优先使用 `.ui-button` 修饰类，不继续扩充随意尺寸。
+已有 `.voice-primary-btn`、`.studio-generate-button`、`.singing-submit` 等接入主操作别名；`.studio-quiet-button`、`.studio-icon-button` 接入紧凑别名。新页面使用 `web/src/ui/button.jsx` 的 `Button`，不继续扩充随意尺寸。
 
 ## 完整状态
 
-- 默认：稳定边框与背景，不依靠渐变或发光。
-- 悬停：使用 `--color-control-hover` 与强调边框。
-- 键盘焦点：2px 可见焦点环、2px偏移，鼠标点击不强制保留环。
-- 按下：焦点色边框，避免缩放导致尺寸测量或布局跳动。
-- 禁用：`disabled` 或 `aria-disabled=true` 使用0.45透明度与不可操作光标；ARIA 本身不能阻止事件，组件必须阻止动作。
-- 加载：`aria-busy=true` 进度光标；组件保留动作尺寸并给出状态文案，按业务需要禁用重复提交。
-- 错误：输入使用 `aria-invalid=true` 或 `.ui-control[data-state=error]`，危险色边框；应关联错误说明。
-- 成功：`.ui-control/.ui-button[data-state=success]` 使用成功边框，同时提供文字结果，不能只凭颜色表达。
+| 状态 | 选择器 | 表现 |
+|---|---|---|
+| 默认 | （无） | `--color-control-default` 背景、`--color-border-strong` 边框 |
+| 悬停 | `:hover` | `--color-control-hover` 背景、强调边框 |
+| 按下 | `:active` | `--color-control-active` 背景、焦点色边框；主操作改用 `--color-primary-active`。禁止缩放 |
+| 选中 | `[aria-pressed=true]` / `[data-state=on\|checked]` / `.active` | `--color-accent-muted` 背景、强调边框 |
+| 键盘焦点 | `:focus-visible` | 2px 焦点环、2px 偏移；鼠标点击不强制保留环 |
+| 禁用 | `:disabled` / `[aria-disabled=true]` | 透明度 0.45、`not-allowed`。原生 `disabled` 已拦截点击，保持可命中以便工具提示；仅 `aria-disabled` 且非原生禁用时使用 `pointer-events: none` |
+| 加载 | `[aria-busy=true]` | 进度光标；尺寸保持不变，文案改为进行中 |
+| 错误 | `[aria-invalid=true]` / `[data-state=error]` | 危险色边框，并关联错误说明 |
+| 成功 | `[data-state=success]` | 成功色边框，同时提供文字结果 |
 
-危险操作使用 `.ui-button--danger`，不冒用主操作颜色。所有配色引用语义 token。系统字体优先，中文与拉丁文共享字号基线；数字或代码才使用 `--font-mono`。
+危险操作使用 `.ui-button--danger`。所有配色引用语义 token。
+
+## 页面骨架
+
+| 区域 | token | 值 |
+|---|---|---|
+| 应用顶栏高度 | `--layout-app-header-height` | 64px |
+| 页面水平内边距 | `--layout-page-padding-inline` | 16px（`--space-4`） |
+| 页面垂直内边距 | `--layout-page-padding-block` / `--layout-page-padding-block-end` | 16px / 32px |
+| 页头 | `--layout-header-min-height`、`--layout-header-padding-bottom`、`--layout-header-margin-bottom` | 40px、12px、16px |
+| 内容区间距 | `--layout-content-gap` | 24px |
+| 区内簇间距 | `--layout-cluster-gap` / `--layout-section-gap` | 8px / 16px |
+| 侧栏弹层 | `--layout-sheet-inset`、`--layout-sheet-offset-top`、`--layout-sheet-width` | 12px、顶栏+12px、420px |
+| 弹出层 | `--layout-popover-min-width` / `max-width` / `padding` | 180 / 280 / 12px |
+
+`web/src/ui/layout.css` 把工作室 drawer、header、内容区接到上述 token。禁止在页面样式里写 18px、22px、30px 等偏离 4/8pt 的内边距。
 
 ## 结构例外与弹层
 
@@ -45,7 +63,7 @@ checkbox、radio、range、file、hidden、color 输入不按单行文本控件�
 
 ## 验证与维护
 
-`web/test/ui-control-tokens.test.mjs` 守护三个高度、8px圆角、token引用、最终导入顺序、状态与结构例外；它不替代浏览器测试。逐页视觉检查由设计系统浏览器矩阵完成，需检查宽屏及320/375/414/768px窄屏，验证输入、按钮和弹层的实际计算尺寸、内容溢出和键盘焦点。
+`web/test/ui-control-tokens.test.mjs` 守护三个高度、最小/最大宽度、布局 token、8px圆角、token引用、最终导入顺序、默认/悬停/按下/禁用/焦点/加载/选中状态与结构例外；它不替代浏览器测试。逐页视觉检查由设计系统浏览器矩阵完成，需检查宽屏及320/375/414/768px窄屏，验证输入、按钮和弹层的实际计算尺寸、内容溢出和键盘焦点。
 
 新增例外必须在这里说明用途并补浏览器证据；不因一个页面看起来拥挤就新增27px、35px或42px等动作高度。
 
@@ -53,6 +71,8 @@ checkbox、radio、range、file、hidden、color 输入不按单行文本控件�
 
 - `tokens.css`：唯一 token 定义。
 - `web/src/ui-controls.css`：共享控件及状态最终层。
+- `web/src/ui/layout.css`：工作室页面容器 / 页头 / 内容区内边距。
+- `web/src/ui/button.jsx`：标准按钮组件。
 - `web/src/main.jsx`：最终层导入。
 - `web/test/ui-control-tokens.test.mjs`：静态防漂移守护。
 

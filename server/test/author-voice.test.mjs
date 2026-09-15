@@ -26,7 +26,7 @@ const profiles = [
   },
   {
     id: 'gdg',
-    label: '郭德纲·划船·降噪',
+    label: '郭德纲·划船',
     provider: 'dashscope',
     remoteId: 'voice-gdg-dn',
     status: 'ready',
@@ -41,9 +41,32 @@ const profiles = [
   },
 ]
 
-test('curated celeb list includes 刘震云', () => {
-  assert.ok(CURATED_CELEB_NAMES.includes('刘震云'))
-  assert.ok(DEMOTED_CELEB_NAMES.includes('郭德纲'))
+test('resolveAuthorVoice matches 马云 and 单田芳 denoise profiles', () => {
+  const extra = [
+    ...profiles,
+    {
+      id: 'mayun',
+      label: '马云·早期演讲·降噪',
+      provider: 'dashscope',
+      remoteId: 'voice-mayun-dn',
+      status: 'confirmed',
+    },
+    {
+      id: 'shan',
+      label: '单田芳·白眉大侠·降噪',
+      provider: 'dashscope',
+      remoteId: 'voice-shan-dn',
+      status: 'ready',
+    },
+  ]
+  assert.ok(CURATED_CELEB_NAMES.includes('马云'))
+  assert.ok(CURATED_CELEB_NAMES.includes('单田芳'))
+  assert.ok(CURATED_CELEB_NAMES.includes('郭德纲'))
+  assert.ok(CURATED_CELEB_NAMES.includes('赵本山'))
+  assert.ok(CURATED_CELEB_NAMES.includes('赵丽蓉'))
+  assert.equal(DEMOTED_CELEB_NAMES.includes('郭德纲'), false)
+  assert.equal(resolveAuthorVoice({ author: '马云', profiles: extra }).profile.id, 'mayun')
+  assert.equal(resolveAuthorVoice({ author: '单田芳', profiles: extra }).profile.id, 'shan')
 })
 
 test('authorNameCandidates splits co-authors', () => {
@@ -69,7 +92,17 @@ test('resolveAuthorVoice prefers denoise over draft for same author', () => {
   assert.equal(result.profile.id, 'liu')
 })
 
-test('resolveAuthorVoice skips demoted 郭德纲 unless allowDraftCelebs', () => {
+test('resolveAuthorVoice matches 郭德纲 denoise and skips the 划船 draft', () => {
+  const extra = [
+    ...profiles,
+    {
+      id: 'gdg-final',
+      label: '郭德纲·专访·降噪',
+      provider: 'dashscope',
+      remoteId: 'voice-gdg-final',
+      status: 'ready',
+    },
+  ]
   const blocked = resolveAuthorVoice({ author: '郭德纲', profiles })
   assert.equal(blocked.match_type, 'none')
   const allowed = resolveAuthorVoice({
@@ -78,6 +111,7 @@ test('resolveAuthorVoice skips demoted 郭德纲 unless allowDraftCelebs', () =>
     allowDraftCelebs: true,
   })
   assert.equal(allowed.profile.id, 'gdg')
+  assert.equal(resolveAuthorVoice({ author: '郭德纲', profiles: extra }).profile.id, 'gdg-final')
 })
 
 test('resolveAuthorVoice matches 罗永浩', () => {

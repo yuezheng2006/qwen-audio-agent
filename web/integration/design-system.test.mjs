@@ -34,6 +34,7 @@ test('design system: studio home starts by default and all workspaces and dialog
   await page.getByRole('button',{name:'首页',exact:true}).click()
   for(const tab of TABS){await openStudioView(page,tab);await inspect(tab,width);if((width===320||width===1280)&&['合成','歌曲创作'].includes(tab))await page.screenshot({path:`/tmp/lingora-design-system-qa/${tab}-${width}.png`})}
   for(const workspace of ['对话','资料','设置']){await page.getByRole('button',{name:workspace,exact:true}).click();await inspect(workspace,width)}
+  await page.getByRole('button',{name:'对话',exact:true}).click()
   await page.getByRole('button',{name:'语音设置',exact:true}).click();await page.getByRole('dialog',{name:'语音设置',exact:true}).waitFor();await inspect('语音设置弹层',width);await page.keyboard.press('Escape')
   await page.getByRole('button',{name:'对话',exact:true}).click();await page.getByRole('button',{name:'历史会话',exact:true}).click();await page.getByRole('dialog',{name:'历史会话',exact:true}).waitFor();await inspect('历史会话弹层',width);await page.keyboard.press('Escape')
   await page.getByRole('button',{name:'首页',exact:true}).click();await openStudioView(page,'合成');await page.getByRole('button',{name:'样本与演示',exact:true}).click();await page.getByRole('dialog',{name:'样本与演示',exact:true}).waitFor();await inspect('样本演示弹层',width);await page.keyboard.press('Escape')
