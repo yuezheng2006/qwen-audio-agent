@@ -28,10 +28,6 @@ const here = dirname(fileURLToPath(import.meta.url))
 const sourceRoot = resolve(here, '../../..')
 const root = process.env.QWEN_AUDIO_AGENT_RUNTIME_ROOT || sourceRoot
 const runtimeEnvironment = loadRuntimeEnvironment({ root })
-const cascadeTtsConfig = resolveCascadeTtsPluginConfig(
-  process.env,
-  String(process.env.CASCADE_TTS_API_KEY || process.env.DASHSCOPE_API_KEY || '').trim(),
-)
 
 export function numberSetting(value, fallback, {
   min = Number.NEGATIVE_INFINITY,
@@ -325,48 +321,21 @@ export const config = {
   speechToSpeechAuthToken: realtimeFrontend.speechToSpeechAuthToken,
   audioModel: realtimeFrontend.dashscopeModel,
   audioVoice: realtimeFrontend.dashscopeVoice,
-  cascade: {
-    host: process.env.CASCADE_HOST || '127.0.0.1',
-    port: numberSetting(process.env.CASCADE_PORT, 0, { min: 0, max: 65535 }),
-    // Cascade TTS uses DashScope's task/inference protocol. The realtime
-    // S2S frontend uses a different `/realtime` endpoint and must not leak
-    // into this adapter configuration.
-    dashscopeWsUrl: resolveCascadeDashScopeWsUrl(process.env),
-    vad: {
-      energyThreshold: numberSetting(process.env.CASCADE_VAD_ENERGY_THRESHOLD, 500, { min: 0 }),
-      silenceMs: numberSetting(process.env.CASCADE_VAD_SILENCE_MS, 700, { min: 100 }),
-    },
-    stt: {
-      provider: (process.env.CASCADE_STT_PROVIDER || 'dashscope').toLowerCase(),
-      model: process.env.CASCADE_STT_MODEL
-        || (String(process.env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'firered'
-          ? 'FireRedASR2-AED'
-          : String(process.env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'hojo'
-            ? 'HojoAI/Hojo-ASR-Multi-V1'
-            : 'qwen-audio-3.0-asr-flash-streaming'),
-      apiKey: process.env.CASCADE_STT_API_KEY || realtimeFrontend.dashscopeApiKey,
-      url: process.env.CASCADE_STT_URL
-        || (String(process.env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'firered'
-          ? process.env.FIRERED_ASR_URL || ''
-          : String(process.env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'hojo'
-            ? process.env.HOJO_ASR_URL || ''
-            : ''),
-    },
-    llm: {
-      model: process.env.CASCADE_LLM_MODEL || 'qwen-flash',
-      apiKey: process.env.CASCADE_LLM_API_KEY || realtimeFrontend.dashscopeApiKey,
-      baseUrl: (process.env.CASCADE_LLM_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, ''),
-    },
-    turnContext: {
-      provider: (process.env.CASCADE_TURN_CONTEXT_PROVIDER || 'none').toLowerCase(),
-      url: (process.env.CASCADE_TURN_CONTEXT_URL || '').replace(/\/+$/, ''),
-      apiKey: process.env.CASCADE_TURN_CONTEXT_API_KEY || '',
-      minChars: numberSetting(process.env.CASCADE_TURN_CONTEXT_MIN_CHARS, 6, { min: 1, max: 200 }),
-      requestTimeoutMs: numberSetting(process.env.CASCADE_TURN_CONTEXT_REQUEST_TIMEOUT_MS, 1000, { min: 50, max: 10000 }),
-      deadlineMs: numberSetting(process.env.CASCADE_TURN_CONTEXT_DEADLINE_MS, 250, { min: 0, max: 2000 }),
-    },
-    tts: cascadeTtsConfig,
-  },
+  stepfunApiKey: realtimeFrontend.stepfunApiKey,
+  stepfunRealtimeUrl: realtimeFrontend.stepfunRealtimeUrl,
+  stepfunModel: realtimeFrontend.stepfunModel,
+  stepfunVoice: realtimeFrontend.stepfunVoice,
+  openaiApiKey: realtimeFrontend.openaiApiKey,
+  gptLiveRealtimeUrl: realtimeFrontend.gptLiveRealtimeUrl,
+  gptLiveModel: realtimeFrontend.gptLiveModel,
+  gptLiveVoice: realtimeFrontend.gptLiveVoice,
+  googleApiKey: realtimeFrontend.googleApiKey,
+  googleLiveRealtimeUrl: realtimeFrontend.googleLiveRealtimeUrl,
+  googleLiveModel: realtimeFrontend.googleLiveModel,
+  googleLiveVoice: realtimeFrontend.googleLiveVoice,
+  miniCpmORealtimeUrl: realtimeFrontend.miniCpmORealtimeUrl,
+  miniCpmOAuthToken: realtimeFrontend.miniCpmOAuthToken,
+  miniCpmOConfigured: realtimeFrontend.miniCpmOConfigured,
   voiceStudioEnabled: String(process.env.QWEN_AUDIO_VOICE_STUDIO || 'on').toLowerCase() !== 'off',
   voiceProfileDir: resolve(runtimeEnvironment.configDirectory, 'voice-profiles'),
   voicePresetDir: resolve(root, 'config/voice-presets'),
