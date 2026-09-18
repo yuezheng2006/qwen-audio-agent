@@ -108,6 +108,7 @@ import {
 } from './desktop/desktop-hide.js'
 import {
   desktopTaskCards,
+  desktopTaskElapsedSeconds,
 } from './desktop/desktop-task-cards.js'
 import {
   advanceDesktopRuntimePresentation,
@@ -124,6 +125,7 @@ import {
   initialDesktopClientSettings,
 } from './desktop/desktop-client-settings.js'
 import { apiUrl } from './app-paths.js'
+import PermissionActions from './PermissionActions.jsx'
 import ConversationAudioPanel from './ConversationAudioPanel.jsx'
 import ConversationHeaderControls from './ConversationHeaderControls.jsx'
 import { conversationStatus, hearingFromRms } from './conversation-status.js'
@@ -245,6 +247,7 @@ export default function App() {
   })
   const [runtimeSnapshot, setRuntimeSnapshot] = useState(null)
   const [agentTasks, setAgentTasks] = useState([])
+  const [taskClock, setTaskClock] = useState(Date.now)
   const [desktopTasksCollapsed, setDesktopTasksCollapsed] = useState(false)
   const [showDomainLibrary, setShowDomainLibrary] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -1038,6 +1041,12 @@ export default function App() {
   const tasksActive = desktopTasksActive(agentTasks)
 
   useEffect(() => {
+    if (!tasksActive) return undefined
+    const timer = setInterval(() => setTaskClock(Date.now()), 1_000)
+    return () => clearInterval(timer)
+  }, [tasksActive])
+
+  useEffect(() => {
     if (!desktopOrbMode) return
     if (!tasksActive && previousTasksActive.current) {
       const settledAt = Date.now()
@@ -1439,47 +1448,13 @@ export default function App() {
       <small>{taskDetail(agentTask)}</small>
     </div>
     {!['failed', 'disconnected'].includes(agentTask.phase) && <div className="task-controls">
-      {agentTask.authorization?.status === 'pending' && <>
-        <button
-          className="permission-allow"
-          disabled={agentTask.authorization.submitting}
-          onClick={() => respondToPermission(
-            agentTask.id,
-            agentTask.authorization,
-            'once',
-          )}
-        >
-          {t('本次允许')}
-        </button>
-        <button
-          className="permission-allow"
-          disabled={agentTask.authorization.submitting}
-          onClick={() => respondToPermission(
-            agentTask.id,
-            agentTask.authorization,
-            'always',
-          )}
-        >
-          {agentTask.authorization.submitting
-            ? t('正在提交')
-            : t('本会话始终允许')}
-        </button>
-        <button
-          className="permission-deny"
-          disabled={agentTask.authorization.submitting}
-          onClick={() => respondToPermission(
-            agentTask.id,
-            agentTask.authorization,
-            'reject',
-          )}
-        >
-          {t('拒绝')}
-        </button>
-        {agentTask.authorization.error && <small className="permission-error">
-          {agentTask.authorization.error}
-        </small>}
-      </>}
-      <time>{Math.max(0, Math.round(agentTask.elapsedMs / 1000))}s</time>
+      {agentTask.authorization?.status === 'pending' && <PermissionActions
+        authorization={agentTask.authorization}
+        onRespond={decision => respondToPermission(
+          agentTask.id, agentTask.authorization, decision,
+        )}
+      />}
+      <time>{desktopTaskElapsedSeconds(agentTask, taskClock)}s</time>
     </div>}
   </aside>
 

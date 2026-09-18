@@ -45,6 +45,7 @@ import {
   GATEWAY_PROTOCOL_VERSION,
 } from '../core/gateway-protocol.mjs'
 import { attachRealtimeGateway } from '../voice/realtime-gateway.mjs'
+import { registerWebRtcIngress } from '../transport/webrtc/routes.mjs'
 import {
   defaultRealtimeProviderRegistry,
   describeActiveRealtime,
@@ -83,6 +84,11 @@ import {
 import {
   projectGatewayTaskEventForFormat,
 } from '../transport/agui-event-projector.mjs'
+import { startSseKeepAlive } from '../transport/sse-keepalive.mjs'
+import {
+  gatewayDeviceConnectionResponse,
+  parseGatewayConnectionEndpoint,
+} from '../access/device-connection.mjs'
 import { replaySession } from '../session/session-replay.mjs'
 import { GatewayClientCommandRuntime } from '../client/client-command-runtime.mjs'
 import {
@@ -147,6 +153,9 @@ export function createGatewayApplication({
   spawnThinkingDescription = '',
   mediaOrchestrator = null,
   voiceDiagnostics = new VoiceDiagnostics(),
+  gatewayAccess = null,
+  publicEndpoint = undefined,
+  webrtc = undefined,
 } = {}) {
 const localResources = new LocalResources({ directory: resolve(config.dataDirectory || config.configDirectory, 'resource-grants') })
 const resourceToolsSupported = agent.setLocalResources?.(localResources) === true
@@ -1109,6 +1118,7 @@ app.get('/api/tasks/:id/events', (req, res) => {
   res.flushHeaders()
   const write = event => res.write(`data: ${JSON.stringify(event)}\n\n`)
   write(projectEvent(projectGatewayTaskSnapshot(task)))
+  startSseKeepAlive(res)
   const unsubscribe = taskManager.subscribe(event => {
     if (event.ownerId === req.identity.ownerId && event.task.id === req.params.id) {
       const publicEvent = projectGatewayTaskEvent(event)
@@ -1117,6 +1127,16 @@ app.get('/api/tasks/:id/events', (req, res) => {
   })
   res.on('close', unsubscribe)
 })
+
+// Omitted feature routes stay absent; unknown API paths must not serve the SPA.
+const webRtcIngress = registerWebRtcIngress(app, {
+  options: webrtc,
+  logger,
+  getGateway: () => realtimeGateway,
+  providerRegistry: realtimeProviderRegistry,
+  providerName: realtimeProvider,
+})
+app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }))
 
 const webDist = webDistributionPath()
 // Imported orb skins live under the config directory. The orb page fetches
@@ -1248,6 +1268,7 @@ const close = () => {
     // A Gateway that stops serving cannot honour a resume, so held state must
     // not survive into the next run.
     inputArbitration.close()
+    await webRtcIngress?.close()
     await realtimeGateway?.close?.()
     await frontendMcpRuntime?.close?.()
     await frontendOpenApiRuntime?.close?.()
@@ -1304,6 +1325,7 @@ return {
     preferencePromoter,
     profileObserver,
     realtimeGateway,
+    webRtcIngress,
     sessionDigests,
     sessionSummariser,
     domainLibrary,

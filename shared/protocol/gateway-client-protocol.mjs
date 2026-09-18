@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PERMISSION_DECISIONS } from '../permission-decisions.mjs'
 import {
   GatewayClientEvent,
   GATEWAY_CLIENT_EVENT_TYPES,
@@ -9,15 +10,21 @@ import {
   parseGatewayClientMessage,
 } from './gateway-events.mjs'
 
-export const GATEWAY_CLIENT_PROTOCOL_VERSION = '6.0.0'
+export const GATEWAY_CLIENT_PROTOCOL_VERSION = '7.0.0'
 export const GATEWAY_CLIENT_REPLACED_CLOSE_CODE = 4001
+export const GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE = 4002
+export const GATEWAY_CLIENT_REVOKED_CLOSE_CODE = 4003
 
 export const GatewayClientProtocolEvent = Object.freeze({
   SESSION_HELLO: 'session.hello',
   SESSION_READY: 'session.ready',
+  SESSION_PING: 'session.ping',
+  SESSION_PONG: 'session.pong',
   SESSION_OUTPUT_VOICE_UPDATE: 'session.output_voice.update',
   SESSION_OUTPUT_VOICE_UPDATED: 'session.output_voice.updated',
   INPUT_AUDIO_APPEND: 'input_audio_buffer.append',
+  INPUT_IMAGE_APPEND: 'input_image_buffer.append',
+  INPUT_IMAGE_CLEAR: 'input_image_buffer.clear',
   CONVERSATION_ITEM_CREATE: 'conversation.item.create',
   RESPONSE_CANCEL: 'response.cancel',
   CLIENT_EVENT_PUBLISH: 'client.event.publish',
@@ -50,6 +57,7 @@ export const GatewayClientCapability = Object.freeze({
   INPUT_AUDIO: 'input.audio',
   INPUT_TEXT: 'input.text',
   INPUT_IMAGE: 'input.image',
+  INPUT_IMAGE_BUFFER: 'input.image_buffer',
   INPUT_FILE: 'input.file',
   PLAYBACK_RECEIPTS: 'playback.receipts',
   AVATAR_OUTPUT: 'avatar.output',
@@ -62,6 +70,8 @@ export const GatewayClientCapability = Object.freeze({
   CLIENT_ACTION_ENTER_SLEEP: 'client.actions.desktop.presence.enter_sleep',
   SESSION_REPLAY: 'session.replay',
   VOICE_PROFILES: 'voice.profiles',
+  SESSION_TAKEOVER: 'session.takeover',
+  SESSION_HEARTBEAT: 'session.heartbeat',
 })
 
 export const GatewayClientActionName = Object.freeze({
@@ -80,6 +90,7 @@ export const GATEWAY_CLIENT_IMPLEMENTED_CAPABILITIES = Object.freeze([
   GatewayClientCapability.INPUT_AUDIO,
   GatewayClientCapability.INPUT_TEXT,
   GatewayClientCapability.INPUT_IMAGE,
+  GatewayClientCapability.INPUT_IMAGE_BUFFER,
   GatewayClientCapability.INPUT_FILE,
   GatewayClientCapability.PLAYBACK_RECEIPTS,
   GatewayClientCapability.AVATAR_OUTPUT,
@@ -92,6 +103,8 @@ export const GATEWAY_CLIENT_IMPLEMENTED_CAPABILITIES = Object.freeze([
   GatewayClientCapability.CLIENT_ACTION_ENTER_SLEEP,
   GatewayClientCapability.SESSION_REPLAY,
   GatewayClientCapability.VOICE_PROFILES,
+  GatewayClientCapability.SESSION_TAKEOVER,
+  GatewayClientCapability.SESSION_HEARTBEAT,
 ])
 
 const IdentifierSchema = z.string().min(1).max(128)
@@ -137,6 +150,7 @@ export const GatewaySessionHelloSchema = GatewayClientEnvelopeSchema.extend({
     output_voice: z.string().min(1).max(160).optional(),
     working_directory: z.string().min(1).max(4096).optional(),
     client_states: z.array(z.string().min(1).max(80)).max(16).optional(),
+    takeover: z.boolean().optional(),
   }).optional(),
 }).superRefine((value, context) => {
   if (new Set(value.capabilities).size !== value.capabilities.length) {
@@ -144,6 +158,16 @@ export const GatewaySessionHelloSchema = GatewayClientEnvelopeSchema.extend({
       code: 'custom',
       path: ['capabilities'],
       message: 'capabilities must not contain duplicates',
+    })
+  }
+  if (
+    value.connection?.takeover === true
+    && !value.capabilities.includes(GatewayClientCapability.SESSION_TAKEOVER)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['connection', 'takeover'],
+      message: 'takeover requires the session.takeover capability',
     })
   }
 })
@@ -154,6 +178,19 @@ export const GatewaySessionReadySchema = GatewayServerEnvelopeSchema.extend({
   protocol_version: SemVerSchema,
   session_id: IdentifierSchema,
   capabilities: z.array(CapabilitySchema).max(64),
+  connection: z.object({
+    lease_generation: z.number().int().positive(),
+    replaced: z.boolean(),
+  }).optional(),
+})
+
+export const GatewaySessionPingSchema = GatewayServerEnvelopeSchema.extend({
+  type: z.literal(GatewayClientProtocolEvent.SESSION_PING),
+})
+
+export const GatewaySessionPongSchema = GatewayClientEnvelopeSchema.extend({
+  type: z.literal(GatewayClientProtocolEvent.SESSION_PONG),
+  request_event_id: IdentifierSchema,
 })
 
 export const GatewayProtocolErrorSchema = GatewayServerEnvelopeSchema.extend({
@@ -250,7 +287,7 @@ export const GatewayTaskCancelSchema = GatewayClientEnvelopeSchema.extend({
 export const GatewayPermissionRespondSchema = GatewayClientEnvelopeSchema.extend({
   type: z.literal(GatewayClientProtocolEvent.PERMISSION_RESPOND),
   permission_id: IdentifierSchema,
-  decision: z.enum(['once', 'always', 'reject']),
+  decision: z.enum(PERMISSION_DECISIONS),
 })
 
 export const GatewayInputRespondSchema = GatewayClientEnvelopeSchema.extend({
@@ -379,6 +416,8 @@ const GATEWAY_RUNTIME_REQUIRED_CAPABILITIES = Object.freeze({
   [GatewayClientEvent.AVATAR_START]: GatewayClientCapability.AVATAR_OUTPUT,
   [GatewayClientEvent.AVATAR_READY]: GatewayClientCapability.AVATAR_OUTPUT,
   [GatewayClientEvent.AVATAR_STOP]: GatewayClientCapability.AVATAR_OUTPUT,
+  [GatewayClientProtocolEvent.INPUT_IMAGE_APPEND]: GatewayClientCapability.INPUT_IMAGE_BUFFER,
+  [GatewayClientProtocolEvent.INPUT_IMAGE_CLEAR]: GatewayClientCapability.INPUT_IMAGE_BUFFER,
   [GatewayClientProtocolEvent.CLIENT_EVENT_PUBLISH]: GatewayClientCapability.CLIENT_EVENTS,
   [GatewayClientProtocolEvent.SESSION_OUTPUT_VOICE_UPDATE]: GatewayClientCapability.SESSION_OUTPUT_VOICE,
   [GatewayClientProtocolEvent.CLIENT_ACTION_RESULT]: GatewayClientCapability.CLIENT_ACTION_ENTER_SLEEP,
@@ -396,6 +435,8 @@ const GATEWAY_RUNTIME_REQUIRED_CAPABILITIES = Object.freeze({
 
 const V6_CLIENT_EVENT_ALIASES = Object.freeze({
   [GatewayClientProtocolEvent.INPUT_AUDIO_APPEND]: GatewayClientEvent.AUDIO_APPEND,
+  [GatewayClientProtocolEvent.INPUT_IMAGE_APPEND]: GatewayClientEvent.IMAGE_APPEND,
+  [GatewayClientProtocolEvent.INPUT_IMAGE_CLEAR]: GatewayClientEvent.IMAGE_CLEAR,
   [GatewayClientProtocolEvent.CONVERSATION_ITEM_CREATE]: GatewayClientEvent.INPUT_MESSAGE,
   [GatewayClientProtocolEvent.RESPONSE_CANCEL]: GatewayClientEvent.INTERRUPT,
 })
@@ -470,6 +511,7 @@ export function gatewayHelloAsLegacyConnect(hello) {
       text: capabilities.has(GatewayClientCapability.INPUT_TEXT),
       audio: audioInput,
       image: capabilities.has(GatewayClientCapability.INPUT_IMAGE),
+      visualStream: capabilities.has(GatewayClientCapability.INPUT_IMAGE_BUFFER),
       resource: capabilities.has(GatewayClientCapability.INPUT_FILE),
     },
     ...(parsed.connection ? {
@@ -488,6 +530,7 @@ export function gatewayHelloAsLegacyConnect(hello) {
       ...(parsed.connection.client_states
         ? { clientStates: parsed.connection.client_states }
         : {}),
+      takeoverRequested: parsed.connection.takeover === true,
     } : {}),
   })
 }
@@ -513,7 +556,14 @@ export function createGatewaySessionHello({
   locale,
   timeZone,
   connection,
+  takeover = false,
 } = {}) {
+  const connectionValue = connection || takeover
+    ? {
+        ...(connection || {}),
+        ...(takeover ? { takeover: true } : {}),
+      }
+    : undefined
   return GatewaySessionHelloSchema.parse({
     type: GatewayClientProtocolEvent.SESSION_HELLO,
     event_id: eventId,
@@ -527,7 +577,7 @@ export function createGatewaySessionHello({
     capabilities,
     locale,
     time_zone: timeZone,
-    connection,
+    connection: connectionValue,
   })
 }
 
@@ -547,6 +597,9 @@ export function parseGatewayClientProtocolMessage(value) {
   if (value?.type === GatewayClientProtocolEvent.SESSION_HELLO) {
     return GatewaySessionHelloSchema.parse(value)
   }
+  if (value?.type === GatewayClientProtocolEvent.SESSION_PONG) {
+    return GatewaySessionPongSchema.parse(value)
+  }
   if (GATEWAY_RUNTIME_CLIENT_MESSAGE_SCHEMAS[value?.type]) {
     return GATEWAY_RUNTIME_CLIENT_MESSAGE_SCHEMAS[value.type].parse(value)
   }
@@ -556,6 +609,9 @@ export function parseGatewayClientProtocolMessage(value) {
 export function parseGatewayServerProtocolMessage(value) {
   if (value?.type === GatewayClientProtocolEvent.SESSION_READY) {
     return GatewaySessionReadySchema.parse(value)
+  }
+  if (value?.type === GatewayClientProtocolEvent.SESSION_PING) {
+    return GatewaySessionPingSchema.parse(value)
   }
   if (value?.type === 'error' && value?.error) {
     return GatewayProtocolErrorSchema.parse(value)

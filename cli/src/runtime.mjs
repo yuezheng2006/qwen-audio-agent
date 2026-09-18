@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+import { requireWebRtcDependencies } from '../../shared/gateway/webrtc.mjs'
 import {
   backendDefinition,
   backendNames,
@@ -34,6 +35,24 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 
 export function isLocalGateway(baseUrl) {
   return LOOPBACK_HOSTS.has(new URL(baseUrl).hostname)
+}
+
+export async function readWebRtcConfiguration(baseUrl, {
+  fetchImpl = fetch,
+  accessToken = '',
+} = {}) {
+  const response = await fetchImpl(new URL('/api/v1/webrtc/config', baseUrl), {
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    signal: AbortSignal.timeout(5000),
+  })
+  if (response.status === 404) {
+    throw new Error('现有 Gateway 未开启 WebRTC；请先停止后再使用 --webrtc 启动')
+  }
+  const configuration = await response.json().catch(() => null)
+  if (!response.ok || typeof configuration?.model !== 'string') {
+    throw new Error(configuration?.error?.message || 'Gateway WebRTC 配置不可用；请检查模型和访问凭证')
+  }
+  return configuration
 }
 
 function normalizedOrigin(value) {
@@ -170,7 +189,7 @@ export function assertGatewayCompatibility(health, backend) {
 
 export function assertRealtimeGatewayCompatibility(health, env = process.env) {
   const expected = resolveRealtimeFrontendConfiguration(env)
-  const requestedModel = String(env.QWEN_AUDIO_REALTIME_MODEL || '').trim()
+  const requestedModel = String(expected.active.model || '').trim()
   const actualModel = String(health?.realtimeModelProfile?.id || health?.realtimeModel || '').trim()
   if (requestedModel && actualModel && requestedModel !== actualModel) {
     throw new Error(`现有 Gateway Realtime 模型 ${actualModel} 与请求 ${requestedModel} 不一致；请关闭旧 Gateway 后重试`)
@@ -197,12 +216,12 @@ export function assertRealtimeGatewayCompatibility(health, env = process.env) {
     )
   }
   if (
-    actualProvider !== expected.provider
-    || actualSignature !== expected.signature
+    actualProvider !== expected.active.provider
+    || actualSignature !== expected.active.signature
   ) {
-    const mismatch = actualProvider !== expected.provider
-      ? `现有 Gateway 使用 ${actualProvider} Realtime 前台，与当前配置 ${expected.provider} 不一致`
-      : `现有 Gateway 的 ${expected.provider} Realtime 前台参数与当前配置不一致`
+    const mismatch = actualProvider !== expected.active.provider
+      ? `现有 Gateway 使用 ${actualProvider} Realtime 前台，与当前配置 ${expected.active.provider} 不一致`
+      : `现有 Gateway 的 ${expected.active.provider} Realtime 前台参数与当前配置不一致`
     throw new Error(`${mismatch}；请关闭旧 Gateway 后重试`)
   }
   return expected
@@ -416,8 +435,10 @@ export async function ensureRuntime(options, {
   platform = process.platform,
   loadEnvironment = () => loadRuntimeEnvironment({ root, env }),
   requireCredential = () => requireRealtimeFrontendConfiguration(env),
+  requireWebRtc = requireWebRtcDependencies,
 } = {}) {
   const runtimeEnvironment = loadEnvironment()
+  if (options.webrtc) env.QWAUDIO_WEBRTC_ENABLED = '1'
   const runtime = new ManagedRuntime([], { platform })
   const local = isLocalGateway(options.url)
   const backend = resolveBackend(options, env)
@@ -442,6 +463,7 @@ export async function ensureRuntime(options, {
   try {
     if (!health) {
       if (!local) throw new Error(`无法连接远程 Gateway：${options.url}`)
+      if (['1', 'true'].includes(env.QWAUDIO_WEBRTC_ENABLED)) requireWebRtc()
       if (options.allowMissingCredential !== true) requireCredential()
       const target = new URL(options.url)
       if (target.protocol !== 'http:') {

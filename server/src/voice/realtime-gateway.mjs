@@ -63,7 +63,9 @@ import {
 import { GatewayClientProtocolSession } from '../transport/gateway-client-protocol-session.mjs'
 import {
   GATEWAY_CLIENT_IMPLEMENTED_CAPABILITIES,
+  GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE,
   GATEWAY_CLIENT_REPLACED_CLOSE_CODE,
+  GATEWAY_CLIENT_REVOKED_CLOSE_CODE,
   GatewayClientCapability,
   GatewayClientProtocolEvent,
 } from '../../../shared/gateway-client-protocol.mjs'
@@ -78,6 +80,7 @@ import {
   ClientActionPort,
 } from '../client/client-action-port.mjs'
 import { PresenceController } from '../client/presence-controller.mjs'
+import { ActiveClientLeases } from '../client/active-client-leases.mjs'
 import { GatewayClientReplayBuffer } from '../transport/gateway-client-replay-buffer.mjs'
 import { permissionReference } from './tools/permission-reference.mjs'
 import { ReaderSession } from './reader/reader-session.mjs'
@@ -88,6 +91,7 @@ const PERMISSION_RESPONSE_GRACE_MS = 800
 const RESPONSE_CONTEXT_CLEANUP_MS = 30000
 const REALTIME_STABLE_CONNECTION_MS = 10000
 const MAX_CLIENT_REPLAY_SESSIONS = 32
+const CLIENT_HEARTBEAT_MS = 30_000
 const clientProtocolSessions = new WeakMap()
 
 function gatewayTurnId() {
@@ -143,14 +147,16 @@ export {
 }
 
 function clientDescriptor(event = {}) {
-  const type = ['desktop', 'cli', 'web'].includes(event.clientType)
-    ? event.clientType
-    : 'web'
+  // Client type is descriptive metadata. Runtime behavior is negotiated from
+  // capabilities, so a new first- or third-party Client never needs a Gateway
+  // allowlist entry before it can speak GCP.
+  const type = String(event.clientType || '').trim().slice(0, 40) || 'unknown'
   const label = String(event.clientLabel || '').trim().slice(0, 40)
   return {
     type,
     ...(label ? { label } : {}),
     instanceId: String(event.clientInstanceId || '').trim().slice(0, 80) || null,
+    takeoverRequested: event.takeoverRequested === true,
   }
 }
 
@@ -206,8 +212,9 @@ export function attachRealtimeGateway(server, {
       return true
     })
   const activeVoiceClients = new ActiveVoiceClients()
+  const attachedClients = new Set()
+  const activeClientLeases = new ActiveClientLeases()
   const voiceConnections = new Map()
-  const activeClientSockets = new Map()
   const replayBuffers = new Map()
   const avatarOutputs = new Set()
   const frontendToolSourcesReady = Promise.all(
@@ -267,7 +274,12 @@ export function attachRealtimeGateway(server, {
     })
   })
 
-  wss.on('connection', (ws, url, identity) => {
+  const attachClient = (ws, url, identity) => {
+    ws.isAlive = true
+    ws.gatewayCredentialId = identity.access === 'remote'
+      ? identity.credentialId
+      : null
+    ws.on('pong', () => { ws.isAlive = true })
     let avatarOutput = null
     const send = (target, event) => {
       if (target === ws && avatarOutput?.handle(event)) return
@@ -310,6 +322,7 @@ export function attachRealtimeGateway(server, {
     let nonVoiceClient = false
     let descriptor = clientDescriptor()
     let admitted = false
+    let clientLease = null
     let responseTurnCandidate = null
     let responseStartWatchdog = null
     let permissionResponseTimer = null
@@ -721,7 +734,9 @@ export function attachRealtimeGateway(server, {
       const result = activeVoiceClients.activate(
         ownerId,
         voiceClient,
+        { replace: clientLease?.replaced === true },
       )
+      if (result.granted && clientLease) clientLease.replaced = false
       inputEnabled = result.granted && enableInput
       outputEnabled = result.granted && enableOutput
       broadcastVoiceOwnership(ownerId)
@@ -1120,6 +1135,14 @@ export function attachRealtimeGateway(server, {
           })
           .finally(() => toolCallTimings.delete(callFields.callId))
       } else if (presentationRuntime.handle(event)) {
+        // Alternative transports distinguish generation from audio delivery.
+        // Existing WebSocket messages stay unchanged.
+        if (event.type === 'response.done') {
+          ws.onResponseDone?.({
+            id: realtimeResponseId(event),
+            status: event.response?.status || 'unknown',
+          })
+        }
         return
       } else if (event.type === 'error') {
         // A response refused by a busy single-slot provider is retried by the
@@ -1299,45 +1322,35 @@ export function attachRealtimeGateway(server, {
       clientType: descriptor.type,
       clientInstanceId: descriptor.instanceId,
     })
-    const admitClientConnection = nextDescriptor => {
-      const occupied = activeClientSockets.entries().next().value
-      if (!occupied) {
-        activeClientSockets.set(ws, {
-          ownerId,
-          sessionId,
-          instanceId: nextDescriptor.instanceId,
+    const leaseParticipant = {
+      isAlive: () => ws.readyState === WebSocket.OPEN,
+      deactivate: replacement => {
+        releaseVoiceClient()
+        send(ws, { type: 'playback.clear' })
+        send(ws, {
+          type: 'voice.deactivated',
+          holder: replacement?.client?.descriptor || null,
         })
-        admitted = true
-        return true
-      }
-      const [occupiedSocket, occupiedClient] = occupied
-      if (occupiedSocket === ws) return true
-      const replacesSameClient = Boolean(
-        nextDescriptor.instanceId
-        && occupiedClient.instanceId === nextDescriptor.instanceId
-        && occupiedClient.ownerId === ownerId
-        && occupiedClient.sessionId === sessionId
-      )
-      if (!replacesSameClient) return false
-
-      // Remove before closing: the replacement may claim voice ownership while
-      // the superseded socket is still completing its asynchronous close.
-      activeClientSockets.delete(occupiedSocket)
-      activeClientSockets.set(ws, {
-        ownerId,
-        sessionId,
+        ws.close(GATEWAY_CLIENT_REPLACED_CLOSE_CODE, 'client_replaced')
+      },
+      descriptor,
+    }
+    const admitClientConnection = nextDescriptor => {
+      leaseParticipant.descriptor = nextDescriptor
+      const claimed = activeClientLeases.claim(ownerId, leaseParticipant, {
         instanceId: nextDescriptor.instanceId,
+        takeover: nextDescriptor.takeoverRequested === true,
       })
+      if (!claimed.granted) return null
+      clientLease = { ...claimed.lease, replaced: claimed.replaced }
       admitted = true
-      occupiedSocket.close(
-        GATEWAY_CLIENT_REPLACED_CLOSE_CODE,
-        'client_replaced',
-      )
-      connectionLogger.info('voice_client.replaced', {
+      if (claimed.replaced) connectionLogger.info('voice_client.replaced', {
         clientType: nextDescriptor.type,
         clientInstanceId: nextDescriptor.instanceId,
+        leaseGeneration: clientLease.generation,
+        explicitTakeover: nextDescriptor.takeoverRequested === true,
       })
-      return true
+      return clientLease
     }
     const rejectOccupiedClient = () => {
       send(ws, {
@@ -1348,7 +1361,7 @@ export function attachRealtimeGateway(server, {
           message: 'Gateway already has an active Client connection',
         },
       })
-      ws.close(1008, 'client_occupied')
+      ws.close(GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE, 'client_occupied')
     }
     const sendRuntimeError = (message, error) => {
       connectionLogger.warn('client_runtime.command_failed', {
@@ -1408,6 +1421,14 @@ export function attachRealtimeGateway(server, {
       }
     }
     const handleRuntimeMessage = async message => {
+      if (
+        admitted
+        && !activeClientLeases.isActive(
+          ownerId,
+          leaseParticipant,
+          clientLease?.generation,
+        )
+      ) return
       if (message.type === GatewayClientProtocolEvent.CLIENT_ACTION_RESULT) {
         if (!clientActions.receive(message)) {
           connectionLogger.debug('client_action.result_stale', {
@@ -1504,6 +1525,11 @@ export function attachRealtimeGateway(server, {
         return
       }
       const protocolOutcome = clientProtocol.receive(event)
+      if (!protocolOutcome.close && (
+        protocolOutcome.event
+        || protocolOutcome.runtimeMessage
+        || protocolOutcome.reply?.type === GatewayClientProtocolEvent.SESSION_READY
+      )) ws.isAlive = true
       if (protocolOutcome.close) {
         if (protocolOutcome.reply) send(ws, protocolOutcome.reply)
         ws.close(1002, protocolOutcome.reply?.error?.code || 'protocol error')
@@ -1515,9 +1541,19 @@ export function attachRealtimeGateway(server, {
         && !admitted
       ) {
         const nextDescriptor = clientDescriptor(negotiatedEvent)
-        if (!admitClientConnection(nextDescriptor)) {
+        const lease = admitClientConnection({
+          ...nextDescriptor,
+          takeoverRequested: negotiatedEvent.takeoverRequested === true,
+        })
+        if (!lease) {
           rejectOccupiedClient()
           return
+        }
+        if (protocolOutcome.reply?.type === GatewayClientProtocolEvent.SESSION_READY) {
+          protocolOutcome.reply.connection = {
+            lease_generation: lease.generation,
+            replaced: lease.replaced === true,
+          }
         }
       }
       if (protocolOutcome.reply) send(ws, protocolOutcome.reply)
@@ -1533,6 +1569,17 @@ export function attachRealtimeGateway(server, {
       }
       event = negotiatedEvent
       if (!event) return
+      if (
+        admitted
+        && !activeClientLeases.isActive(
+          ownerId,
+          leaseParticipant,
+          clientLease?.generation,
+        )
+      ) {
+        ws.close(GATEWAY_CLIENT_REPLACED_CLOSE_CODE, 'client_replaced')
+        return
+      }
       if (event.type === GatewayClientEvent.CONNECT) {
         if (!advertisedWorkspaceMatches(event.workspace, workspace)) {
           ws.close(1008, 'workspace mismatch')
@@ -1793,14 +1840,20 @@ export function attachRealtimeGateway(server, {
       }
     })
 
-    ws.on('close', () => {
+    ws.on('close', (code, reason) => {
       if (avatarOutput) {
         void avatarOutput.close().finally(() => avatarOutputs.delete(avatarOutput))
       }
-      activeClientSockets.delete(ws)
+      activeClientLeases.release(
+        ownerId,
+        leaseParticipant,
+        clientLease?.generation,
+      )
       clientProtocolSessions.delete(ws)
       connectionLogger.info('voice_client.disconnected', {
         clientType: descriptor.type,
+        closeCode: Number(code),
+        closeReason: reason?.toString() || undefined,
       })
       releaseVoiceClient()
       const connections = voiceConnections.get(ownerId)
@@ -1889,13 +1942,57 @@ export function attachRealtimeGateway(server, {
         })
       }
     })
-  })
+  }
+  wss.on('connection', attachClient)
+
+  const heartbeat = setInterval(() => {
+    for (const ws of [...wss.clients, ...attachedClients]) {
+      if (ws.isAlive === false) {
+        ws.terminate()
+        continue
+      }
+      ws.isAlive = false
+      const protocol = clientProtocolSessions.get(ws)
+      if (protocol?.capabilities.includes(GatewayClientCapability.SESSION_HEARTBEAT)) {
+        sendWire(ws, { type: GatewayClientProtocolEvent.SESSION_PING })
+      } else {
+        ws.ping()
+      }
+    }
+  }, CLIENT_HEARTBEAT_MS)
+  heartbeat.unref?.()
 
   return {
+    // Internal authenticated transport port, never a public auth bypass.
+    attachClient(connection, { identity, sessionId = 'main' }) {
+      if (!identity?.ownerId) throw new TypeError('authenticated identity required')
+      const url = new URL('http://localhost/api/realtime')
+      url.searchParams.set('sessionId', sessionId)
+      attachedClients.add(connection)
+      connection.once('close', () => attachedClients.delete(connection))
+      try {
+        attachClient(connection, url, identity)
+      } catch (error) {
+        connection.close(1011, 'session initialization failed')
+        throw error
+      }
+    },
+    disconnectCredential(credentialId) {
+      const target = String(credentialId || '').trim()
+      if (!target) return 0
+      let disconnected = 0
+      for (const client of [...wss.clients, ...attachedClients]) {
+        if (client.gatewayCredentialId !== target) continue
+        disconnected += 1
+        client.close(GATEWAY_CLIENT_REVOKED_CLOSE_CODE, 'credential_revoked')
+      }
+      return disconnected
+    },
     async close() {
-      for (const client of wss.clients) client.close()
+      clearInterval(heartbeat)
+      for (const client of [...wss.clients, ...attachedClients]) client.close()
       await Promise.all([...avatarOutputs].map(output => output.close()))
-      return new Promise(resolveClose => {
+      await new Promise(resolveClose => {
         wss.close(() => resolveClose())
       })
     },
@@ -1937,6 +2034,7 @@ export function attachRealtimeGateway(server, {
       return {
         connected,
         activeOwners: activeVoiceClients.size,
+        activeClients: activeClientLeases.size,
         byType,
         realtime,
       }

@@ -24,6 +24,7 @@ import {
   loadRuntimeEnvironment,
   userConfigDirectory,
 } from '../../shared/runtime-environment.mjs'
+import { runtimePathEnvironment } from '../../shared/runtime-paths.mjs'
 import { mergeSearchPath } from '../../shared/path-environment.mjs'
 import { createLogger } from '../../shared/logger.mjs'
 import {
@@ -287,14 +288,15 @@ function configuredGatewayEnvironment() {
   for (const [key, value] of Object.entries(configured)) {
     if (value !== '') configuredNonEmpty[key] = value
   }
-  // 自动休眠超时必须与 orb 前端一致：config.env 可能缺省（首次安装），
-  // 这里总是注入经 parseSettings 归一化后的有效值，避免前端 60 秒隐藏
+  // 自动休眠超时必须与 orb 前端一致：客户端配置可能缺省（首次安装），
+  // 这里总是注入归一化后的有效值，避免前端 60 秒隐藏
   // 而网关 sleepTimeoutMs=0 永不休眠的分歧。
   const settings = parseSettings(raw, process.env)
   return desktopGatewayEnvironment({
     env: process.env,
     configured: {
       ...configuredNonEmpty,
+      ...runtimePathEnvironment(runtimeEnvironment),
       QWEN_AUDIO_DESKTOP_AUTO_HIDE_SECONDS: String(settings.autoHideSeconds),
     },
     runtimeRoot,
@@ -1170,14 +1172,13 @@ ipcMain.handle('qwen-audio-agent:settings-save', async (event, settings) => {
     throw new Error('无权保存设置')
   }
   const current = readFileSync(runtimeEnvironment.configPath, 'utf8')
-  const previous = parseSettings(current, process.env)
-  const content = updateSettingsContent(current, settings)
-  const normalized = parseSettings(content)
+  const previous = desktopSettingsStore.load()
+  const content = updateSettingsContent(current, settings, { scope: 'gateway', realtimeDrafts: previous })
+  const normalized = desktopSettingsStore.preview(settings)
   const nextOrigin = validateAppUrl(normalized.gatewayUrl)
   const remote = !isLoopbackUrl(nextOrigin)
   if (!remote && !realtimeSettingsConfigured(normalized)) {
     throw new Error(realtimeSettingsConfiguration(normalized).missingConfigurationMessage)
-  }
   }
   if (remote) {
     const remoteRuntime = await runtimeStatus(nextOrigin)
@@ -1197,8 +1198,8 @@ ipcMain.handle('qwen-audio-agent:settings-save', async (event, settings) => {
     }
   }
   const gatewayChanged = nextOrigin !== configuredGatewayOrigin
-  const realtimeChanged = realtimeSettingsConfiguration(previous).signature
-    !== realtimeSettingsConfiguration(normalized).signature
+  const realtimeChanged = realtimeSettingsConfiguration(previous).active.signature
+    !== realtimeSettingsConfiguration(normalized).active.signature
   const realtimeProviderChanged = (
     previous.realtimeProvider !== normalized.realtimeProvider
   )

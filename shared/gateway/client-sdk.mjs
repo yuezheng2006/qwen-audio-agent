@@ -1,6 +1,8 @@
 import {
+  GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE,
   GATEWAY_CLIENT_PROTOCOL_VERSION,
   GATEWAY_CLIENT_REPLACED_CLOSE_CODE,
+  GATEWAY_CLIENT_REVOKED_CLOSE_CODE,
   GatewayClientCapability,
   GatewayClientProtocolEvent,
   createGatewayClientProtocolMessage,
@@ -16,6 +18,7 @@ const RESULT_TYPES = new Set([
   GatewayClientProtocolEvent.TASK_LIST_RESULT,
   GatewayClientProtocolEvent.TASK_CANCEL_RESULT,
   GatewayClientProtocolEvent.PERMISSION_RESPOND_RESULT,
+  GatewayClientProtocolEvent.INPUT_RESPOND_RESULT,
   GatewayClientProtocolEvent.CONVERSATION_HISTORY_RESULT,
   GatewayClientProtocolEvent.SESSION_REPLAY_RESULT,
   GatewayClientProtocolEvent.VOICE_PROFILE_LIST_RESULT,
@@ -67,6 +70,8 @@ export class GatewayClient {
     clientVersion,
     clientInstanceId,
     clientLabel,
+    accessToken,
+    takeover = false,
     capabilities = [],
     locale,
     timeZone,
@@ -75,6 +80,8 @@ export class GatewayClient {
     reconnectMinMs = 500,
     reconnectMaxMs = 5_000,
     requestTimeoutMs = 10_000,
+    connectTimeoutMs = 10_000,
+    handshakeTimeoutMs = 10_000,
     onEvent,
     onStatus,
     onAction,
@@ -90,7 +97,12 @@ export class GatewayClient {
       instanceId: clientInstanceId,
       label: clientLabel,
     }
-    this.requestedCapabilities = [...new Set(capabilities)]
+    this.accessToken = String(accessToken || '').trim()
+    this.takeover = takeover === true
+    this.requestedCapabilities = [...new Set([
+      ...capabilities,
+      ...(takeover ? [GatewayClientCapability.SESSION_TAKEOVER] : []),
+    ])]
     this.locale = locale
     this.timeZone = timeZone
     this.configure = configure
@@ -98,6 +110,8 @@ export class GatewayClient {
     this.reconnectMinMs = Math.max(50, Number(reconnectMinMs) || 500)
     this.reconnectMaxMs = Math.max(this.reconnectMinMs, Number(reconnectMaxMs) || 5_000)
     this.requestTimeoutMs = Math.max(100, Number(requestTimeoutMs) || 10_000)
+    this.connectTimeoutMs = Math.max(100, Number(connectTimeoutMs) || 10_000)
+    this.handshakeTimeoutMs = Math.max(100, Number(handshakeTimeoutMs) || 10_000)
     this.onEvent = onEvent
     this.onStatus = onStatus
     this.onAction = onAction
@@ -108,9 +122,10 @@ export class GatewayClient {
     this.negotiatedCapabilities = []
     this.reconnectDelay = this.reconnectMinMs
     this.reconnectTimer = null
+    this.connectTimer = null
+    this.handshakeTimer = null
     this.pending = new Map()
     this.lastSequence = 0
-    this.blockedReason = null
   }
 
   start() {
@@ -125,6 +140,7 @@ export class GatewayClient {
     this.ready = false
     clearTimeout(this.reconnectTimer)
     this.reconnectTimer = null
+    this.#clearConnectionTimers()
     this.#rejectPending('client_stopped', 'Gateway Client stopped')
     const socket = this.socket
     this.socket = null
@@ -137,6 +153,12 @@ export class GatewayClient {
 
   get readyState() {
     return this.socket?.readyState ?? 3
+  }
+
+  // Expose the browser WebSocket send buffer so live audio clients can apply
+  // backpressure without reaching through the SDK's socket abstraction.
+  get bufferedAmount() {
+    return this.socket?.bufferedAmount ?? 0
   }
 
   close() {
@@ -251,13 +273,27 @@ export class GatewayClient {
 
   #connect() {
     if (this.stopped) return
-    this.blockedReason = null
     this.onStatus?.({ state: 'connecting' })
-    const socket = this.createSocket(this.url)
+    const socket = this.createSocket(this.url, {
+      headers: this.accessToken
+        ? { Authorization: `Bearer ${this.accessToken}` }
+        : {},
+    })
     this.socket = socket
+    this.connectTimer = setTimeout(() => {
+      if (this.socket !== socket || this.stopped) return
+      this.#expireSocket(socket, 'connection', 'Gateway connection timed out')
+    }, this.connectTimeoutMs)
+    this.connectTimer.unref?.()
     addSocketListener(socket, 'open', () => {
       if (this.socket !== socket || this.stopped) return
-      this.reconnectDelay = this.reconnectMinMs
+      clearTimeout(this.connectTimer)
+      this.connectTimer = null
+      this.handshakeTimer = setTimeout(() => {
+        if (this.socket !== socket || this.stopped || this.ready) return
+        this.#expireSocket(socket, 'handshake', 'Gateway session handshake timed out')
+      }, this.handshakeTimeoutMs)
+      this.handshakeTimer.unref?.()
       this.onStatus?.({ state: 'connected' })
       const configured = typeof this.configure === 'function'
         ? this.configure()
@@ -273,6 +309,7 @@ export class GatewayClient {
         locale: this.locale,
         timeZone: this.timeZone,
         connection: connectionConfiguration(configured),
+        takeover: this.takeover,
       }))
     })
     addSocketListener(socket, 'message', raw => {
@@ -291,6 +328,7 @@ export class GatewayClient {
     })
     addSocketListener(socket, 'close', eventOrCode => {
       if (this.socket !== socket) return
+      this.#clearConnectionTimers()
       this.socket = null
       this.ready = false
       this.negotiatedCapabilities = []
@@ -299,37 +337,80 @@ export class GatewayClient {
       const closeCode = typeof eventOrCode === 'number'
         ? eventOrCode
         : Number(eventOrCode?.code)
-      const closeReason = typeof eventOrCode === 'object' ? eventOrCode?.reason : ''
-      if (closeCode === 1008 && (this.blockedReason === 'client_occupied' || closeReason === 'client_occupied')) {
-        // An intentional single-client admission denial is not a broken
-        // transport. Wait for an explicit retry instead of flooding the owner.
+      if (
+        closeCode === GATEWAY_CLIENT_REPLACED_CLOSE_CODE
+        || closeCode === GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE
+        || closeCode === GATEWAY_CLIENT_REVOKED_CLOSE_CODE
+      ) {
+        // Retrying an occupied or superseded socket would either hammer the
+        // active Client or make two instances evict each other forever.
         this.stopped = true
-        this.onStatus?.({ state: 'occupied', code: 'client_occupied' })
+        this.onStatus?.({
+          state: closeCode === GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE
+            ? 'occupied'
+            : closeCode === GATEWAY_CLIENT_REVOKED_CLOSE_CODE
+              ? 'revoked'
+              : 'replaced',
+        })
         return
       }
       this.onStatus?.({ state: 'disconnected' })
-      if (closeCode === GATEWAY_CLIENT_REPLACED_CLOSE_CODE) {
-        // A newer connection from this logical Client has taken ownership.
-        // Retrying this superseded socket would make the two instances evict
-        // each other forever during a page refresh or development hot reload.
-        this.stopped = true
-        return
-      }
       if (!this.reconnect) return
-      this.reconnectTimer = setTimeout(() => this.#connect(), this.reconnectDelay)
-      this.reconnectDelay = Math.min(this.reconnectMaxMs, this.reconnectDelay * 2)
+      this.#scheduleReconnect()
     })
   }
 
+  #clearConnectionTimers() {
+    clearTimeout(this.connectTimer)
+    clearTimeout(this.handshakeTimer)
+    this.connectTimer = null
+    this.handshakeTimer = null
+  }
+
+  #scheduleReconnect() {
+    if (this.stopped || !this.reconnect || this.reconnectTimer !== null) return
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      this.#connect()
+    }, this.reconnectDelay)
+    this.reconnectTimer.unref?.()
+    this.reconnectDelay = Math.min(this.reconnectMaxMs, this.reconnectDelay * 2)
+  }
+
+  #expireSocket(socket, phase, message) {
+    if (this.socket !== socket || this.stopped) return
+    const error = Object.assign(new Error(message), {
+      code: `${phase}_timeout`,
+    })
+    this.#clearConnectionTimers()
+    this.socket = null
+    this.ready = false
+    this.negotiatedCapabilities = []
+    this.#rejectPending('connection_closed', 'Gateway connection closed')
+    this.onStatus?.({ state: 'unavailable', phase, error })
+    try { socket.close?.() } catch { /* The timeout must still schedule recovery. */ }
+    this.#scheduleReconnect()
+  }
+
   #receive(event) {
-    if (!this.ready && event.type === 'error' && event.error?.code === 'client_occupied') {
-      this.blockedReason = 'client_occupied'
-    }
     if (event.type === GatewayClientProtocolEvent.SESSION_READY) {
+      clearTimeout(this.handshakeTimer)
+      this.handshakeTimer = null
       this.ready = true
       this.negotiatedCapabilities = [...event.capabilities]
+      this.reconnectDelay = this.reconnectMinMs
       this.onStatus?.({ state: 'ready', event })
       this.recover().catch(error => this.onStatus?.({ state: 'recovery_failed', error }))
+      return
+    }
+    if (
+      event.type === GatewayClientProtocolEvent.SESSION_PING
+      && this.supports(GatewayClientCapability.SESSION_HEARTBEAT)
+    ) {
+      this.send(createGatewayClientProtocolMessage(
+        GatewayClientProtocolEvent.SESSION_PONG,
+        { request_event_id: event.event_id },
+      ))
       return
     }
     if (event.type === GatewayClientProtocolEvent.CLIENT_ACTION_REQUEST) {
@@ -365,6 +446,7 @@ export class GatewayClient {
   }
 
   async #handleAction(event) {
+    const socket = this.socket
     let result
     try {
       result = await this.onAction?.(event)
@@ -381,6 +463,10 @@ export class GatewayClient {
         message: `Unsupported Client Action: ${String(event.name || '')}`,
       },
     }
+    // An Action may outlive the connection that delivered it. Never send its
+    // result through a replacement socket: the new session did not request it
+    // and may already have a different lease or client state.
+    if (this.stopped || this.socket !== socket || !socketOpen(socket)) return
     this.send(createGatewayClientProtocolMessage(
       GatewayClientProtocolEvent.CLIENT_ACTION_RESULT,
       {

@@ -13,21 +13,36 @@ import {
 import { homedir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
-import { backendDefinitions } from './backend-catalog.mjs'
-import { resolveRealtimeFrontendConfiguration } from './realtime-provider-catalog.mjs'
+import {
+  resolveRuntimePaths,
+  runtimePathEnvironment,
+  userConfigDirectory,
+} from './runtime-paths.mjs'
+
+export { defaultBackendWorkspace, userConfigDirectory } from './runtime-paths.mjs'
+import { backendDefinitions } from './backend/catalog.mjs'
+import { assertRealtimeFrontendModel, resolveRealtimeFrontendConfiguration } from './realtime-provider-catalog.mjs'
+import { migrateRealtimeFileEnvironment, mergeRealtimeEnvironment } from './realtime-provider-definitions.mjs'
 
 const SECRET_KEY = 'QWEN_AUDIO_AGENT_AUTH_SECRET'
 const USER_CONFIG_TEMPLATE = [
   '# qwen-audio-agent 用户配置',
-  'DASHSCOPE_API_KEY=',
-  'QWEN_AUDIO_REALTIME_PROVIDER=dashscope',
-  '# StepAudio 3 Realtime：将 Provider 改为 stepfun，并填写独立的 API Key',
+  '# 前台 API Key：取消注释并填写；显式留空表示清除凭证',
+  '# 各 Provider 使用独立参数；切换时只需修改 Provider 选择项',
+  '# DASHSCOPE_API_KEY=',
   '# STEPFUN_API_KEY=',
+  'QWEN_AUDIO_REALTIME_PROVIDER=dashscope',
+  '# StepAudio 3 Realtime：将 Provider 改为 stepfun，并填写 STEPFUN_API_KEY',
   '# STEPFUN_REALTIME_URL=wss://api.stepfun.com/v1/realtime',
   '# STEPFUN_REALTIME_MODEL=stepaudio-3-realtime-preview',
   '# STEPFUN_REALTIME_VOICE=',
   '# Hugging Face speech-to-speech：将上一行改为 speech-to-speech，并设置服务地址',
   '# SPEECH_TO_SPEECH_REALTIME_URL=ws://127.0.0.1:8765/v1/realtime',
+  '# MiniCPM-o 4.5：将 Provider 改为 minicpm-o，并先启动本地 Realtime 服务',
+  '# MINICPM_O_REALTIME_URL=ws://127.0.0.1:8006/v1/realtime?mode=audio',
+  '',
+  '# 可选目录：QWAUDIO_DATA_DIR / QWAUDIO_STATE_DIR / QWAUDIO_CACHE_DIR',
+  '# 所有后台默认工作区：QWAUDIO_WORKSPACE=/absolute/path/to/projects',
   '',
   '# 可选：选择后台 Agent；留空时仅使用前台实时语音聊天',
   '# 可选 openclaw、opencode、qoder、qwen、kimi、hermes、codebuddy、codex、claude、deepseek、pi、acp 或 none',
@@ -92,7 +107,7 @@ const MEMORY_TEMPLATE = [
 function loadFile(path, env) {
   let values
   try {
-    values = parseEnv(readFileSync(path, 'utf8'))
+    values = migrateRealtimeFileEnvironment(parseEnv(readFileSync(path, 'utf8')))
   } catch (error) {
     if (error.code === 'ENOENT') return false
     throw error
@@ -103,21 +118,8 @@ function loadFile(path, env) {
   return true
 }
 
-export function userConfigDirectory(
-  env = process.env,
-  homeDirectory = homedir(),
-) {
-  if (env.QWAUDIO_CONFIG_DIR) return resolve(env.QWAUDIO_CONFIG_DIR)
-  const base = env.XDG_CONFIG_HOME
-    ? resolve(env.XDG_CONFIG_HOME)
-    : resolve(homeDirectory, '.config')
-  return resolve(base, 'qwaudio')
-}
-
 // 资产目录：配置、身份、记忆、清单与共享 workspace 等"用户资产"的归属地。
-// 默认与运行时目录（configDirectory）相同；桌面版把它指向 CLI 的用户目录，
-// 让两种形态共享同一份资产，而 tasks/logs/锁等运行时状态仍按形态隔离
-// （参照 Qoder IDE 与 qodercli 的目录分层）。
+// 默认与运行时目录（configDirectory）相同；桌面版可以指向独立的用户数据目录。
 export function userDataDirectory(
   env = process.env,
   homeDirectory = homedir(),
@@ -127,38 +129,41 @@ export function userDataDirectory(
 }
 
 function ensureGeneratedSecret(env, configDirectory) {
-  if (env[SECRET_KEY]) return { generated: false, statePath: null }
-  const statePath = resolve(configDirectory, 'state.env')
+  if (env[SECRET_KEY]) return { generated: false, identityPath: null }
+  const identityPath = resolve(configDirectory, 'identity.env')
+  const legacyStatePath = resolve(configDirectory, 'state.env')
   // An empty shell assignment must not mask the persisted local identity.
   delete env[SECRET_KEY]
-  loadFile(statePath, env)
+  loadFile(identityPath, env)
+  if (!env[SECRET_KEY]) loadFile(legacyStatePath, env)
   if (env[SECRET_KEY]) {
     try {
-      chmodSync(statePath, 0o600)
+      chmodSync(identityPath, 0o600)
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
     }
-    return { generated: false, statePath }
+    return { generated: false, identityPath }
   }
 
   mkdirSync(configDirectory, { recursive: true, mode: 0o700 })
   const secret = randomBytes(32).toString('hex')
   try {
-    writeFileSync(statePath, `${SECRET_KEY}=${secret}\n`, {
+    writeFileSync(identityPath, `${SECRET_KEY}=${secret}\n`, {
       encoding: 'utf8',
       flag: 'wx',
       mode: 0o600,
     })
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
-    loadFile(statePath, env)
+    loadFile(identityPath, env)
+    if (!env[SECRET_KEY]) loadFile(legacyStatePath, env)
     if (!env[SECRET_KEY]) {
-      throw new Error(`自动生成的本地认证配置无效：${statePath}`)
+      throw new Error(`自动生成的本地认证配置无效：${identityPath}`)
     }
-    return { generated: false, statePath }
+    return { generated: false, identityPath }
   }
   env[SECRET_KEY] = secret
-  return { generated: true, statePath }
+  return { generated: true, identityPath }
 }
 
 function ensureUserConfig(configDirectory) {
@@ -297,11 +302,7 @@ function migrateLegacyMemory({
 // 所有后台 Agent 共享同一个默认 workspace。历史上按后台隔离（workspaces/<id>）
 // 是为了各自的 AGENTS.md 指令模板，该机制已被 session 级指令注入取代；共享目录
 // 让用户切换后台时能无缝继续同一份工作，也让 SKILL 等资产只需同步到一处。
-export function defaultBackendWorkspace(configDirectory) {
-  return resolve(configDirectory, 'workspace')
-}
-
-function resolveBackendWorkspaces(env, root, configDirectory) {
+function resolveBackendWorkspaces(env, root, sharedWorkspace) {
   return Object.fromEntries(backendDefinitions()
     .filter(definition => definition.workspaceEnvironment)
     .map(definition => {
@@ -309,7 +310,7 @@ function resolveBackendWorkspaces(env, root, configDirectory) {
       return [definition.id, {
         directory: configured
           ? resolve(root, configured)
-          : defaultBackendWorkspace(configDirectory),
+          : sharedWorkspace,
         environment: definition.workspaceEnvironment,
         managed: !configured,
       }]
@@ -353,6 +354,7 @@ export function loadRuntimeEnvironment({
   root,
   env = process.env,
   homeDirectory = homedir(),
+  defaultStateDirectory,
   generateSecret = true,
   prepareBackendRuntime = true,
   readOnly = false,
@@ -361,29 +363,58 @@ export function loadRuntimeEnvironment({
   const configDirectory = userConfigDirectory(env, homeDirectory)
   // 资产（配置/身份/记忆/清单/workspace）从资产目录读写；tasks、logs、
   // 实例锁等运行时状态留在 configDirectory。两者默认相同，桌面版分离。
-  const dataDirectory = userDataDirectory(env, homeDirectory)
-  const candidates = [
+  const bootstrapDataDirectory = userDataDirectory(env, homeDirectory)
+  const candidates = [...new Set([
     resolve(root, '.env.local'),
     resolve(root, '.env'),
-    resolve(dataDirectory, 'config.env'),
-  ]
-  const loadedFiles = candidates.filter(path => loadFile(path, env))
+    resolve(configDirectory, 'config.env'),
+    resolve(bootstrapDataDirectory, 'config.env'),
+  ])]
+  // Merge complete configuration sources from low to high priority. A
+  // provider change discards the previous source's unified connection slots,
+  // while provider-owned variables remain available only to their owner.
+  let configuredEnvironment = {}
+  const loadedPaths = new Set()
+  for (const path of [...candidates].reverse()) {
+    const values = {}
+    if (!loadFile(path, values)) continue
+    loadedPaths.add(path)
+    configuredEnvironment = mergeRealtimeEnvironment(configuredEnvironment, values)
+  }
+  const explicitEnvironment = Object.fromEntries(
+    Object.entries(env).filter(([, value]) => value !== undefined),
+  )
+  Object.assign(env, mergeRealtimeEnvironment(configuredEnvironment, explicitEnvironment))
+  const loadedFiles = candidates.filter(path => loadedPaths.has(path))
+  // Config location is bootstrap input; directory settings inside that file
+  // are resolved only after loading it, then forwarded as absolute paths.
+  const paths = resolveRuntimePaths({
+    env: { ...env, QWAUDIO_CONFIG_DIR: configDirectory },
+    homeDirectory,
+    baseDirectory: root,
+    defaultStateDirectory,
+  })
+  const { dataDirectory, stateDirectory, sharedWorkspace } = paths
+  // Normalize only explicit settings. Do not turn defaults into sticky process
+  // overrides: another embedded instance may use a different config directory.
+  for (const [key, value] of Object.entries(runtimePathEnvironment(paths))) {
+    if (env[key]) env[key] = value
+  }
   if (!readOnly) {
-    mkdirSync(configDirectory, { recursive: true, mode: 0o700 })
-    if (dataDirectory !== configDirectory) {
-      mkdirSync(dataDirectory, { recursive: true, mode: 0o700 })
+    for (const directory of new Set([configDirectory, dataDirectory, stateDirectory])) {
+      mkdirSync(directory, { recursive: true, mode: 0o700 })
     }
   }
   const configPath = readOnly
-    ? resolve(dataDirectory, 'config.env')
-    : ensureUserConfig(dataDirectory)
+    ? resolve(configDirectory, 'config.env')
+    : ensureUserConfig(configDirectory)
   const userModelPath = readOnly
     ? resolve(dataDirectory, 'USER.md')
     : ensureUserModel(dataDirectory)
   const assistantProfilePath = readOnly
-    ? resolve(dataDirectory, 'ASSISTANT.md')
+    ? resolve(configDirectory, 'ASSISTANT.md')
     : ensureAssistantProfile(
-        dataDirectory,
+        configDirectory,
         resolve(root, 'config/frontend-agent/ASSISTANT.md'),
       )
   const frontendMemoryPath = readOnly
@@ -391,18 +422,18 @@ export function loadRuntimeEnvironment({
     : ensureLongTermMemory(dataDirectory)
   const legacyFrontendMemoryPath = resolve(dataDirectory, 'frontend-memory.json')
   const frontendNotesPath = resolve(dataDirectory, 'frontend-notes.json')
-  const taskStatePath = resolve(configDirectory, 'tasks.json')
+  const taskStatePath = resolve(stateDirectory, 'tasks.json')
   const backendWorkspaces = resolveBackendWorkspaces(
     env,
     root,
-    dataDirectory,
+    sharedWorkspace,
   )
-  const sharedWorkspace = defaultBackendWorkspace(dataDirectory)
   const workspace = id => backendWorkspaces[id]?.directory || ''
   const openCodeWorkspace = workspace('opencode')
   const openClawWorkspace = workspace('openclaw')
   const qoderWorkspace = workspace('qoder')
   const qwenCodeWorkspace = workspace('qwen')
+  const minimaxWorkspace = workspace('minimax')
   const kimiWorkspace = workspace('kimi')
   const hermesWorkspace = workspace('hermes')
   const codeBuddyWorkspace = workspace('codebuddy')
@@ -412,7 +443,7 @@ export function loadRuntimeEnvironment({
   const acpWorkspace = workspace('acp')
   const openClawStateDirectory = env.QWEN_AUDIO_AGENT_OPENCLAW_STATE_DIR
     ? resolve(root, env.QWEN_AUDIO_AGENT_OPENCLAW_STATE_DIR)
-    : resolve(configDirectory, 'backends/openclaw/state')
+    : resolve(stateDirectory, 'backends/openclaw')
   let migratedFiles = []
   if (prepareBackendRuntime && !readOnly) {
     migratePrivateFile(
@@ -443,11 +474,10 @@ export function loadRuntimeEnvironment({
     )).map(([, targetPath]) => targetPath))
   }
   const secret = generateSecret && !readOnly
-    ? ensureGeneratedSecret(env, dataDirectory)
-    : { generated: false, statePath: null }
+    ? ensureGeneratedSecret(env, configDirectory)
+    : { generated: false, identityPath: null }
   return {
-    configDirectory,
-    dataDirectory,
+    ...paths,
     configPath,
     assistantProfilePath,
     userModelPath,
@@ -459,6 +489,7 @@ export function loadRuntimeEnvironment({
     openClawWorkspace,
     qoderWorkspace,
     qwenCodeWorkspace,
+    minimaxWorkspace,
     kimiWorkspace,
     hermesWorkspace,
     codeBuddyWorkspace,
@@ -467,21 +498,16 @@ export function loadRuntimeEnvironment({
     piWorkspace,
     acpWorkspace,
     openClawStateDirectory,
-    // Runtime locks/logs are kept separate by desktop launchers when needed.
-    // Keep the legacy name for gateway lease callers.
-    stateDirectory: configDirectory,
     migratedFiles,
     loadedFiles,
     generatedSecret: secret.generated,
-    statePath: secret.statePath,
+    identityPath: secret.identityPath,
   }
 }
 
 export function hasDashScopeCredential(env = process.env) {
-  return Boolean(
-    env.QWEN_AUDIO_REALTIME_API_KEY
-    || env.DASHSCOPE_API_KEY,
-  )
+  const { active, credential } = resolveRealtimeFrontendConfiguration(env)
+  return active.provider === 'dashscope' && Boolean(credential)
 }
 
 export function requireDashScopeCredential(env = process.env) {
@@ -493,6 +519,7 @@ export function requireDashScopeCredential(env = process.env) {
 
 export function requireRealtimeFrontendConfiguration(env = process.env) {
   const frontend = resolveRealtimeFrontendConfiguration(env)
-  if (frontend.configured) return
+  assertRealtimeFrontendModel(frontend.active)
+  if (frontend.active.configured) return
   throw new Error(frontend.missingConfigurationMessage)
 }

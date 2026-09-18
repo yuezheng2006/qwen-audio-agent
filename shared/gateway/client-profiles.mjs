@@ -5,6 +5,7 @@ export const GatewayReferenceClientType = Object.freeze({
   WEB: 'web',
   DESKTOP: 'desktop',
   TUI: 'cli',
+  MOBILE: 'mobile',
 })
 
 export function gatewayReferenceClientCapabilities(clientType = 'web') {
@@ -13,6 +14,7 @@ export function gatewayReferenceClientCapabilities(clientType = 'web') {
     GatewayClientCapability.INPUT_TEXT,
     ...(input.audio ? [GatewayClientCapability.INPUT_AUDIO] : []),
     ...(input.image ? [GatewayClientCapability.INPUT_IMAGE] : []),
+    ...(input.visualStream ? [GatewayClientCapability.INPUT_IMAGE_BUFFER] : []),
     ...(input.resource ? [GatewayClientCapability.INPUT_FILE] : []),
     GatewayClientCapability.PLAYBACK_RECEIPTS,
     ...(clientType === GatewayReferenceClientType.WEB ? [GatewayClientCapability.AVATAR_OUTPUT] : []),
@@ -23,6 +25,7 @@ export function gatewayReferenceClientCapabilities(clientType = 'web') {
     GatewayClientCapability.SESSION_OUTPUT_VOICE,
     GatewayClientCapability.SESSION_REPLAY,
     GatewayClientCapability.VOICE_PROFILES,
+    GatewayClientCapability.SESSION_HEARTBEAT,
     ...(clientType === GatewayReferenceClientType.DESKTOP
       ? [GatewayClientCapability.CLIENT_ACTION_ENTER_SLEEP]
       : []),

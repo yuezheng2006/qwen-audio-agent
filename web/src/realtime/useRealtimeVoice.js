@@ -7,7 +7,7 @@ import {
   acceptsGatewayVoiceState,
   createGatewayClientState,
   reduceGatewayClientState,
-} from '../../../clients/lingora-desktop/runtime/shared/gateway-client-state.mjs'
+} from '../../../shared/gateway/client-state.mjs'
 import { clientInputCapabilities } from '../../../shared/client-input-capabilities.mjs'
 import {
   createGatewayProtocolEventId,
@@ -15,7 +15,15 @@ import {
 } from '../../../shared/gateway-client-protocol.mjs'
 import { GatewayClient } from '../../../shared/gateway-client-sdk.mjs'
 import { gatewayReferenceClientCapabilities } from '../../../shared/gateway/client-profiles.mjs'
-import { decodePcm, pcmBase64, resample } from './audio.js'
+import {
+  audioSchedulingLeadSeconds,
+  createPcmPlaybackQueue,
+  createRealtimeAudioSendController,
+  createStreamingResampler,
+  decodePcm,
+  pcmBase64,
+} from './audio.js'
+import { createMicrophoneAudioWorkletNode } from './microphone-audio-worklet.js'
 import { createMicrophoneCaptureLifecycle, microphoneErrorMessage } from './microphone-capture.js'
 import { confirmTrackedPlaybackStart } from './playback-lifecycle.js'
 import { t } from '../i18n.js'
@@ -25,6 +33,11 @@ import { avatarSessionOpen, initialAvatarState, reduceAvatarState } from './avat
 
 const DEFAULT_INPUT_RATE = 16000
 const OUTPUT_RATE = 24000
+// Desktop CSP permits same-origin scripts, not inlined data: worklet URLs.
+const microphoneAudioWorkletProcessorUrl = new URL(
+  './microphone-audio-worklet-processor.js?no-inline',
+  import.meta.url,
+).href
 
 export function socketUrl(sessionId, workspace = '', token = '') {
   const suffix = workspace
@@ -939,53 +952,93 @@ export default function useRealtimeVoice({
         if (!context) throw unsupportedInput(t('无法初始化实时语音播放'))
         if (context.state === 'suspended') await context.resume()
         const media = await acquireMicrophoneStream(navigator.mediaDevices)
+        const wakeWordResampler = createStreamingResampler()
+        const inputResampler = createStreamingResampler()
+        let inputResamplerSocket = null
+        let inputAudioSender = null
         let source
         let processor
+        let closeProcessor = () => {}
+        let captureClosed = false
         try {
           source = context.createMediaStreamSource(media)
           const analyser = context.createAnalyser()
           analyser.fftSize = 256
           source.connect(analyser)
           waveformAnalysers.current.input = analyser
-          processor = context.createScriptProcessor(2048, 1, 1)
-          processor.onaudioprocess = event => {
-            const samples = microphoneSamplesDuringManualInput(
-              event.inputBuffer.getChannelData(0),
-              manualInputPendingRef.current,
-            )
-            if (wakeWordOnlyRef.current) {
-              const wakeAudio = resample(samples, context.sampleRate, 16_000)
-              wakeWordAudioRef.current?.(pcmBase64(wakeAudio), 16_000)
-              return
-            }
-            const socket = socketRef.current
-            if (socket?.readyState !== WebSocket.OPEN) return
-            const audio = resample(
-              samples,
-              context.sampleRate,
-              inputSampleRate.current,
-            )
-            socket.send({
-              type: GatewayClientEvent.AUDIO_APPEND,
-              audio: pcmBase64(audio),
-            })
-          }
+          const worklet = await createMicrophoneAudioWorkletNode({
+            context,
+            moduleUrl: microphoneAudioWorkletProcessorUrl,
+            onSamples: rawSamples => {
+              if (captureClosed) return
+              const samples = microphoneSamplesDuringManualInput(
+                rawSamples,
+                manualInputPendingRef.current,
+              )
+              if (wakeWordOnlyRef.current) {
+                inputResampler.reset()
+                inputResamplerSocket = null
+                inputAudioSender?.reset()
+                inputAudioSender = null
+                const wakeAudio = wakeWordResampler.process(samples, context.sampleRate, 16_000)
+                if (wakeAudio.length) wakeWordAudioRef.current?.(pcmBase64(wakeAudio), 16_000)
+                return
+              }
+              wakeWordResampler.reset()
+              const socket = socketRef.current
+              if (socket?.readyState !== WebSocket.OPEN) {
+                inputResampler.reset()
+                inputResamplerSocket = null
+                inputAudioSender?.reset()
+                inputAudioSender = null
+                return
+              }
+              if (socket !== inputResamplerSocket) {
+                inputResampler.reset()
+                inputResamplerSocket = socket
+                inputAudioSender = createRealtimeAudioSendController({
+                  send: event => socket.send(event),
+                  getBufferedAmount: () => socket.bufferedAmount,
+                })
+              }
+              const audio = inputResampler.process(
+                samples,
+                context.sampleRate,
+                inputSampleRate.current,
+              )
+              if (audio.length) {
+                inputAudioSender.send({
+                  type: GatewayClientEvent.AUDIO_APPEND,
+                  audio: pcmBase64(audio),
+                })
+              }
+            },
+          })
+          processor = worklet.node
+          closeProcessor = worklet.close
           source.connect(processor)
           processor.connect(context.destination)
           return {
             media,
             track: media.getAudioTracks()[0],
             close() {
+              captureClosed = true
               media.getTracks().forEach(track => track.stop())
-              processor?.disconnect()
+              wakeWordResampler.reset()
+              inputResampler.reset()
+              inputResamplerSocket = null
+              inputAudioSender?.reset()
+              inputAudioSender = null
+              closeProcessor()
               source?.disconnect()
               if (waveformAnalysers.current.input === analyser) waveformAnalysers.current.input = null
               analyser.disconnect()
             },
           }
         } catch (error) {
+          captureClosed = true
           media.getTracks().forEach(track => track.stop())
-          processor?.disconnect()
+          closeProcessor()
           source?.disconnect()
           throw error
         }
