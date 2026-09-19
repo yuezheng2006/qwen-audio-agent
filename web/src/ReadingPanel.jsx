@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Play, Upload } from 'lucide-react'
 import './reading-panel.css'
-import { readingAudioFilename } from './reading-audio-download.js'
+import { readingAudioFilename, triggerBlobDownload } from './reading-audio-download.js'
 import WereadReaderPanel from './WereadReaderPanel.jsx'
 import {
   cursorFor,
+  estimateListenMinutes,
   fileToBase64,
+  generatedCount,
   organizeBooks,
+  remainingChapters,
 } from './reading-library.js'
 import { apiUrl } from './app-paths.js'
 import { isNativeClient } from './desktop-bridge.js'
+import { Button, Select } from './ui/index.js'
+import { friendlyVoiceName, recommendedVoiceProfiles } from './voice-gallery.js'
 
 const TABS = [
   ['shelf', '我的书架'],
-  ['import', '导入书籍'],
+  ['import', '导入'],
   ['weread', '微信读书'],
 ]
 
@@ -20,7 +26,7 @@ async function readJson(response) {
   const resolved = await response
   const payload = await resolved.json().catch(() => ({}))
   if (!resolved.ok) {
-    throw new Error(payload.error || `请求失败（${resolved.status}）`)
+    throw new Error(payload.error || `请求失败（${response.status}）`)
   }
   return payload
 }
@@ -32,23 +38,32 @@ export default function ReadingPanel({
   initialTab = 'shelf',
   voiceSessionActive = false,
   liveProgress = null,
+  nativeEnvironment = null,
+  onOpenGallery,
 }) {
   const [tab, setTab] = useState(initialTab)
   const [shelves, setShelves] = useState([])
   const [cursors, setCursors] = useState([])
   const [selected, setSelected] = useState(null)
+  const [activeChapterId, setActiveChapterId] = useState('')
+  const [chapterPreview, setChapterPreview] = useState('')
   const [busy, setBusy] = useState(false)
+  const [job, setJob] = useState(null)
   const [error, setError] = useState('')
   const [speaking, setSpeaking] = useState(false)
   const [audioDownload, setAudioDownload] = useState(null)
   const [paste, setPaste] = useState('')
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')
+  const [dropActive, setDropActive] = useState(false)
+  const [profiles, setProfiles] = useState([])
+  const [selectedProfile, setSelectedProfile] = useState(null)
   const audioRef = useRef(null)
   const nativePlaybackRef = useRef(null)
   const objectUrlRef = useRef('')
   const playbackChapterRef = useRef(null)
   const playRequestRef = useRef(0)
+  const jobRef = useRef(0)
 
   const stopAudio = useCallback(() => {
     playRequestRef.current += 1
@@ -72,8 +87,10 @@ export default function ReadingPanel({
 
   const refreshBooks = useCallback(async () => {
     const payload = await readJson(await fetch(apiUrl('content/books')))
-    setShelves(organizeBooks(payload))
+    const next = organizeBooks(payload)
+    setShelves(next)
     setCursors(payload.cursors || [])
+    return next
   }, [])
 
   useEffect(() => {
@@ -88,8 +105,14 @@ export default function ReadingPanel({
     }
   }, [open, initialTab, refreshBooks])
 
+  useEffect(() => {
+    if (!selected?.slug) return
+    const next = shelves.find(book => book.slug === selected.slug)
+    if (next) setSelected(next)
+  }, [shelves, selected?.slug])
+
   useEffect(() => () => stopAudio(), [stopAudio])
-  useEffect(() => { if (!open || tab !== 'shelf') stopAudio() }, [open, tab, stopAudio])
+  useEffect(() => { if (!open || tab !== 'shelf') { stopAudio(); jobRef.current += 1; setJob(null) } }, [open, tab, stopAudio])
 
   useEffect(() => {
     const contentId = liveProgress?.contentId || liveProgress?.content_id
@@ -106,6 +129,50 @@ export default function ReadingPanel({
     })
   }, [liveProgress])
 
+  useEffect(() => {
+    if (!open) return undefined
+    let cancelled = false
+    fetch(apiUrl('voice/profiles'), { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : { profiles: [], active: {} })
+      .then(payload => {
+        if (cancelled) return
+        const nextProfiles = recommendedVoiceProfiles(payload.profiles || [])
+          .filter(profile => ['ready', 'confirmed'].includes(profile.status))
+        setProfiles(nextProfiles)
+        const activeId = payload.active?.voice
+        const active = nextProfiles.find(profile => profile.remote_voice_id === activeId)
+        setSelectedProfile(current => nextProfiles.find(profile => profile.id === current?.id) || active || nextProfiles[0] || null)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [open])
+
+  useEffect(() => {
+    if (!selected?.chapters?.length) {
+      setActiveChapterId('')
+      setChapterPreview('')
+      return
+    }
+    if (!selected.chapters.some(chapter => chapter.id === activeChapterId)) {
+      const resumed = selected.chapters.find(chapter => cursorFor(cursors, chapter.id))
+      setActiveChapterId((resumed || selected.chapters[0]).id)
+    }
+  }, [selected, activeChapterId, cursors])
+
+  useEffect(() => {
+    if (!open || !activeChapterId) return undefined
+    let cancelled = false
+    fetch(apiUrl(`content/chapter/${activeChapterId}`))
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => {
+        if (!cancelled) setChapterPreview(payload?.text || '')
+      })
+      .catch(() => {
+        if (!cancelled) setChapterPreview('')
+      })
+    return () => { cancelled = true }
+  }, [open, activeChapterId])
+
   const saveCursor = async (chapter, index = 0, total = 1, bookSlug = selected?.slug) => {
     await fetch(apiUrl('content/progress'), {
       method: 'PUT',
@@ -120,17 +187,16 @@ export default function ReadingPanel({
     }).catch(() => {})
   }
 
-  const speakChapter = async (chapter) => {
+  const speakChapter = async (chapter, { play = true, regenerate = false } = {}) => {
     if (!chapter?.id) return
     setBusy(true)
     setError('')
-    stopAudio()
+    if (play) stopAudio()
     const requestToken = playRequestRef.current
     let nativeContext = null
     let playbackStarted = false
     try {
-      // Unlock while still in the click gesture, before fetching chapter audio.
-      if (isNativeClient()) {
+      if (play && isNativeClient()) {
         const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext
         if (!AudioContext) throw new Error('当前客户端不支持音频播放，请下载本章音频。')
         nativeContext = new AudioContext()
@@ -138,7 +204,7 @@ export default function ReadingPanel({
         await nativeContext.resume()
         if (requestToken !== playRequestRef.current) return
       }
-      if (voiceSessionActive) {
+      if (play && voiceSessionActive) {
         const control = await fetch(apiUrl('content/control'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -157,7 +223,12 @@ export default function ReadingPanel({
       const response = await fetch(apiUrl('content/speak'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content_id: chapter.id, title: chapter.title }),
+        body: JSON.stringify({
+          content_id: chapter.id,
+          title: chapter.title,
+          regenerate,
+          voice: selectedProfile?.remote_voice_id || undefined,
+        }),
       })
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}))
@@ -165,6 +236,8 @@ export default function ReadingPanel({
       }
       const blob = await response.blob()
       const filename = await readingAudioFilename(blob, chapter.title)
+      await refreshBooks().catch(() => {})
+      if (!play) return
       if (requestToken !== playRequestRef.current || !audioRef.current) return
       const href = URL.createObjectURL(blob)
       objectUrlRef.current = href
@@ -203,6 +276,65 @@ export default function ReadingPanel({
         if (nativePlaybackRef.current?.context === nativeContext) nativePlaybackRef.current = null
         nativeContext.close().catch(() => {})
       }
+      setBusy(false)
+    }
+  }
+
+  const generateRemaining = async () => {
+    if (!selected) return
+    const pending = remainingChapters(selected)
+    if (!pending.length) return
+    const token = jobRef.current + 1
+    jobRef.current = token
+    setError('')
+    try {
+      for (let index = 0; index < pending.length; index += 1) {
+        if (jobRef.current !== token) return
+        const chapter = pending[index]
+        setJob({ current: index + 1, total: pending.length, title: chapter.title })
+        setActiveChapterId(chapter.id)
+        await speakChapter(chapter, { play: false })
+        if (jobRef.current !== token) return
+      }
+    } finally {
+      if (jobRef.current === token) setJob(null)
+    }
+  }
+
+  const downloadReadyChapter = async (chapter) => {
+    setError('')
+    try {
+      const response = await fetch(apiUrl(`content/audio/${chapter.id}`))
+      if (!response.ok) throw new Error('本章还没有生成音频')
+      const blob = await response.blob()
+      triggerBlobDownload(blob, await readingAudioFilename(blob, chapter.title))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const exportBook = async (format) => {
+    if (!selected?.slug) return
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(apiUrl('content/export'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: selected.slug, format }),
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        throw new Error(payload.error || `导出失败（${response.status}）`)
+      }
+      const blob = await response.blob()
+      const filename = format === 'wav' || format === 'book'
+        ? `${selected.title || '有声读物'}.wav`
+        : `${selected.title || '有声读物'}.zip`
+      triggerBlobDownload(blob, filename)
+    } catch (err) {
+      setError(err.message)
+    } finally {
       setBusy(false)
     }
   }
@@ -271,7 +403,22 @@ export default function ReadingPanel({
     })
   }
 
+  const onDropFiles = event => {
+    event.preventDefault()
+    setDropActive(false)
+    const file = event.dataTransfer?.files?.[0]
+    importFile(file).catch(err => setError(err.message))
+  }
+
   if (!open) return null
+
+  const activeChapter = selected?.chapters?.find(chapter => chapter.id === activeChapterId) || null
+  const generated = selected ? generatedCount(selected) : 0
+  const remaining = selected ? remainingChapters(selected).length : 0
+  const voiceOptions = profiles.map(profile => ({
+    value: profile.id,
+    label: friendlyVoiceName(profile),
+  }))
 
   return (
     <div className={embedded ? "voice-studio-body reading-embedded" : "settings-drawer reading-drawer"} role={embedded ? undefined : "dialog"} aria-label="有声读物">
@@ -282,43 +429,55 @@ export default function ReadingPanel({
             关闭
           </button>
         </header>}
-        <div className="reading-intro"><h2>有声读物</h2><p className="hint">
-          把书放进书架，选择章节开始朗读；生成后可在线播放或下载
-          {voiceSessionActive ? ' · 语音会话已开，可被打断' : ' · 无需开麦也可听'}
-        </p></div>
-        <div className="reading-howto" role="note">
-          <strong>三步开始</strong>
-          <span><b>1</b> 导入书籍</span><span><b>2</b> 打开书架</span><span><b>3</b> 点击章节右侧“朗读”</span>
-        </div>
-        <div className="reading-voice-note" role="status">
-          <span className="reading-voice-note-mark" aria-hidden="true">◉</span>
-          <span><strong>朗读声音</strong><small>跟随“声音库”里设置的默认对话音色；需要更换声音时，先到声音库设置默认音色。</small></span>
-        </div>
-        <div className="weread-tabs" role="tablist" aria-label="有声读物功能">
-          {TABS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              className={tab === id ? 'active' : ''}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="reading-toolbar">
+          <div className="weread-tabs" role="tablist" aria-label="有声读物功能">
+            {TABS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                className={tab === id ? 'active' : ''}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="reading-voice-picker">
+            <Select
+              aria-label="朗读音色"
+              value={selectedProfile?.id || ''}
+              onValueChange={value => setSelectedProfile(profiles.find(profile => profile.id === value) || null)}
+              options={voiceOptions}
+              placeholder="默认音色"
+              disabled={!voiceOptions.length}
+            />
+            {onOpenGallery && <Button size="sm" onClick={onOpenGallery}>声音库</Button>}
+            {!voiceOptions.length && nativeEnvironment && !nativeEnvironment.services?.DASHSCOPE_API_KEY && !nativeEnvironment.services?.LISTENHUB_API_KEY && (
+              <span className="hint">生成需要先配置语音服务。</span>
+            )}
+          </div>
         </div>
         {error && <p className="settings-error" role="alert">{error}</p>}
+        {job && <p className="reading-job" role="status">正在生成 {job.current}/{job.total} · {job.title}</p>}
 
         {tab === 'shelf' && (
-          <section>
-            {!selected && (
-              <ul className="memory-list">
+          <section className="reading-shelf">
+            {!selected && !shelves.length && (
+              <div className="empty-memories reading-empty">
+                <h3>书架还是空的</h3>
+                <p>导入 Markdown、TXT、PDF 或 DOCX。系统按章节拆开，长文会分句合成，生成后可逐章或整书导出。</p>
+                <Button variant="primary" onClick={() => setTab('import')}>导入第一本书</Button>
+              </div>
+            )}
+            {!selected && Boolean(shelves.length) && (
+              <ul className="memory-list reading-books">
                 {shelves.map(book => (
                   <li key={book.slug}>
                     <div>
                       <b>{book.title}</b>
-                      <span>{book.chapterCount} 章</span>
+                      <span>{book.chapterCount} 章 · 已生成 {generatedCount(book)}{book.chapters?.[0]?.bytes ? ` · 约 ${estimateListenMinutes(book.chapters.reduce((sum, chapter) => sum + (chapter.bytes || 0), 0))} 分钟` : ''}</span>
                     </div>
                     <button className="ghost" type="button" onClick={() => { stopAudio(); setSelected(book) }}>
                       打开
@@ -328,11 +487,11 @@ export default function ReadingPanel({
               </ul>
             )}
             {selected && (
-              <>
+              <div className="reading-book">
                 <div className="weread-current-book">
                   <div>
                     <b>{selected.title}</b>
-                    <small>{selected.chapterCount} 章</small>
+                    <small>{selected.chapterCount} 章 · 已生成 {generated}{remaining ? ` · 待生成 ${remaining}` : ''}</small>
                   </div>
                   <div className="weread-row-actions">
                     {voiceSessionActive && (
@@ -342,37 +501,63 @@ export default function ReadingPanel({
                         <button className="ghost" type="button" disabled={busy} onClick={() => controlReader('stop')}>停止</button>
                       </>
                     )}
+                    <button className="ghost" type="button" disabled={busy || !remaining} onClick={generateRemaining}>生成剩余章节</button>
+                    <button className="ghost" type="button" disabled={busy || !generated} onClick={() => exportBook('zip')}>导出已生成音频</button>
+                    <button className="ghost" type="button" disabled={busy || !generated || remaining > 0} onClick={() => exportBook('wav')}>下载整书音频</button>
                     <button className="ghost" type="button" onClick={() => { stopAudio(); setSelected(null) }}>返回</button>
                   </div>
                 </div>
-                <ul className="memory-list">
-                  {selected.chapters.map(chapter => {
-                    const cursor = cursorFor(cursors, chapter.id)
-                    return (
-                      <li key={chapter.id}>
-                        <div>
-                          <b>{chapter.title}</b>
-                          <span>
-                            {chapter.relativePath || ''}
-                            {cursor ? ` · 进度 ${cursor.index}/${cursor.total || '?'}` : ''}
-                          </span>
+                <div className="reading-book-layout">
+                  <ul className="memory-list reading-chapters">
+                    {selected.chapters.map(chapter => {
+                      const cursor = cursorFor(cursors, chapter.id)
+                      const ready = Boolean(chapter.audio?.ready)
+                      return (
+                        <li key={chapter.id} data-active={chapter.id === activeChapterId ? 'true' : undefined}>
+                          <button type="button" className="reading-chapter-select" onClick={() => setActiveChapterId(chapter.id)}>
+                            <b>{chapter.title}</b>
+                            <span>
+                              {ready ? '已生成' : '待生成'}
+                              {chapter.bytes ? ` · 约 ${estimateListenMinutes(chapter.bytes)} 分钟` : ''}
+                              {cursor ? ` · 进度 ${cursor.index}/${cursor.total || '?'}` : ''}
+                            </span>
+                          </button>
+                          {ready && (
+                            <button className="ghost" type="button" onClick={() => downloadReadyChapter(chapter)}>下载</button>
+                          )}
+                          <button
+                            className="ghost"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => { setActiveChapterId(chapter.id); speakChapter(chapter) }}
+                          >
+                            {cursor ? '续听' : '朗读'}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  <div className="reading-stage">
+                    {activeChapter && (
+                      <>
+                        <div className="reading-stage-heading">
+                          <strong>{activeChapter.title}</strong>
+                          <span>{activeChapter.audio?.ready ? '已生成，可直接播放或重新生成' : '预览正文，确认后再生成'}</span>
                         </div>
-                        <button
-                          className="ghost"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => speakChapter(chapter)}
-                        >
-                          {cursor ? '续听' : '朗读'}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
-            )}
-            {!shelves.length && (
-              <div className="empty-memories"><h3>书架还是空的</h3><p>先导入一篇文章或一本短书，系统会按章节整理，之后每章都能单独朗读和下载。</p><button type="button" className="voice-primary-btn" onClick={() => setTab('import')}>开始导入</button></div>
+                        <pre className="reading-preview">{chapterPreview || '正在载入章节…'}</pre>
+                        <div className="reading-stage-actions">
+                          <Button variant="primary" disabled={busy} onClick={() => speakChapter(activeChapter)}>
+                            <Play size={16} fill="currentColor" /> {activeChapter.audio?.ready ? '播放本章' : '生成并播放'}
+                          </Button>
+                          {activeChapter.audio?.ready && (
+                            <Button disabled={busy} onClick={() => speakChapter(activeChapter, { regenerate: true })}>重新生成</Button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
             <div className="reading-player" hidden={!speaking && !audioDownload}><audio
               ref={audioRef}
@@ -395,7 +580,18 @@ export default function ReadingPanel({
         )}
 
         {tab === 'import' && (
-          <section className="reading-import"><h3>导入书籍</h3><p className="hint">选择一种方式即可：粘贴正文、选择本地文件，或填写网页链接。导入完成后会自动出现在“我的书架”。</p>
+          <section
+            className={`reading-import${dropActive ? ' is-drop' : ''}`}
+            onDragEnter={event => { event.preventDefault(); setDropActive(true) }}
+            onDragOver={event => { event.preventDefault(); setDropActive(true) }}
+            onDragLeave={event => { if (event.currentTarget === event.target) setDropActive(false) }}
+            onDrop={onDropFiles}
+          >
+            <div className="reading-dropzone">
+              <Upload size={20} aria-hidden="true" />
+              <strong>把书拖到这里</strong>
+              <p>支持 Markdown、TXT、PDF、DOCX，最大 5 MB。导入后按标题或「第 X 章」拆章。</p>
+            </div>
             <label className="voice-field">
               <span>标题（可选）</span>
               <input

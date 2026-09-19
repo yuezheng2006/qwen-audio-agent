@@ -80,4 +80,5 @@ test('conversation audio panel owns visualizers not a second mic CTA', () => {
   assert.doesNotMatch(panel, /开启麦克风|关闭麦克风|onToggleMicrophone/)
   assert.match(panel, /停止播报/)
   assert.match(panel, /showStopPlayback/)
+  assert.match(panel, /showLiveAvatarEntry/)
 })

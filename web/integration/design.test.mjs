@@ -59,6 +59,8 @@ test(
     });
     await openStudio(p, fixture.url);
     await openStudioView(p, "声音设计");
+    await p.getByText("通义语音 · CosyVoice v3.5-plus", { exact: true }).waitFor();
+    assert.equal(await p.getByRole("button", { name: "服务与费用", exact: true }).count(), 0);
     assert.equal(await p.getByLabel('试听文稿（15–200字）', { exact: true }).isVisible(), false);
     await p.getByText('试听文稿与参数', { exact: true }).click();
     await p.getByLabel('试听文稿（15–200字）', { exact: true }).waitFor({ state: 'visible' });
@@ -88,7 +90,7 @@ test(
       ),
     );
     await use.click();
-    assert.equal(await p.locator("#studio-panel-launchpad:not([hidden])").count(), 1);
+    assert.equal(await p.locator("#studio-panel-podcast:not([hidden])").count(), 1);
     await p
       .getByRole("textbox", { name: "文稿", exact: true })
       .fill("这里用刚刚设计的音色生成文稿。");
@@ -96,6 +98,7 @@ test(
     await revealStudioHistory(p);
     assert.equal(narrated.profile_id, "design-voice");
     assert.equal(narrated.voice, "cosyvoice-design-remote");
+    await p.keyboard.press("Escape");
     await openStudioView(p, "声音库");
     await p
       .locator("#studio-panel-gallery")

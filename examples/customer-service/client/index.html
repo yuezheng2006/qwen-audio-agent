@@ -151,10 +151,9 @@ const el = (tag, cls, html) => {
 const esc = value => String(value ?? '').replace(/[&<>"]/g,
   ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
 
-// 【sessionId 必须和网关启动时那个一致】
-// 网关把它烘进了 CS_FRONTEND_MCP_URL（见 gateway/server.mjs 里的说明），
-// 换一个只会换掉 WebSocket 那一侧：模型的前台工具还打在 default，
-// 于是它看到「尚未核验」，连订单都查不到。
+// 【sessionId 就是这通电话】语音 WebSocket、业务 SSE、对话历史都用同一个 id。
+// 框架会按这个 id 注入前台 MCP 的 ?sessionId=，后台 A2A 也把它当作 contextId，
+// 所以换一个就是换一通电话：工具、订单、核验状态都跟着走。
 const SESSION = new URLSearchParams(location.search).get('sessionId') || 'default'
 // 【全部走同源相对路径】server.mjs 把 /api/* 代理给网关与 service。
 // 直连 18889 会被网关的 DNS rebinding 防护拓回（origin not allowed）——
@@ -721,9 +720,9 @@ $('reset').onclick = async () => {
 }
 
 // 【换一位客户】同一个 sessionId 背后换一份全新的库。
-// 不换 sessionId 的理由：它在网关启动时被烘进了 CS_FRONTEND_MCP_URL，
-// 换了只会换掉 WebSocket 那一侧 —— 模型的前台工具还打在原来那个会话上，
-// 于是它看到「尚未核验」而客户明明刚核验过。详见 state-store.mjs。
+// 不换 sessionId 的理由：对话历史在网关的 .runtime/sessions/<sessionId>/ 里，
+// 网关没有清空接口。换 sessionId 等于另开一通电话，模型工具会对上新库，
+// 但界面还想「同一通里换人」时就只能重绑。详见 state-store.mjs。
 $('new-customer').onclick = async () => {
   const response = await fetch(`${API}/api/service/new-customer?sessionId=${SESSION}`, {
     method: 'POST',

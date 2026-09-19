@@ -17,6 +17,9 @@ test('locked UI control tokens keep one scale and consume only defined design to
     '--layout-page-padding-inline': 'var(--space-4)',
     '--layout-header-min-height': 'var(--control-height-lg)',
     '--layout-content-gap': 'var(--space-5)',
+    '--layout-icon-gap': 'var(--space-3)',
+    '--studio-rail-width': '64px',
+    '--icon-size-xl': '24px',
   })) assert.ok(tokens.includes(`${name}: ${value};`), name)
   const declared = new Set([...tokens.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]))
   for (const file of [controls, read('../src/ui/layout.css'), read('../src/ui/ui.css')]) {
@@ -42,4 +45,19 @@ test('control final layer includes portals all interaction states and explicit s
   for (const selector of ['[role="dialog"]', '[data-radix-popper-content-wrapper]', '.ui-structural-button', '.header-mic', '.conversation-settings-trigger', ':hover', ':focus-visible', ':active', ':disabled', '[aria-busy="true"]', '[aria-invalid="true"]', '[data-state="success"]', '[data-state="on"]', '[type="checkbox"]', '[type="range"]', '[type="file"]', 'min-width', '--color-control-active', '--color-primary-active']) assert.ok(controls.includes(selector), selector)
   assert.match(controls, /prefers-reduced-motion/)
   assert.match(controls, /textarea:not\(\.ui-control--composer\)\s*\{\s*height:\s*auto/)
+})
+
+test('studio chrome spacing stays on the 4/8pt scale', () => {
+  const allowed = new Set([0, 4, 8, 12, 16, 24, 32, 48, 64])
+  const property = /(?:padding(?:-block|-inline|-top|-right|-bottom|-left)?|margin(?:-block|-inline|-top|-right|-bottom|-left)?|gap|row-gap|column-gap)\s*:\s*([^;}{]+)/g
+  const off = []
+  for (const file of ['../src/studio-overview.css', '../src/studio-workbench.css', '../src/studio/podcast-panel.css', '../src/conversation-header.css', '../src/ui/layout.css', '../src/voice-design.css', '../src/clone-story.css']) {
+    const css = read(file)
+    for (const match of css.matchAll(property)) {
+      for (const [, value] of match[1].matchAll(/(\d+(?:\.\d+)?)px/g)) {
+        if (!allowed.has(Number(value))) off.push(`${file}: ${match[0].trim()}`)
+      }
+    }
+  }
+  assert.deepEqual(off, [])
 })

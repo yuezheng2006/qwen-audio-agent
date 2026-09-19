@@ -19,7 +19,9 @@
   --color-ref-zhulv: #8fb39a;       /* 竹绿 success */
   --color-ref-yuehui: #8aa4b8;      /* 月灰蓝 info */
 
-  /* Semantic — dark (default) */
+  /* Semantic — dark (default)
+   * Canvas, rail and content share one 玄黑 ground. Surfaces lift in cool
+   * gray, not 暮山紫. Brand rose is selection/identity only. */
   --color-bg-canvas: #101112;
   --color-bg-surface: #191b1d;
   --color-bg-raised: #232629;
@@ -39,6 +41,9 @@
   --color-focus-ring: #adbfcc;
   --color-voice-in: #9bb7a8;
   --color-voice-out: #c4a57a;
+  --color-wash-accent: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  --color-wash-voice-in: color-mix(in srgb, var(--color-voice-in) 6%, transparent);
+  --color-wash-voice-out: color-mix(in srgb, var(--color-voice-out) 6%, transparent);
   --color-mic-listening: var(--color-success);
   --color-mic-speaking: var(--color-voice-out);
 
@@ -77,8 +82,9 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-pill: 999px;
-  --shadow-raise: 0 8px 28px rgb(0 0 0 / 0.32);
-  --shadow-inset: inset 0 1px rgb(255 255 255 / 0.04);
+  --shadow-raise: 0 12px 36px rgb(6 4 10 / 0.42);
+  --shadow-inset: inset 0 1px rgb(255 255 255 / 0.08);
+  --shadow-card: var(--shadow-inset), 0 10px 28px rgb(6 4 10 / 0.28);
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -104,6 +110,7 @@
   --control-textarea-min-height: 96px;
   --control-editor-min-height: 240px;
   --studio-voice-row-min-height: 64px;
+  --studio-rail-width: 64px;
   --studio-editor-min-height: 320px;
   --studio-voice-list-max-height: 232px;
   --control-composer-min-height: 44px;
@@ -119,6 +126,7 @@
   --icon-size-sm: 16px;
   --icon-size-md: 18px;
   --icon-size-lg: 20px;
+  --icon-size-xl: 24px;
   --z-base: 0;
   --z-rail: 20;
   --z-sticky: 30;
@@ -126,7 +134,9 @@
   --z-dialog: 351;
   --z-tooltip: 400;
 
-  /* Page chrome — 4/8pt only. Studio drawer / header / content consume these. */
+  /* Page chrome — 4/8pt only. Studio drawer / header / content consume these.
+   * Viewport bands (not custom properties: @media cannot read var()):
+   * ≤700 单列，701–1100 双列，≤1100 生成记录右侧抽屉，≥1101 三列。 */
   --layout-app-header-height: 64px;
   --layout-page-padding-inline: var(--space-4);
   --layout-page-padding-block: var(--space-4);
@@ -137,6 +147,7 @@
   --layout-content-gap: var(--space-5);
   --layout-section-gap: var(--space-4);
   --layout-cluster-gap: var(--space-2);
+  --layout-icon-gap: var(--space-3);
   --layout-sheet-inset: var(--space-3);
   --layout-sheet-offset-top: calc(var(--layout-app-header-height) + var(--layout-sheet-inset));
   --layout-sheet-width: 420px;
@@ -172,10 +183,14 @@
   --color-primary-ink: #f4f6f4;
   --color-primary-hover: #3a4b42;
   --color-accent-ink: #f7f2fa;
-  --color-accent-muted: rgb(133 80 99 / 0.1);
+  --color-accent-muted: rgb(133 80 99 / 0.14);
+  --color-wash-accent: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  --color-wash-voice-in: color-mix(in srgb, var(--color-voice-in) 8%, transparent);
+  --color-wash-voice-out: color-mix(in srgb, var(--color-voice-out) 8%, transparent);
   --color-focus-ring: #466b85;
   --color-voice-in: #3e6b58;
   --color-voice-out: #8a6a32;
   --shadow-raise: 0 8px 24px rgb(28 24 34 / 0.12);
   --shadow-inset: inset 0 1px rgb(255 255 255 / 0.8);
+  --shadow-card: var(--shadow-inset), 0 8px 20px rgb(28 24 34 / 0.08);
 }

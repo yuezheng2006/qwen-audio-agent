@@ -1,4 +1,5 @@
 export { cx } from './cx.js'
+export { Icon } from './icons.jsx'
 export { useMediaQuery } from './use-media-query.js'
 export {
   DialogRoot,
@@ -24,6 +25,8 @@ export { CollapsibleRoot, CollapsibleTrigger, CollapsibleContent } from './colla
 export { Label } from './label.jsx'
 export { Divider } from './separator.jsx'
 export { Button } from './button.jsx'
+export { Select } from './select.jsx'
 export { SpotlightCard } from './bits/SpotlightCard.jsx'
 export { ShinyText } from './bits/ShinyText.jsx'
 export { HistoryList } from './bits/HistoryList.jsx'
+export { TiltPressButton } from './bits/TiltPressButton.jsx'

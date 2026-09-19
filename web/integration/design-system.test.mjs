@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { browserFixture, openStudioView } from './browser-fixture.mjs'
+import { browserFixture, openStudioView, openDemoLibrary } from './browser-fixture.mjs'
 
 const TABS = ['首页','合成','声音库','声音设计','声音克隆','故事','有声读物','转录与字幕','歌曲创作','视频配音','模型与配置']
 const WIDTHS = [320,375,414,768,1280]
@@ -20,10 +20,10 @@ test('design system: studio home starts by default and all workspaces and dialog
    const visible=el=>el.getClientRects().length && getComputedStyle(el).visibility!=='hidden'
    const roots=[...document.querySelectorAll('.workspace-library,.workspace-settings,.voice-studio-panel,.conversation-canvas,[role=dialog]')].filter(visible)
    const overflow=roots.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>({tag:el.tagName,class:el.className,width:el.clientWidth,scroll:el.scrollWidth,children:[...el.querySelectorAll('*')].filter(child=>visible(child)&&child.getBoundingClientRect().right>el.getBoundingClientRect().right+1).slice(0,12).map(child=>({class:child.className,tag:child.tagName,text:child.textContent?.trim().slice(0,50),right:child.getBoundingClientRect().right}))}))
-   const structural='.ui-structural-button,.rail-item,.settings-nav-item,.overview-card,.studio-voice-card,.voice-card,.demo-scenario,.domain-persona-card,.conversation-history-select,.mic-orb,.desktop-orb,.header-mic,.audio-ui-play,.conversation-settings-trigger,[role=tab],[role=option],[role=switch]'
-   const primary='.ui-button--primary,.voice-primary-btn,.studio-generate-button,.composer-attach,.composer-send,.permission-allow,.singing-submit,.client-header .session-action,.header-mic'
-   const compact='.ui-button--icon,.voice-icon-btn,.ui-button--sm,.studio-quiet-button,.studio-icon-button,.overview-quiet,.studio-result-actions button,.audio-ui-play'
-   const controls=[...document.querySelectorAll('button,input,select,textarea')].filter(visible).map(el=>({minimum:el.tagName==='TEXTAREA'&&!el.closest('.multimodal-composer')?(el.matches('.studio-script-editor')&&innerWidth<=700?240:96):null,expected:el.tagName==='TEXTAREA'||el.matches(structural)||el.matches('input[type=checkbox],input[type=radio],input[type=range],input[type=file],input[type=hidden],input[type=color]')?null:el.closest('.voice-clone-body')&&el.matches('.voice-primary-btn,.voice-danger-btn,.voice-clone-submit')?40:el.matches(primary)?44:el.matches(compact)?32:36,tag:el.tagName,type:el.type,label:(el.getAttribute('aria-label')||el.textContent||el.name||el.placeholder||'').trim().slice(0,70),class:el.className,role:el.getAttribute('role'),height:Math.round((el.matches('.studio-search input') ? el.closest('.studio-search') : el).getBoundingClientRect().height*100)/100,minHeight:getComputedStyle(el).minHeight,controlSize:getComputedStyle(el).getPropertyValue('--ui-control-size').trim()}))
+   const structural='.ui-structural-button,.rail-item,.settings-nav-item,.overview-card,.studio-voice-card,.voice-card,.demo-scenario,.domain-persona-card,.conversation-history-select,.mic-orb,.desktop-orb,.header-mic,.audio-ui-play,.conversation-settings-trigger,.voice-text-btn,[role=tab],[role=option],[role=switch]'
+   const primary='.ui-button--primary,.voice-primary-btn,.studio-generate-button,.voice-clone-submit,.composer-attach,.composer-send,.permission-allow,.singing-submit,.client-header .session-action,.header-mic'
+   const compact='.ui-button--icon,.voice-icon-btn,.ui-button--sm,.voice-select-btn,.studio-quiet-button,.studio-icon-button,.overview-quiet,.studio-result-actions button,.audio-ui-play'
+   const controls=[...document.querySelectorAll('button,input,select,textarea')].filter(visible).map(el=>({minimum:el.tagName==='TEXTAREA'&&!el.closest('.multimodal-composer')?(el.matches('.studio-script-editor')&&innerWidth<=700?240:96):null,expected:el.tagName==='TEXTAREA'||el.matches(structural)||el.matches('input[type=checkbox],input[type=radio],input[type=range],input[type=file],input[type=hidden],input[type=color]')?null:el.matches(primary)?44:el.matches(compact)?32:36,tag:el.tagName,type:el.type,label:(el.getAttribute('aria-label')||el.textContent||el.name||el.placeholder||'').trim().slice(0,70),class:el.className,role:el.getAttribute('role'),height:Math.round((el.matches('.studio-search input') ? el.closest('.studio-search') : el).getBoundingClientRect().height*100)/100,minHeight:getComputedStyle(el).minHeight,controlSize:getComputedStyle(el).getPropertyValue('--ui-control-size').trim()}))
    return {overflow,documentOverflow:document.documentElement.scrollWidth>innerWidth+1,controls}
   })
   inventory.push({name,width,...result});if(result.documentOverflow||result.overflow.length)issues.push({name,width,overflow:result.overflow,documentOverflow:result.documentOverflow})
@@ -37,7 +37,7 @@ test('design system: studio home starts by default and all workspaces and dialog
   await page.getByRole('button',{name:'对话',exact:true}).click()
   await page.getByRole('button',{name:'语音设置',exact:true}).click();await page.getByRole('dialog',{name:'语音设置',exact:true}).waitFor();await inspect('语音设置弹层',width);await page.keyboard.press('Escape')
   await page.getByRole('button',{name:'对话',exact:true}).click();await page.getByRole('button',{name:'历史会话',exact:true}).click();await page.getByRole('dialog',{name:'历史会话',exact:true}).waitFor();await inspect('历史会话弹层',width);await page.keyboard.press('Escape')
-  await page.getByRole('button',{name:'首页',exact:true}).click();await openStudioView(page,'合成');await page.getByRole('button',{name:'样本与演示',exact:true}).click();await page.getByRole('dialog',{name:'样本与演示',exact:true}).waitFor();await inspect('样本演示弹层',width);await page.keyboard.press('Escape')
+  await page.getByRole('button',{name:'首页',exact:true}).click();await openDemoLibrary(page);await page.getByRole('dialog',{name:'样本与演示',exact:true}).waitFor();await inspect('样本演示弹层',width);await page.keyboard.press('Escape')
  }
  await writeFile('/tmp/lingora-design-system-qa/inventory.json',JSON.stringify(inventory,null,2))
  assert.deepEqual(issues,[])
@@ -58,9 +58,11 @@ test('design system: header new conversation and microphone enter dialogue from 
  await page.getByRole('textbox',{name:'文稿',exact:true}).fill('保留工作台的未生成草稿')
  await page.getByRole('button',{name:'新会话',exact:true}).click();await page.getByLabel('对话输入').waitFor();assert.equal(await page.getByRole('button',{name:'对话',exact:true}).getAttribute('aria-current'),'page')
  await page.getByRole('button',{name:'首页',exact:true}).click();await openStudioView(page,'合成');assert.equal(await page.getByRole('textbox',{name:'文稿',exact:true}).inputValue(),'保留工作台的未生成草稿')
- await page.reload();await page.locator('#studio-panel-overview:not([hidden])').waitFor();assert.equal(await page.locator('.app-rail').getByRole('button',{name:'首页',exact:true}).getAttribute('aria-current'),'page')
+ await page.reload();await page.getByRole('button',{name:'首页',exact:true}).click();await page.locator('#studio-panel-overview:not([hidden])').waitFor();assert.equal(await page.locator('.app-rail').getByRole('button',{name:'首页',exact:true}).getAttribute('aria-current'),'page')
  await openStudioView(page,'合成')
  await page.getByRole('textbox',{name:'文稿',exact:true}).fill('麦克风操作前的工作台草稿')
+ assert.equal(await page.getByRole('button',{name:'开启麦克风',exact:true}).count(),0)
+ await page.getByRole('button',{name:'对话',exact:true}).click()
  await page.getByRole('button',{name:'开启麦克风',exact:true}).click();await page.getByLabel('对话输入').waitFor();assert.equal(await page.getByRole('button',{name:'对话',exact:true}).getAttribute('aria-current'),'page');assert.ok(await page.evaluate(()=>window.audioUnlocks>0))
  await page.getByRole('button',{name:'首页',exact:true}).click();await openStudioView(page,'合成');assert.equal(await page.getByRole('textbox',{name:'文稿',exact:true}).inputValue(),'麦克风操作前的工作台草稿')
 })

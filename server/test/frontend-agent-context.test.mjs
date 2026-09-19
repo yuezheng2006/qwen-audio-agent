@@ -18,6 +18,8 @@ test('frontend prompt routes time-sensitive external questions to web search', (
   assert.match(prompt, /现在、刚刚、最近、今天、当前/)
   assert.match(prompt, /优先调用 `web_search`/)
   assert.match(prompt, /具体网址时调用 `fetch_url`/)
+  assert.match(prompt, /助手简报体/)
+  assert.doesNotMatch(prompt, /先用一句短话说明正在查最新信息/)
 })
 
 test('frontend prompt keeps news, memory, and knowledge boundaries explicit', () => {

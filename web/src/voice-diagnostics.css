@@ -1,5 +1,5 @@
 .voice-diagnostics { min-width: 0; }
-.diagnostic-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); }
+.diagnostic-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .diagnostic-heading h2 { margin: 0; font-size: var(--font-size-ui); }
 .diagnostic-heading p { margin-block: var(--space-1) var(--space-4); }
 .diagnostic-state { color: var(--color-text-secondary); font-size: var(--font-size-caption); white-space: nowrap; }

@@ -28,7 +28,7 @@ test('conversation history: switching preserves isolated drafts and deletion res
  await page.keyboard.press('Escape');await mkdir('/tmp/lingora-history-qa',{recursive:true});
  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:width===320?480:800});await page.locator('.messages').evaluate(el=>el.scrollTop=0);await page.screenshot({path:`/tmp/lingora-history-qa/conversation-${width}.png`});await history.click();const panel=page.getByRole('dialog',{name:'历史会话',exact:true});assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth),true);await page.screenshot({path:`/tmp/lingora-history-qa/history-${width}.png`});await page.keyboard.press('Escape');}
  await page.getByRole('button',{name:'新会话',exact:true}).click();assert.equal(await draft.inputValue(),'');assert.notEqual(await page.evaluate(()=>localStorage.getItem('qwen-audio-agent.session')),'session-a');
- for(const width of [320,1280]) {await page.setViewportSize({width,height:width===320?480:800});await page.getByRole('button',{name:'资料问答',exact:false}).scrollIntoViewIfNeeded();assert.equal(await page.getByRole('button',{name:'资料问答',exact:false}).isVisible(),true);await page.locator('.messages').evaluate(el=>el.scrollTop=0);await page.screenshot({path:`/tmp/lingora-history-qa/home-${width}.png`});}
+ for(const width of [320,1280]) {await page.setViewportSize({width,height:width===320?480:800});await page.getByRole('button',{name:'说明',exact:true}).scrollIntoViewIfNeeded();assert.equal(await page.getByRole('button',{name:'说明',exact:true}).isVisible(),true);await page.locator('.messages').evaluate(el=>el.scrollTop=0);await page.screenshot({path:`/tmp/lingora-history-qa/home-${width}.png`});}
 });
 
 test('conversation history: callbacks from replaced transports cannot inject recovery, tasks, audio or errors', {timeout:90000}, async t=>{
@@ -43,17 +43,17 @@ test('conversation history: callbacks from replaced transports cannot inject rec
 });
 
 
-test('conversation empty state: fresh and reset sessions keep the full title above the scroll boundary', {timeout:90000}, async t=>{
+test('conversation empty state: fresh and reset sessions keep the caption above the scroll boundary', {timeout:90000}, async t=>{
  const {browser,url}=await browserFixture(t);await mkdir('/tmp/lingora-empty-state-qa',{recursive:true});
  for(const width of [320,1280])for(const height of [640,800]){
   const page=await browser.newPage({viewport:{width,height}});await page.goto(url);await page.getByRole("button", { name: "对话", exact: true }).click();
   const check=async()=>{
-   await page.getByRole('region',{name:'对话示例',exact:true}).waitFor();
-   const bounds=await page.evaluate(()=>{const messages=document.querySelector('.messages');const heading=document.querySelector('.agent-experience-examples');const m=messages.getBoundingClientRect(),h=heading.getBoundingClientRect();return {top:messages.scrollTop,hTop:h.top,hBottom:h.bottom,mTop:m.top,mBottom:m.bottom};});
+   await page.getByText('点按麦克风开始说话',{exact:true}).waitFor();
+   const bounds=await page.evaluate(()=>{const messages=document.querySelector('.messages');const heading=document.querySelector('.conversation-live-placeholder');const m=messages.getBoundingClientRect(),h=heading.getBoundingClientRect();return {top:messages.scrollTop,hTop:h.top,hBottom:h.bottom,mTop:m.top,mBottom:m.bottom};});
    assert.equal(bounds.top,0);assert(bounds.hTop>=bounds.mTop&&bounds.hBottom<=bounds.mBottom,JSON.stringify(bounds));
   };
   await check();
-  await page.getByRole('button',{name:'资料问答',exact:false}).scrollIntoViewIfNeeded();
+  await page.getByRole('button',{name:'说明',exact:true}).scrollIntoViewIfNeeded();
   await page.getByRole('button',{name:'新会话',exact:true}).click();await check();
   await page.screenshot({path:`/tmp/lingora-empty-state-qa/empty-${width}x${height}.png`});await page.close();
  }

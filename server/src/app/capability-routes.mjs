@@ -1,6 +1,14 @@
 import { maybeAwait } from '../conversation/memory/provider.mjs'
 import { canonicalScope, isToolScope } from '../core/memory-scopes.mjs'
 import { importContentDocument } from '../voice/reader/ingest/import-content.mjs'
+import {
+  decorateBookCatalog,
+  exportBookAudio,
+  hashChapterText,
+  loadChapterAudio,
+  saveChapterAudio,
+} from '../voice/reader/chapter-audio.mjs'
+import { speakLongform } from '../voice/reader/longform-speak.mjs'
 import { createWereadClient } from '../voice/reader/weread/client.mjs'
 import {
   prepareAndSpeakWeread,
@@ -407,7 +415,10 @@ export function registerCapabilityRoutes(app, {
 
   app.get('/api/content/books', (req, res) => {
     try {
-      const catalog = contentStore.listBooks?.() || { books: [], loose: [] }
+      const catalog = decorateBookCatalog(
+        contentStore.listBooks?.() || { books: [], loose: [] },
+        contentStore.contentDir,
+      )
       res.json({
         ...catalog,
         reader: readerProgressByOwner.get(getOwnerId(req)) || { status: 'idle' },
@@ -415,6 +426,61 @@ export function registerCapabilityRoutes(app, {
       })
     } catch (error) {
       res.status(503).json({ error: error.message })
+    }
+  })
+
+  app.get('/api/content/chapter/:contentId', (req, res) => {
+    try {
+      const doc = contentStore.get(req.params.contentId)
+      if (!doc?.text) return res.status(404).json({ error: 'content not found' })
+      const hash = hashChapterText(doc.text)
+      const audio = loadChapterAudio(contentStore.contentDir, doc.id, hash)
+      res.json({
+        id: doc.id,
+        title: doc.title,
+        text: doc.text,
+        bytes: doc.bytes,
+        relativePath: doc.relativePath,
+        audio: audio
+          ? { ready: true, bytes: audio.bytes, generatedAt: audio.generatedAt, chunks: audio.chunks }
+          : { ready: false },
+      })
+    } catch (error) {
+      res.status(503).json({ error: error.message })
+    }
+  })
+
+  app.get('/api/content/audio/:contentId', (req, res) => {
+    try {
+      const doc = contentStore.get(req.params.contentId)
+      if (!doc) return res.status(404).json({ error: 'content not found' })
+      const audio = loadChapterAudio(contentStore.contentDir, doc.id, hashChapterText(doc.text))
+      if (!audio) return res.status(404).json({ error: '本章还没有生成音频' })
+      res.setHeader('Content-Type', 'audio/wav')
+      res.setHeader('X-Content-Title', encodeURIComponent(doc.title || '朗读'))
+      res.send(audio.wav)
+    } catch (error) {
+      res.status(503).json({ error: error.message })
+    }
+  })
+
+  app.post('/api/content/export', (req, res) => {
+    try {
+      const slug = String(req.body?.slug || req.body?.bookSlug || '').trim()
+      const format = String(req.body?.format || 'zip').trim() || 'zip'
+      if (!slug) return res.status(400).json({ error: 'slug is required' })
+      const catalog = contentStore.listBooks?.() || { books: [], loose: [] }
+      const book = catalog.books?.find(item => item.slug === slug)
+        || (slug === '_loose' ? { slug: '_loose', title: '未分章', chapters: catalog.loose || [] } : null)
+      if (!book) return res.status(404).json({ error: '找不到这本书' })
+      const exported = exportBookAudio(book, contentStore.contentDir, { format })
+      res.setHeader('Content-Type', exported.mime)
+      res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(exported.filename)}`)
+      res.setHeader('X-Export-Count', String(exported.count))
+      res.send(exported.body)
+    } catch (error) {
+      const status = /还没有已生成|找不到/.test(error.message) ? 400 : 503
+      res.status(status).json({ error: error.message })
     }
   })
 
@@ -449,19 +515,42 @@ export function registerCapabilityRoutes(app, {
       let text = String(req.body?.text || req.body?.markdown || '').trim()
       const contentId = String(req.body?.content_id || req.body?.contentId || '').trim()
       let title = String(req.body?.title || '').trim()
+      let doc = null
       if (!text && contentId) {
-        const doc = contentStore.get(contentId)
+        doc = contentStore.get(contentId)
         if (!doc?.text) return res.status(404).json({ error: 'content not found' })
         text = doc.text
         title = title || doc.title
       }
       if (!text) return res.status(400).json({ error: 'text or content_id is required' })
-      const audio = await speakScript({
+      const regenerate = req.body?.regenerate === true
+      if (doc && !regenerate) {
+        const cached = loadChapterAudio(contentStore.contentDir, doc.id, hashChapterText(doc.text))
+        if (cached) {
+          res.setHeader('Content-Type', 'audio/wav')
+          res.setHeader('X-Content-Title', encodeURIComponent(title || '朗读'))
+          res.setHeader('X-Audio-Cache', 'hit')
+          return res.send(cached.wav)
+        }
+      }
+      const cascade = resolveCascade(process.env)
+      const voice = String(req.body?.voice || '').trim()
+      if (voice && cascade?.tts) cascade.tts = { ...cascade.tts, voice }
+      const audio = await speakLongform({
         text,
-        cascadeConfig: resolveCascade(process.env),
+        speakScript,
+        cascadeConfig: cascade,
       })
+      if (doc && contentStore.contentDir) {
+        saveChapterAudio(contentStore.contentDir, doc.id, audio.wav, {
+          text,
+          voice,
+          chunks: audio.chunks,
+        })
+      }
       res.setHeader('Content-Type', 'audio/wav')
       res.setHeader('X-Content-Title', encodeURIComponent(title || '朗读'))
+      res.setHeader('X-Audio-Chunks', String(audio.chunks || 1))
       res.send(audio.wav)
     } catch (error) {
       res.status(503).json({ error: error.message })

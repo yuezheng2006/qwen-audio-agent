@@ -167,6 +167,7 @@ test('service patch list tag_counts and capabilities', () => {
     assert.equal(bad.error_code, 'invalid_tags')
 
     assert.equal(previewCapable('dashscope'), true)
+    assert.equal(previewCapable('listenhub'), true)
     assert.equal(previewCapable('fish'), false)
     assert.ok(DEFAULT_QUALITY_TIPS.length >= 3)
 

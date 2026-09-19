@@ -33,6 +33,7 @@ const runtimePackage = {
 }
 
 mkdirSync(target, { recursive: true })
+rmSync(join(target, '.run'), { recursive: true, force: true })
 
 for (const directory of ['scripts', 'server', 'shared', 'config']) {
   rmSync(join(target, directory), { recursive: true, force: true })

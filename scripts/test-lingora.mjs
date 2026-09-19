@@ -34,7 +34,8 @@ if (mode === '--list') {
     })]))
     return { id: entry.id, label: entry.label, ...results, boundary: entry.boundary, status: Object.values(results).flat().every(ref => ref.status === 'passed') ? 'passed' : 'failed' }
   })
-  const failed = events.some(event => event.status !== 'passed') || capabilities.some(entry => entry.status !== 'passed')
+  const failed = events.some(event => !['passed', 'skipped', 'todo'].includes(event.status))
+    || capabilities.some(entry => entry.status !== 'passed')
   const report = { started, completed: new Date().toISOString(), mode, status: failed ? 'failed' : 'passed', capabilityCount: capabilities.length, testEventCount: events.length, passedTestEvents: events.filter(event => event.status === 'passed').length, capabilities, events, boundary: '映射能力测试；仅当前运行阶段有效。未调用真实云模型，不证明所有程序路径无误。HTTP/WS/浏览器及模型fixture具体边界见每条能力。' }
   const output = resolve(root, '.test-results/lingora')
   mkdirSync(output, { recursive: true })

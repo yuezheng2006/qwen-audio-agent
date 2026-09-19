@@ -293,6 +293,58 @@ test('enables selected tools without classifying reads and writes', () => {
   )
 })
 
+test('normalizes per-session query binding for Streamable HTTP servers', () => {
+  const normalized = normalizeFrontendMcpConfiguration({
+    version: 1,
+    servers: {
+      customer_service: {
+        enabled: true,
+        url: 'http://127.0.0.1:3110/mcp/frontend',
+        sessionBinding: { query: 'sessionId' },
+        tools: {
+          identity_status: { enabled: true },
+        },
+      },
+    },
+  })
+  assert.deepEqual(normalized.servers[0].sessionBinding, { query: 'sessionId' })
+  assert.equal(
+    normalized.servers[0].transport.url,
+    'http://127.0.0.1:3110/mcp/frontend',
+  )
+})
+
+test('rejects session binding on stdio or invalid query names', () => {
+  assert.throws(
+    () => normalizeFrontendMcpConfiguration({
+      version: 1,
+      servers: {
+        local: {
+          enabled: true,
+          command: 'local-mcp-server',
+          sessionBinding: { query: 'sessionId' },
+          tools: {},
+        },
+      },
+    }),
+    /sessionBinding requires Streamable HTTP/,
+  )
+  assert.throws(
+    () => normalizeFrontendMcpConfiguration({
+      version: 1,
+      servers: {
+        customer_service: {
+          enabled: true,
+          url: 'http://127.0.0.1:3110/mcp/frontend',
+          sessionBinding: { query: 'session id' },
+          tools: {},
+        },
+      },
+    }),
+    /sessionBinding.query is invalid/,
+  )
+})
+
 test('rejects unsupported versions and out-of-range policies', () => {
   assert.throws(
     () => normalizeFrontendMcpConfiguration({ version: 2 }),

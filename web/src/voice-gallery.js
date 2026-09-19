@@ -2,6 +2,8 @@
 import { apiUrl } from './app-paths.js'
 import { nativeGatewayOrigin } from './desktop-bridge.js'
 
+export { isStudioReadyProfile, isStudioSynthesisProvider } from '../../shared/studio-synthesis.mjs'
+
 export const CURATED_CELEB_NAMES = [
   '刘震云',
   '罗永浩',
@@ -103,7 +105,7 @@ export function previewDownloadHref(profile) {
  * prefer denoise / favorites in sort order.
  */
 export function isVoiceVisible(profile) {
-  return celebNameFromLabel(profile?.label) !== '雷军'
+  return Boolean(profile)
 }
 
 export function organizeVoiceProfiles(profiles = [], { showAll = false } = {}) {
@@ -137,4 +139,34 @@ export function recommendedVoiceProfiles(profiles = []) {
 /** User-facing service names; transport IDs belong in configuration details. */
 export function voiceServiceLabel(provider) {
   return ({ dashscope: "通义语音", "macos-say": "本机朗读", minimax: "海螺语音", fish: "Fish 语音", listenhub: "ListenHub 语音" })[provider] || "语音服务"
+}
+
+export function designModelLabel(model) {
+  const raw = String(model || '').trim()
+  if (!raw) return ''
+  return raw.replace(/^cosyvoice-?/i, 'CosyVoice ')
+}
+
+/** Always-visible design chrome: service first, model second. */
+export function designServiceCaption(provider) {
+  if (!provider) return '尚未连接声音设计服务'
+  const name = voiceServiceLabel(provider.id)
+  const model = designModelLabel(provider.design_model)
+  return model ? `${name} · ${model}` : `${name} · CosyVoice`
+}
+
+export const VOICE_LIBRARY_ORIGINS = Object.freeze(['all', 'clone', 'design', 'reference'])
+
+/** Design vs clone; unknown / missing source counts as clone. */
+export function voiceOrigin(profile) {
+  return profile?.source === 'design' ? 'design' : 'clone'
+}
+
+export function voiceOriginLabel(profile) {
+  return voiceOrigin(profile) === 'design' ? '声音设计' : '声音克隆'
+}
+
+export function filterVoicesByOrigin(profiles = [], origin = 'all') {
+  if (!origin || origin === 'all' || origin === 'reference') return profiles
+  return profiles.filter(profile => voiceOrigin(profile) === origin)
 }

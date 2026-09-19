@@ -18,6 +18,12 @@ export function realtimeSocketUrl(
   return `${protocol}//${host}${apiUrl('realtime')}?${params}`
 }
 
+export function liveTranslateSocketUrl(location = globalThis.location) {
+  const protocol = location?.protocol === 'https:' ? 'wss:' : 'ws:'
+  const host = location?.host || '127.0.0.1'
+  return `${protocol}//${host}${apiUrl('translate')}`
+}
+
 export function resolvePageUrl(href, pageUrl) {
   return new URL(String(href || ''), pageUrl).href
 }

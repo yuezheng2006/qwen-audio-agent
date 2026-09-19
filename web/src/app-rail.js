@@ -5,13 +5,12 @@ export const APP_RAIL_CORE = [
 ]
 
 export const APP_RAIL_VERTICALS = [
-  { id: 'launchpad', label: '合成', view: 'launchpad' },
+  { id: 'podcast', label: '播客', view: 'podcast' },
   { id: 'gallery', label: '声音库', view: 'gallery' },
   { id: 'design', label: '声音设计', view: 'design' },
   { id: 'clone', label: '声音克隆', view: 'clone' },
-  { id: 'stories', label: '故事', view: 'stories' },
-  { id: 'reading', label: '有声读物', view: 'reading' },
   { id: 'transcribe', label: '转录', view: 'transcribe' },
+  { id: 'translate', label: '翻译', view: 'translate' },
   { id: 'singing', label: '歌曲', view: 'singing' },
   { id: 'dub', label: '视频配音', view: 'dub' },
 ]
@@ -21,8 +20,20 @@ export const APP_RAIL_FOOTER = [
   { id: 'settings', label: '设置', view: null },
 ]
 
+export function conversationMicChromeVisible({
+  showVoiceStudio,
+  showDomainLibrary,
+  showSettings,
+} = {}) {
+  return !showVoiceStudio && !showDomainLibrary && !showSettings
+}
+
 export function railItemIsActive(id, { showVoiceStudio, showDomainLibrary, showSettings, studioView }) {
-  if (id === 'conversation') return !showVoiceStudio && !showDomainLibrary && !showSettings
+  if (id === 'conversation') return conversationMicChromeVisible({
+    showVoiceStudio,
+    showDomainLibrary,
+    showSettings,
+  })
   if (id === 'library') return showDomainLibrary
   if (id === 'settings') return showSettings
   if (id === 'home') return showVoiceStudio && studioView === 'overview'

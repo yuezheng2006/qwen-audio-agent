@@ -14,6 +14,7 @@ import {
   serializeMemoryBackup,
 } from './memory-control.js'
 import './memory-control.css'
+import { Icon } from './ui/icons.jsx'
 
 export default function MemoryControlPanel({
   active = true,
@@ -116,19 +117,19 @@ export default function MemoryControlPanel({
   return (
     <div className={`memory-control${compact ? ' memory-control-compact' : ''}`}>
       {!compact && (
-        <p>这里是助手长期记住的偏好和事实。改动立即生效，忘记后学习流程不会把同一条再写回来。口头说「记住了」不算写入，以本列表为准。导出只含记忆正文，不含 API 密钥。</p>
+        <p>改动立即生效。导出不含密钥。</p>
       )}
       <div className="memory-control-toolbar">
         <b>{compact ? '已保存的记忆' : '条目'}</b>
         <div className="memory-control-toolbar-actions">
           <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={loading || busy}>
-            {compact ? '刷新记忆' : '刷新'}
+            <Icon name="refresh" size={14} /> {compact ? '刷新记忆' : '刷新'}
           </button>
           <button type="button" onClick={exportBackup} disabled={loading || busy}>
-            导出记忆
+            <Icon name="download" size={14} /> 导出记忆
           </button>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={loading || busy}>
-            导入记忆
+            <Icon name="upload" size={14} /> 导入记忆
           </button>
           <input
             ref={fileInput}
@@ -185,7 +186,7 @@ export default function MemoryControlPanel({
                         setEditText(item.text)
                       }}
                     >
-                      修改
+                      <Icon name="file" size={14} /> 修改
                     </button>
                     <button
                       type="button"
@@ -193,7 +194,7 @@ export default function MemoryControlPanel({
                       aria-label={`忘记记忆：${item.text}`}
                       onClick={() => apply(() => memoryDeletionChange(documents, item))}
                     >
-                      忘记
+                      <Icon name="trash" size={14} /> 忘记
                     </button>
                   </div>
                 </>
@@ -232,7 +233,7 @@ export default function MemoryControlPanel({
             aria-label="新记忆"
           />
         </label>
-        <button type="submit" disabled={busy || !draft.trim()}>记住</button>
+        <button type="submit" disabled={busy || !draft.trim()}><Icon name="plus" size={14} /> 记住</button>
       </form>
     </div>
   )

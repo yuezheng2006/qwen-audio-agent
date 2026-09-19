@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { buffer as streamBuffer } from "node:stream/consumers";
 import { DEMO_SCENARIOS } from "../src/demo-catalog.js";
-import { browserFixture } from "./browser-fixture.mjs";
+import { browserFixture, openDemoLibrary } from "./browser-fixture.mjs";
 
 function recordWrites(page) {
   const writes = [];
@@ -81,7 +81,7 @@ test(
       name: "样本与演示",
       exact: true,
     });
-    await opener.click();
+    await openDemoLibrary(page);
     const dialog = page.getByRole("dialog", {
       name: "样本与演示",
       exact: true,
@@ -247,7 +247,8 @@ test(
       () =>
         [...document.querySelectorAll("button")].some(
           (button) =>
-            button.textContent.trim() === "样本与演示" &&
+            (button.getAttribute("aria-label") === "样本与演示" ||
+              button.textContent.trim() === "样本与演示") &&
             document.activeElement === button,
         ),
       null,
@@ -293,7 +294,7 @@ test(
     await composer
       .getByRole("button", { name: "移除附件", exact: true })
       .waitFor();
-    await page.getByRole("button", { name: "样本与演示", exact: true }).click();
+    await openDemoLibrary(page);
     let dialog = page.getByRole("dialog", { name: "样本与演示", exact: true });
     await chooseScenario(dialog, "算清报名人数和实收金额");
     await dialog.getByRole("button", { name: "填入对话", exact: true }).click();
@@ -319,11 +320,11 @@ test(
     );
     assert.equal(await composer.getByRole("alert").count(), 0);
     assert.equal(await page.evaluate(() => window.demoSubmits), 0);
-    await page.locator(".app-rail").getByRole("button", { name: "合成", exact: true }).click();
-    await page.locator("#studio-panel-launchpad:not([hidden])").waitFor();
+    await page.locator(".app-rail").getByRole("button", { name: "播客", exact: true }).click();
+    await page.locator("#studio-panel-podcast:not([hidden])").waitFor();
     const script = page.getByRole("textbox", { name: "文稿", exact: true });
     await script.fill("已有中文文稿，请完整保留。");
-    await page.getByRole("button", { name: "样本与演示", exact: true }).click();
+    await openDemoLibrary(page);
     dialog = page.getByRole("dialog", { name: "样本与演示", exact: true });
     await chooseScenario(dialog, "让一段中文变成声音");
     const append = dialog.getByRole("button", {
@@ -353,7 +354,7 @@ test(
     );
     assert((await script.inputValue()).includes(sample));
     assert.equal(await page.locator(".studio-history-item").count(), 0);
-    await page.getByRole("button", { name: "样本与演示", exact: true }).click();
+    await openDemoLibrary(page);
     dialog = page.getByRole("dialog", { name: "样本与演示", exact: true });
     await chooseScenario(dialog, "把录音变成文字");
     await dialog
@@ -382,7 +383,7 @@ test('client demos: native preview decodes bundled audio and video while downloa
       }
     }
   })
-  await page.getByRole('button', { name: '样本与演示', exact: true }).click()
+  await openDemoLibrary(page)
   const dialog = page.getByRole('dialog', { name: '样本与演示', exact: true })
   await chooseScenario(dialog, DEMO_SCENARIOS.find(item => item.id === 'transcription').title)
   await dialog.getByRole('button', { name: /试听普通话录音样本/ }).click()

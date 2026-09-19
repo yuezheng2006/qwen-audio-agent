@@ -62,13 +62,18 @@ export const VOICE_WORKFLOWS = Object.freeze([
     capabilities: ['speech.transcribe'], view: 'transcribe',
   }),
   defineVoiceWorkflow({
+    id: 'voice-translate', title: '实时翻译',
+    description: '把听到的话即时译成另一种语言并读出来', status: 'live',
+    capabilities: ['speech.transcribe', 'speech.synthesize'], view: 'translate',
+  }),
+  defineVoiceWorkflow({
     id: 'audiobook', title: '有声读物',
     description: '导入书籍，用选定的声音朗读', status: 'live',
-    capabilities: ['speech.synthesize'], view: 'reading',
+    capabilities: ['speech.synthesize'], view: 'podcast',
   }),
   defineVoiceWorkflow({
     id: 'multi-voice-story', title: '故事模式',
-    description: '多角色配音', status: 'live', view: 'stories',
+    description: '多角色配音', status: 'live', view: 'podcast',
     capabilities: ['speech.synthesize', 'voice.profile.select'],
   }),
   defineVoiceWorkflow({

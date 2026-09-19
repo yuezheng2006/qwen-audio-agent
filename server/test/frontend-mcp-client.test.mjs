@@ -263,6 +263,51 @@ test('bounds large remote results to the configured per-tool budget', async () =
   assert.ok(result.text.length < 4_000)
 })
 
+test('binds the voice session onto a dedicated Streamable HTTP connection', async () => {
+  const transports = []
+  const mocks = harness()
+  const client = new FrontendMcpClient({
+    configuration: normalizeFrontendMcpConfiguration({
+      version: 1,
+      servers: {
+        documents: {
+          enabled: true,
+          url: 'http://127.0.0.1:3110/mcp/frontend',
+          sessionBinding: { query: 'sessionId' },
+          tools: {
+            search: {
+              enabled: true,
+              maxResultBytes: 2_048,
+              maxCallsPerTurn: 2,
+            },
+          },
+        },
+      },
+    }),
+    clientFactory: mocks.clientFactory,
+    transportFactory: server => {
+      transports.push(server.transport.url)
+      return { url: server.transport.url }
+    },
+  })
+  await client.initialize()
+  await client.execute('mcp__documents__search', { query: 'q' }, {
+    sessionId: 'call-7',
+  })
+  await client.execute('mcp__documents__search', { query: 'again' }, {
+    sessionId: 'call-7',
+  })
+  await client.execute('mcp__documents__search', { query: 'other' }, {
+    sessionId: 'call-8',
+  })
+  assert.equal(transports[0], 'http://127.0.0.1:3110/mcp/frontend')
+  assert.equal(transports[1], 'http://127.0.0.1:3110/mcp/frontend?sessionId=call-7')
+  assert.equal(transports[2], 'http://127.0.0.1:3110/mcp/frontend?sessionId=call-8')
+  assert.equal(mocks.clients.length, 3)
+  await client.close()
+  assert.equal(mocks.clients.every(item => item.closed), true)
+})
+
 test('connects to and closes a local stdio MCP server', async () => {
   const client = new FrontendMcpClient({
     configuration: normalizeFrontendMcpConfiguration({

@@ -50,6 +50,10 @@ export class MinimaxSynthesizer {
     this.model = String(tts.model || DEFAULT_MODEL).trim() || DEFAULT_MODEL
     this.sampleRate = Number(tts.sampleRate) || 24000
     this.languageBoost = String(tts.minimaxLanguageBoost || 'Chinese').trim() || 'Chinese'
+    this.groupId = String(tts.minimaxGroupId || '').trim()
+    this.speed = clampNumber(tts.speed, 1, 0.5, 2)
+    this.vol = clampNumber(tts.volume ?? tts.vol, 1, 0.1, 10)
+    this.pitch = clampNumber(tts.pitch, 0, -12, 12)
     this.baseUrl = String(
       tts.minimaxBaseUrl || DEFAULT_BASE_URL,
     ).replace(/\/+$/, '')
@@ -108,9 +112,9 @@ export class MinimaxSynthesizer {
       stream_options: { exclude_aggregated_audio: true },
       voice_setting: {
         voice_id: this.voiceId,
-        speed: 1,
-        vol: 1,
-        pitch: 0,
+        speed: this.speed,
+        vol: this.vol,
+        pitch: this.pitch,
       },
       audio_setting: {
         sample_rate: this.sampleRate,
@@ -120,7 +124,10 @@ export class MinimaxSynthesizer {
       },
       language_boost: this.languageBoost,
     })
-    const response = await this.#fetchWithRetry(`${this.baseUrl}/v1/t2a_v2`, {
+    const endpoint = this.groupId
+      ? `${this.baseUrl}/v1/t2a_v2?GroupId=${encodeURIComponent(this.groupId)}`
+      : `${this.baseUrl}/v1/t2a_v2`
+    const response = await this.#fetchWithRetry(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
@@ -245,6 +252,12 @@ export class MinimaxSynthesizer {
     }
     throw lastError || new Error('MiniMax TTS network error')
   }
+}
+
+function clampNumber(value, fallback, min, max) {
+  const next = Number(value)
+  if (!Number.isFinite(next)) return fallback
+  return Math.min(max, Math.max(min, next))
 }
 
 function sleep(ms) {

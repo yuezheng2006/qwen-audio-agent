@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from './app-paths.js'
 import { isNativeClient, startNativeGateway } from './desktop-bridge.js'
+import { Icon } from './ui/icons.jsx'
 import { localAgentStatus } from './local-agent-status.js'
+import { agentIconName } from './local-agent-roster.js'
 
 export default function LocalAgentStatusPanel({ configDirectory, healthRevision }) {
   const [health, setHealth] = useState(null)
@@ -41,16 +43,20 @@ export default function LocalAgentStatusPanel({ configDirectory, healthRevision 
     finally { setBusy(false) }
   }
   const state = localAgentStatus(health)
-  return <section className="catalogue-panel">
-    <header className="catalogue-panel-header"><strong>本地 Agent 连接</strong><button className="catalogue-refresh" disabled={busy} onClick={refresh}>{busy ? '检查中…' : '检查连接'}</button></header>
+  return <section className="settings-card">
+    <header className="settings-card-toolbar">
+      <strong>当前连接</strong>
+      <button className="catalogue-refresh" type="button" disabled={busy} onClick={refresh}>
+        <Icon name="refresh" size={14} /> {busy ? '检查中…' : '检查连接'}
+      </button>
+    </header>
     {isNativeClient() && !health && <button type="button" className="voice-primary-btn" disabled={busy} onClick={start}>{busy ? '正在连接…' : '启动本机服务'}</button>}
     {error && <p className="settings-error" role="alert">{error}</p>}
     <div className="environment-checks">
-      <div className="environment-check"><div><strong>Gateway 服务</strong><small>连接语音界面与任务执行后台</small></div><span className={`catalogue-badge${health ? ' available' : ''}`}>{busy ? '检查中' : health ? '已连接' : '未连接'}</span></div>
-      <div className="environment-check"><div><strong>{health?.backend?.label || '后台 Agent'}</strong><small>{health ? state.detail : '连接服务后读取实际状态，不根据模型库推断可用性。'}</small></div><span className={`catalogue-badge${health && state.ready ? ' available' : ''}`}>{health ? state.label : '未检查'}</span></div>
-      {health?.frontendMcp && <div className="environment-check"><div><strong>MCP 工具</strong><small>登记数量不代表工具调用已经验证</small></div><span className="catalogue-badge">{health.frontendMcp.initialized === true ? `${Number(health.frontendMcp.tools) || 0} 个已登记` : '尚未初始化'}</span></div>}
+      <div className="environment-check"><strong><Icon name="cpu" size={16} /> Gateway</strong><span className={`catalogue-badge${health ? ' available' : ''}`}>{busy ? '检查中' : health ? '已连接' : '未连接'}</span></div>
+      <div className="environment-check"><strong><Icon name={agentIconName(health?.backend?.protocol)} size={16} /> 当前执行端</strong><span className={`catalogue-badge${health && state.ready ? ' available' : ''}`}>{health ? `${health?.backend?.label || '未选择'} · ${state.label}` : '未检查'}</span></div>
+      {health?.frontendMcp && <div className="environment-check"><strong><Icon name="plugs" size={16} /> MCP</strong><span className="catalogue-badge">{health.frontendMcp.initialized === true ? `${Number(health.frontendMcp.tools) || 0} 个已登记` : '尚未初始化'}</span></div>}
     </div>
-    <p className="environment-note">模型库负责选型；后台 Agent 使用现有 Gateway 配置接入。配置好对应程序与登录后，通过「对话」发起任务，并在任务卡查看执行结果和授权请求。</p>
-    <p className="environment-note">在上方选择执行端和工作目录，保存后点击「重启本机服务」使配置生效。{configDirectory && <>配置目录：<code style={{ overflowWrap: 'anywhere' }}>{configDirectory}</code>。</>}连接检查不会执行工具；启动服务会按现有配置连接后台 Agent。</p>
+    {configDirectory ? <p className="settings-code">{configDirectory}</p> : null}
   </section>
 }

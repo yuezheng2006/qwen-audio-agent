@@ -27,8 +27,10 @@ export async function synthesizeVoicePreview({
   model,
   voice,
   sampleRate = 24000,
+  provider = 'dashscope',
   text = PREVIEW_TEXT,
   dashscopeWsUrl = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference',
+  listenhubBaseUrl,
   createSynthesizer = defaultCreateSynthesizer,
   finishTimeoutMs = 60_000,
 } = {}) {
@@ -39,15 +41,18 @@ export async function synthesizeVoicePreview({
     error.code = 'preview_invalid'
     throw error
   }
+  const engine = String(provider || 'dashscope').trim() || 'dashscope'
   const chunks = []
   const synthesizer = createSynthesizer({
     dashscopeWsUrl,
     tts: {
-      provider: 'dashscope',
+      provider: engine,
       apiKey: key,
-      model: String(model || 'qwen-audio-3.0-tts-flash').trim() || 'qwen-audio-3.0-tts-flash',
+      model: String(model || (engine === 'listenhub' ? 'flowtts' : 'qwen-audio-3.0-tts-flash')).trim()
+        || (engine === 'listenhub' ? 'flowtts' : 'qwen-audio-3.0-tts-flash'),
       voice: remote,
       sampleRate,
+      ...(engine === 'listenhub' ? { listenhubBaseUrl } : {}),
     },
   }, {
     onAudio(buffer) {

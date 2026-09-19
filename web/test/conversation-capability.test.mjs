@@ -27,5 +27,5 @@ test('engine IDs are never the primary stack label', () => {
 })
 
 test('entry chips cover VoiceStudio modules used from conversation', () => {
-  assert.deepEqual(CAPABILITY_ENTRIES.map(item => item.label), ['声音库', '声音设计', '声音克隆', '合成', '模型与配置', '资料库', '查看记忆'])
+  assert.deepEqual(CAPABILITY_ENTRIES.map(item => item.label), ['声音库', '声音设计', '声音克隆', '播客', '模型与配置', '资料库', '查看记忆'])
 })

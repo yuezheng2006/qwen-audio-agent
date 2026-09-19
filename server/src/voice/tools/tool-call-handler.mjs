@@ -343,7 +343,9 @@ export class ToolCallHandler {
     const { source, tool } = external
     let output
     try {
-      output = await source.execute(tool.name, args)
+      output = await source.execute(tool.name, args, {
+        sessionId: this.sessionId,
+      })
     } catch {
       output = failure(
         'external_tool_unavailable',

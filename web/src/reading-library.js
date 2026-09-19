@@ -4,6 +4,7 @@ export function organizeBooks(payload = {}) {
   const shelves = books.map(book => ({
     ...book,
     kind: 'book',
+    generatedCount: generatedCount(book),
   }))
   if (loose.length) {
     shelves.push({
@@ -17,11 +18,27 @@ export function organizeBooks(payload = {}) {
         id: item.id,
         relativePath: item.relativePath,
         bytes: item.bytes,
+        audio: item.audio,
       })),
+      generatedCount: generatedCount({ chapters: loose }),
       kind: 'loose',
     })
   }
   return shelves
+}
+
+export function generatedCount(book) {
+  if (Number.isFinite(Number(book?.generatedCount))) return Number(book.generatedCount)
+  return (book?.chapters || []).filter(chapter => chapter?.audio?.ready).length
+}
+
+export function estimateListenMinutes(bytes) {
+  const chars = Math.max(0, Number(bytes) || 0) / 3
+  return Math.max(1, Math.round(chars / 240) || 1)
+}
+
+export function remainingChapters(book) {
+  return (book?.chapters || []).filter(chapter => !chapter?.audio?.ready)
 }
 
 export function cursorFor(cursors, contentId) {

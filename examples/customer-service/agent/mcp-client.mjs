@@ -3,6 +3,10 @@ import {
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
+function sessionKey(sessionId, fallback = 'default') {
+  return String(sessionId || '').trim() || fallback
+}
+
 // 后台 Agent 连的是 /mcp/backend —— 完整工具面。
 // 前台连 /mcp/frontend 只拿到白名单子集，两者是同一份 executor 的两个入口。
 export class ServiceMcpTools {
@@ -10,17 +14,51 @@ export class ServiceMcpTools {
     origin = 'http://127.0.0.1:3110',
     sessionId = 'default',
   } = {}) {
-    this.url = new URL('/mcp/backend', origin)
-    this.url.searchParams.set('sessionId', sessionId)
-    this.client = null
-    this.connecting = null
+    this.origin = origin
+    this.defaultSessionId = sessionKey(sessionId)
+    this.clients = new Map()
+    this.connecting = new Map()
     this.definitions = null
   }
 
-  async list() {
-    await this.start()
+  forSession(sessionId) {
+    const id = sessionKey(sessionId, this.defaultSessionId)
+    return {
+      list: options => this.list({ ...options, sessionId: id }),
+      call: (name, args, options) => this.call(name, args, { ...options, sessionId: id }),
+    }
+  }
+
+  sessionUrl(sessionId) {
+    const url = new URL('/mcp/backend', this.origin)
+    url.searchParams.set('sessionId', sessionKey(sessionId, this.defaultSessionId))
+    return url
+  }
+
+  async start({ sessionId } = {}) {
+    const id = sessionKey(sessionId, this.defaultSessionId)
+    if (this.clients.has(id)) return this
+    if (this.connecting.has(id)) return this.connecting.get(id)
+    const pending = (async () => {
+      const client = new Client({
+        name: 'qwen-audio-agent-customer-service-agent',
+        version: '1.0.0',
+      })
+      await client.connect(new StreamableHTTPClientTransport(this.sessionUrl(id)))
+      this.clients.set(id, client)
+      return this
+    })().finally(() => {
+      this.connecting.delete(id)
+    })
+    this.connecting.set(id, pending)
+    return pending
+  }
+
+  async list({ sessionId } = {}) {
+    await this.start({ sessionId })
     if (!this.definitions) {
-      const output = await this.client.listTools()
+      const client = this.clients.get(sessionKey(sessionId, this.defaultSessionId))
+      const output = await client.listTools()
       this.definitions = Object.freeze((output.tools || []).map(tool => Object.freeze({
         name: tool.name,
         title: tool.title,
@@ -35,26 +73,10 @@ export class ServiceMcpTools {
     return this.definitions
   }
 
-  async start() {
-    if (this.client) return this
-    if (this.connecting) return this.connecting
-    this.connecting = (async () => {
-      const client = new Client({
-        name: 'qwen-audio-agent-customer-service-agent',
-        version: '1.0.0',
-      })
-      await client.connect(new StreamableHTTPClientTransport(this.url))
-      this.client = client
-      return this
-    })().finally(() => {
-      this.connecting = null
-    })
-    return this.connecting
-  }
-
-  async call(name, args = {}, { signal } = {}) {
-    await this.start()
-    const output = await this.client.callTool({
+  async call(name, args = {}, { signal, sessionId } = {}) {
+    await this.start({ sessionId })
+    const client = this.clients.get(sessionKey(sessionId, this.defaultSessionId))
+    const output = await client.callTool({
       name,
       arguments: args,
     }, undefined, { signal })
@@ -74,9 +96,10 @@ export class ServiceMcpTools {
   }
 
   async close() {
-    const client = this.client
-    this.client = null
+    const clients = [...this.clients.values()]
+    this.clients.clear()
+    this.connecting.clear()
     this.definitions = null
-    await client?.close()
+    await Promise.all(clients.map(client => client.close()))
   }
 }

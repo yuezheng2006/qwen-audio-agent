@@ -6,26 +6,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  BookMarked,
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
-  FileText,
-  Film,
-  Fingerprint,
-  House,
-  LibraryBig,
-  ListTodo,
-  MessageSquare,
-  Mic,
-  MicOff,
-  Music2,
-  Settings2,
-  Wand2,
-  X,
-} from 'lucide-react'
-import { APP_RAIL_CORE, APP_RAIL_FOOTER, APP_RAIL_VERTICALS, railItemIsActive } from './app-rail.js'
+import { APP_RAIL_CORE, APP_RAIL_FOOTER, APP_RAIL_VERTICALS, conversationMicChromeVisible, railItemIsActive } from './app-rail.js'
+import { Icon } from './ui/icons.jsx'
+import { TiltPressButton } from './ui/index.js'
 import {
   buildConversationTurns,
   discardUserTranscript,
@@ -38,6 +21,15 @@ import LingoraMark from './LingoraMark.jsx'
 import { defaultVoiceStudioView } from './voice-studio-launchpad.js'
 import MultimodalComposer from './composer/MultimodalComposer.jsx'
 import AgentExperiencePanel from './AgentExperiencePanel.jsx'
+import ConversationSpeaker from './ConversationSpeaker.jsx'
+import VoiceAvatar, { showVoiceAvatar } from './VoiceAvatar.jsx'
+import {
+  conversationMessageLabel,
+  conversationSpeakerName,
+  showConversationSpeaker,
+  speakerTalksOnMessage,
+} from './conversation-speaker.js'
+import { avatarSessionOpen } from './realtime/avatar-state.js'
 import DemoLibraryPanel from './DemoLibraryPanel.jsx'
 import DesktopFluidOrb from './desktop/DesktopFluidOrb.jsx'
 import DesktopSpriteOrb from './desktop/DesktopSpriteOrb.jsx'
@@ -46,6 +38,9 @@ import ConversationHistory from './ConversationHistory.jsx'
 import GlobalSettingsPanel from './GlobalSettingsPanel.jsx'
 import { LIBRARY_PERSONAS } from './library-personas.js'
 import VoiceStudioPanel from './VoiceStudioPanel.jsx'
+import { loadServiceFlags } from './service-credentials.js'
+import { DEFAULT_SETTINGS_PAGE } from './settings-catalog.js'
+import { realtimeProviderLabel } from './header-voice-state.js'
 import { desktopOrbClassName, resolveOrbVisualState } from './desktop/orb-presentation.js'
 import {
   installNativeGatewayTransport,
@@ -59,25 +54,23 @@ import {
 installNativeGatewayTransport()
 
 const RAIL_ICONS = {
-  home: House,
-  conversation: MessageSquare,
-  launchpad: Mic,
-  gallery: LibraryBig,
-  design: Wand2,
-  clone: Fingerprint,
-  stories: BookOpen,
-  reading: BookMarked,
-  transcribe: FileText,
-  singing: Music2,
-  dub: Film,
-  library: ListTodo,
-  settings: Settings2,
+  home: 'home',
+  conversation: 'chat',
+  podcast: 'waveform',
+  gallery: 'books',
+  design: 'wand',
+  clone: 'fingerprint',
+  transcribe: 'file',
+  translate: 'translate',
+  singing: 'music',
+  dub: 'film',
+  library: 'list',
+  settings: 'gear',
 }
 import {
   isBuiltinOrbSkin,
 } from '../../shared/orb-skin-catalog.mjs'
 import { supportsComposerInput } from '../../shared/client-input-capabilities.mjs'
-import { resultLabel } from './presentation.js'
 import { setRuntimeLanguage, t } from './i18n.js'
 import {
   removeDeliveredTask,
@@ -128,7 +121,7 @@ import { apiUrl } from './app-paths.js'
 import PermissionActions from './PermissionActions.jsx'
 import ConversationAudioPanel from './ConversationAudioPanel.jsx'
 import ConversationHeaderControls from './ConversationHeaderControls.jsx'
-import { conversationStatus, hearingFromRms } from './conversation-status.js'
+import { conversationStatus, capturePrimaryAction, hearingFromRms, sessionChip } from './conversation-status.js'
 import AudioOrb from './audio-ui/AudioOrb.jsx'
 import { headerMicAgentState, sampleRms } from './audio-ui/visualizer.js'
 
@@ -179,22 +172,12 @@ function frontendLabel(holder) {
 }
 
 function OrbControlIcon({ type, muted = false, collapsed = false }) {
-  if (type === 'microphone') {
-    return muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />
-  }
-  if (type === 'settings') {
-    return <Settings2 aria-hidden="true" />
-  }
-  if (type === 'conversation') {
-    return <MessageSquare aria-hidden="true" />
-  }
-  if (type === 'collapse') {
-    return <ChevronDown aria-hidden="true" />
-  }
-  if (type === 'tasks') {
-    return <span aria-hidden="true">{collapsed ? <ChevronDown /> : <ChevronUp />}</span>
-  }
-  return type === 'list' ? <ListTodo aria-hidden="true" /> : <X aria-hidden="true" />
+  if (type === 'microphone') return <Icon name={muted ? 'micOff' : 'mic'} size={20} />
+  if (type === 'settings') return <Icon name="gear" size={20} />
+  if (type === 'conversation') return <Icon name="chat" size={20} />
+  if (type === 'collapse') return <Icon name="caretDown" size={20} />
+  if (type === 'tasks') return <span aria-hidden="true"><Icon name={collapsed ? 'caretDown' : 'caretUp'} size={20} /></span>
+  return <Icon name={type === 'list' ? 'list' : 'close'} size={20} />
 }
 
 function upsertTask(items, taskId, update, fallback) {
@@ -221,6 +204,7 @@ export default function App() {
   const [sessionId, setSessionId] = useState(getSessionId)
   const sessionDrafts = useRef(new Map())
   const [voiceSelectionRevision, setVoiceSelectionRevision] = useState(0)
+  const [speakerIdentity, setSpeakerIdentity] = useState('')
   const rememberDraft = useCallback(draft => { sessionDrafts.current.set(sessionId, draft) }, [sessionId])
   const [voiceEnabled, setVoiceEnabled] = useState(() => initialVoiceEnabled({
     desktopOrbMode,
@@ -251,6 +235,7 @@ export default function App() {
   const [desktopTasksCollapsed, setDesktopTasksCollapsed] = useState(false)
   const [showDomainLibrary, setShowDomainLibrary] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [settingsPage, setSettingsPage] = useState(DEFAULT_SETTINGS_PAGE)
   const [desktopTaskLayout, setDesktopTaskLayout] = useState({
     placement: 'below',
     orbOffsetX: 0,
@@ -335,6 +320,22 @@ export default function App() {
       .catch(() => {
         // Browser mode and older clients simply stay on the web identity.
       })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isNativeClient()) return undefined
+    let cancelled = false
+    loadServiceFlags().then(services => {
+      if (!cancelled) {
+        setNativeEnvironment(current => ({
+          ...(current || {}),
+          services: { ...(current?.services || {}), ...services },
+        }))
+      }
+    }).catch(() => {})
     return () => {
       cancelled = true
     }
@@ -878,9 +879,13 @@ export default function App() {
   )
   const voice = useRealtimeVoice({
     sessionId,
-    // VoiceStudio is a browsing/configuration surface. It must not claim the
-    // Gateway's single realtime client slot until the user enters chat.
-    connect: desktopOrbMode || !showVoiceStudio,
+    // Conversation chrome owns the Gateway's single realtime client slot.
+    // Studio, library, and settings must not claim it.
+    connect: desktopOrbMode || conversationMicChromeVisible({
+      showVoiceStudio,
+      showDomainLibrary,
+      showSettings,
+    }),
     enabled: voiceEnabled || voiceEnabledForWakeWord,
     suspended: desktopOrbMode && desktopLifecycle === 'hidden' && !wakeWordEnabled,
     outputMuted: false,
@@ -950,6 +955,7 @@ export default function App() {
     blocked: voice.connectionBlocked,
     inputHearing,
   })
+  const voiceChip = sessionChip(conversation)
   const micChrome = headerMicAgentState(conversation.phase)
   const headerMicState = conversation.phase === 'listening'
     ? 'listening'
@@ -1206,6 +1212,18 @@ export default function App() {
     setActivity(t('已创建新会话'))
   }
 
+  const applyConversationVoice = result => {
+    voice.interrupt()
+    selectRealtimeProvider('cascade')
+    const label = result?.label || result?.voice_selection?.voiceLabel || ''
+    if (label) setSpeakerIdentity(label)
+    setShowVoiceStudio(false)
+    setShowSettings(false)
+    setShowDomainLibrary(false)
+    openConversation()
+    setVoiceSelectionRevision(value => value + 1)
+  }
+
   const resetSession = () => {
     setShowVoiceStudio(false)
     setShowDomainLibrary(false)
@@ -1214,6 +1232,7 @@ export default function App() {
   }
 
   const enableVoice = () => {
+    if (!conversationMicChromeVisible({ showVoiceStudio, showDomainLibrary, showSettings })) return
     if (!voice.activateAudio()) return
     setShowVoiceStudio(false)
     setShowDomainLibrary(false)
@@ -1233,6 +1252,12 @@ export default function App() {
     setActivity(t('待命'))
   }
 
+  useEffect(() => {
+    if (conversationMicChromeVisible({ showVoiceStudio, showDomainLibrary, showSettings })) return
+    setVoiceEnabled(false)
+    setWaitingForVoice(false)
+  }, [showDomainLibrary, showSettings, showVoiceStudio])
+
   const sendComposerInput = parts => {
     // Sending is a browser user gesture, so it is also the earliest reliable
     // point to unlock audio playback while the microphone remains muted.
@@ -1244,6 +1269,16 @@ export default function App() {
     () => buildConversationTurns(messages, agentTasks),
     [messages, agentTasks],
   )
+  const speakerName = conversationSpeakerName(runtimeSnapshot, speakerIdentity)
+  const speakerTalking = showConversationSpeaker({
+    chrome: conversation.chrome,
+    avatarOpen: avatarSessionOpen(voice.avatar),
+  })
+  const lastAssistantId = useMemo(() => (
+    turns.flatMap(turn => [...turn.beforeActivities, ...turn.afterActivities])
+      .filter(message => message.role !== 'user' && !message.companion)
+      .at(-1)?.id
+  ), [turns])
 
   const beginOrbDrag = event => {
     const bridge = window.qwenAudioAgentDesktop
@@ -1458,21 +1493,36 @@ export default function App() {
     </div>}
   </aside>
 
-  const renderMessage = message => <article
-    key={message.id}
-    className={`${message.role}${message.companion ? ' companion' : ''}`}
-  >
-    <label>{message.role === 'user'
-      ? '你'
-      : message.companion ? resultLabel(message) : '聆界'}</label>
-    <MessageContent
-      role={message.role}
-      content={message.content}
-      live={message.live}
-      citations={message.citations}
-    />
-    {message.interrupted && <small className="interrupted">{t('已打断')}</small>}
-  </article>
+  const renderMessage = message => {
+    const assistant = message.role !== 'user' && !message.companion
+    const talking = speakerTalksOnMessage({
+      talking: speakerTalking,
+      live: message.live,
+      messageId: message.id,
+      lastAssistantId,
+    })
+    return <article
+      key={message.id}
+      className={`${message.role}${message.companion ? ' companion' : ''}${message.live ? ' live' : ''}${talking ? ' talking' : ''}`}
+    >
+      {assistant && (talking
+        ? <ConversationSpeaker name={speakerName} active readSamples={voice.readAudioSamples} />
+        : showVoiceAvatar(speakerName) ? <VoiceAvatar name={speakerName} className="voice-avatar message-face" /> : null)}
+      <label>{conversationMessageLabel({
+        role: message.role,
+        companion: message.companion,
+        title: message.title,
+        speakerName,
+      })}</label>
+      <MessageContent
+        role={message.role}
+        content={message.content}
+        live={message.live}
+        citations={message.citations}
+      />
+      {message.interrupted && <small className="interrupted">{t('已打断')}</small>}
+    </article>
+  }
 
   const workspaceState = { showVoiceStudio, showDomainLibrary, showSettings, studioView }
   const openWorkspace = (id, view) => {
@@ -1510,7 +1560,8 @@ export default function App() {
       <div className="topbar-meta">
         <div className="brand" title={nativeClient ? '桌面客户端' : '网页客户端'}><LingoraMark compact /><div className="brand-copy"><span className="brand-name">聆界 <em>Lingora</em></span><small>听见你，也替你行动</small></div></div>
 
-        {!desktopOrbMode && !showVoiceStudio && !showDomainLibrary && !showSettings ? <ConversationHeaderControls refreshKey={voiceSelectionRevision} providers={realtimeProviders} selected={realtimeProvider} runtime={runtimeSnapshot} model={modelStatus} backend={backend} gatewayReady={healthValidated} providerNotice={providerNotice} onSelectProvider={selectRealtimeProvider} onOpenVoices={() => { setStudioInitialView('gallery'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }} onOpenCatalogue={() => { setStudioInitialView('catalogue'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }} /> : <>
+        {!desktopOrbMode && !showVoiceStudio && !showDomainLibrary && !showSettings ? <ConversationHeaderControls refreshKey={voiceSelectionRevision} providers={realtimeProviders} selected={realtimeProvider} runtime={runtimeSnapshot} model={modelStatus} backend={backend} gatewayReady={healthValidated} providerNotice={providerNotice} onSelectProvider={selectRealtimeProvider} onSpeakerIdentity={setSpeakerIdentity} onVoiceSelected={applyConversationVoice} /> : (
+        <div className="topbar-status">
         <a
           className="backend"
           href={backend.url || undefined}
@@ -1530,7 +1581,8 @@ export default function App() {
             {t(providerNotice)}
           </small>}
         </div>
-        </>}
+        </div>
+        )}
       </div>
       <div className="topbar-actions">
         {desktopOrbMode && <div className="status">
@@ -1545,7 +1597,7 @@ export default function App() {
       >
         <option value="">{t('前台：默认（{label}）', { label: frontend.label })}</option>
         {realtimeProviders.map(item => <option key={item.key} value={item.key}>
-          {t('前台：{label}', { label: item.label })}
+          {t('前台：{label}', { label: realtimeProviderLabel(item.key, item.label) })}
         </option>)}
       </select>}
       <button
@@ -1555,37 +1607,45 @@ export default function App() {
         title={desktopOrbMode ? t('新会话') : undefined}
       ><span className="action-icon" aria-hidden="true">＋</span><span className="action-label">{t('新会话')}</span></button>
       {!desktopOrbMode && <ConversationHistory currentId={sessionId} onOpen={openConversation} onNew={resetSession} />}
-      <button
-        className={[
-          'voice',
-          'header-mic',
-          voiceEnabled ? 'active' : '',
-          waitingForVoice ? 'waiting' : '',
-        ].filter(Boolean).join(' ')}
-        data-state={headerMicState}
-        aria-pressed={voiceEnabled}
-        aria-label={voiceEnabled
-          ? t('麦克风静音')
-          : waitingForVoice ? t('取消等待') : t('开启麦克风')}
-        title={voiceEnabled
-          ? conversation.phase === 'speaking' ? t('正在播报，点击静音') : t('麦克风静音')
-          : waitingForVoice ? t('取消等待') : t('开启麦克风')}
-        onClick={() => {
-          if (voiceEnabled || waitingForVoice) {
-            disableVoice()
-            return
-          }
-          enableVoice()
-        }}
-      >
-        {micChrome === 'idle'
-          ? <OrbControlIcon type="microphone" muted={!voiceEnabled} />
-          : <AudioOrb
-              state={micChrome}
-              getVolume={() => sampleRms(voice.readAudioSamples?.(conversation.phase === 'speaking' ? 'output' : 'input'))}
-            />}
-      </button>
-      {desktopOrbMode && <button
+      {!desktopOrbMode && !showVoiceStudio && !showDomainLibrary && !showSettings && (
+        <span className="conversation-status-chip" data-tone={voiceChip.tone} role="status">
+          <i aria-hidden="true" />
+          {voiceChip.label}
+        </span>
+      )}
+      {conversationMicChromeVisible({ showVoiceStudio, showDomainLibrary, showSettings }) && (
+        <TiltPressButton
+          className={[
+            'voice',
+            'header-mic',
+            voiceEnabled ? 'active' : '',
+            waitingForVoice ? 'waiting' : '',
+          ].filter(Boolean).join(' ')}
+          data-state={headerMicState}
+          aria-pressed={voiceEnabled}
+          aria-label={voiceEnabled
+            ? t('麦克风静音')
+            : waitingForVoice ? t('取消等待') : t('开启麦克风')}
+          title={voiceEnabled
+            ? conversation.phase === 'speaking' ? t('正在播报，点击静音') : t('麦克风静音')
+            : waitingForVoice ? t('取消等待') : t('开启麦克风')}
+          onClick={() => {
+            if (voiceEnabled || waitingForVoice) {
+              disableVoice()
+              return
+            }
+            enableVoice()
+          }}
+        >
+          {micChrome === 'idle'
+            ? <OrbControlIcon type="microphone" muted={!voiceEnabled} />
+            : <AudioOrb
+                state={micChrome}
+                getVolume={() => sampleRms(voice.readAudioSamples?.(conversation.phase === 'speaking' ? 'output' : 'input'))}
+              />}
+        </TiltPressButton>
+      )}
+      {desktopOrbMode && <button>
         className="ghost desktop-panel-collapse"
         onClick={() => void changeDesktopSurface('orb')}
         title={t('收起为悬浮球')}
@@ -1596,11 +1656,9 @@ export default function App() {
     </header>
 
     {!desktopOrbMode && <aside className="app-rail" aria-label={t('工作区导航')}>
-      <p className="rail-kicker">工作空间</p>
       <nav className="rail-nav">
         <div className="rail-group">
           {APP_RAIL_CORE.map(item => {
-            const Icon = RAIL_ICONS[item.id]
             const active = railItemIsActive(item.id, workspaceState)
             return (
               <button
@@ -1612,16 +1670,13 @@ export default function App() {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => openWorkspace(item.id, item.view)}
               >
-                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                <span>{item.label}</span>
+                <Icon name={RAIL_ICONS[item.id]} size={24} />
               </button>
             )
           })}
         </div>
-        <p className="rail-group-kicker rail-vertical">垂类</p>
         <div className="rail-group rail-vertical-group rail-vertical">
           {APP_RAIL_VERTICALS.map(item => {
-            const Icon = RAIL_ICONS[item.id]
             const active = railItemIsActive(item.id, workspaceState)
             return (
               <button
@@ -1633,8 +1688,7 @@ export default function App() {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => openWorkspace(item.id, item.view)}
               >
-                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                <span>{item.label}</span>
+                <Icon name={RAIL_ICONS[item.id]} size={24} />
               </button>
             )
           })}
@@ -1642,7 +1696,6 @@ export default function App() {
       </nav>
       <div className="rail-group rail-end">
         {APP_RAIL_FOOTER.map(item => {
-          const Icon = RAIL_ICONS[item.id]
           const active = railItemIsActive(item.id, workspaceState)
           return (
             <button
@@ -1654,24 +1707,25 @@ export default function App() {
               aria-current={active ? 'page' : undefined}
               onClick={() => openWorkspace(item.id, item.view)}
             >
-              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-              <span>{item.label}</span>
+              <Icon name={RAIL_ICONS[item.id]} size={24} />
             </button>
           )
         })}
       </div>
       <div className="rail-footer">
-        <span className={`rail-health${healthValidated ? ' ready' : ''}`} aria-hidden="true" />
-        <div className="rail-footer-copy">
-          <small>{healthValidated ? t('本地已连接') : t('正在连接')}</small>
-          <span title={backend?.label || '本地 Agent'}>{backend?.label || '本地 Agent'}</span>
-        </div>
+        <span
+          className={`rail-health${healthValidated ? ' ready' : ''}`}
+          aria-label={healthValidated ? t('本地已连接') : t('正在连接')}
+          title={backend?.label || '本地 Agent'}
+        />
       </div>
     </aside>}
 
     <section className={`workspace${showVoiceStudio ? ' workspace-voice-studio' : showDomainLibrary ? ' workspace-library' : showSettings ? ' workspace-settings' : ''}`}>
       <GlobalSettingsPanel
         active={showSettings}
+        initialPage={settingsPage}
+        onInitialPageConsumed={() => setSettingsPage(DEFAULT_SETTINGS_PAGE)}
         environment={nativeEnvironment}
         onEnvironmentChange={setNativeEnvironment}
         runtime={runtimeSnapshot}
@@ -1692,7 +1746,12 @@ export default function App() {
         open={showVoiceStudio}
         onOpenConversation={() => { setShowVoiceStudio(false); setShowSettings(false); setShowDomainLibrary(false) }}
         onOpenLibrary={() => { setShowVoiceStudio(false); setShowSettings(false); setShowDomainLibrary(true) }}
-        onOpenSettings={() => { setShowSettings(true); setShowVoiceStudio(false); setShowDomainLibrary(false) }}
+        onOpenSettings={() => {
+          setSettingsPage('keys')
+          setShowSettings(true)
+          setShowVoiceStudio(false)
+          setShowDomainLibrary(false)
+        }}
         onOpenDemos={() => setShowDemos(true)}
         demoDraft={studioDemoDraft}
         initialView={studioInitialView}
@@ -1704,16 +1763,9 @@ export default function App() {
         nativeGatewayReady={healthValidated || nativeGateway?.reachable === true}
         onRuntimeChange={setRuntimeSnapshot}
         onModeSwitching={() => {}}
-        onConversationVoiceSelected={() => { selectRealtimeProvider('cascade'); setVoiceSelectionRevision(value => value + 1) }}
+        onConversationVoiceSelected={applyConversationVoice}
       />
       <div className="conversation-canvas">
-      <ConversationAudioPanel avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} onAction={() => {
-        if (conversation.retry) voice.retryConnection()
-        else if (conversation.phase === 'speaking') voice.interrupt()
-        else if (voiceEnabled || waitingForVoice) disableVoice()
-        else enableVoice()
-      }} />
-
       <div
         className="messages"
         ref={messagesRef}
@@ -1726,14 +1778,21 @@ export default function App() {
           )
         }}
       >
+        {speakerTalking && !lastAssistantId && (
+          <ConversationSpeaker
+            name={speakerName}
+            active
+            readSamples={voice.readAudioSamples}
+          />
+        )}
         {!turns.length && !desktopOrbMode && <AgentExperiencePanel
           gatewayReady={healthValidated}
           backend={backend}
           voiceConnectionState={voice.connectionBlocked ? 'occupied' : voice.connectionState}
+          listening={conversation.chrome === 'listening'}
+          speaking={conversation.chrome === 'speaking'}
           onExample={text => setComposerDraft({ id: crypto.randomUUID(), text })}
-          onOpenDemos={() => setShowDemos(true)}
-          onOpenStudio={view => { setStudioInitialView(view); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }}
-          onOpenLibrary={() => { setShowSettings(false); setShowDomainLibrary(true); setShowVoiceStudio(false) }}
+          onOpenCatalogue={() => { setStudioInitialView('catalogue'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }}
         />}
         {turns.map(turn => <section
           key={turn.id}
@@ -1744,7 +1803,17 @@ export default function App() {
           {turn.afterActivities.map(renderMessage)}
         </section>)}
       </div>
-
+      <ConversationAudioPanel avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples}       onAction={() => {
+        const action = capturePrimaryAction(conversation, {
+          outputActive: voice.outputActive,
+          voiceEnabled,
+          waitingForVoice,
+        })
+        if (action === 'retry') voice.retryConnection()
+        else if (action === 'interrupt') voice.interrupt()
+        else if (action === 'disable') disableVoice()
+        else enableVoice()
+      }} />
       {composerEnabled && <MultimodalComposer
         key={sessionId}
         initialDraft={sessionDrafts.current.get(sessionId)}

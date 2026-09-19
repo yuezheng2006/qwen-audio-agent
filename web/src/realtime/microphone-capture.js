@@ -8,7 +8,7 @@ export function microphoneErrorMessage(error, { native = false } = {}) {
       : '麦克风权限未获准，请在浏览器的网站权限中允许使用麦克风后重试。'
   }
   if (name === 'NotFoundError') return '未检测到麦克风，请连接输入设备后重试。'
-  if (name === 'NotReadableError') return '无法读取麦克风，请检查系统输入设备或其他应用是否占用设备。'
+  if (name === 'NotReadableError') return '无法读取麦克风。对话麦克风或其他应用可能正在占用，请先静音对话或关闭占用设备的程序。'
   return error?.message || '无法打开麦克风，请重试。'
 }
 

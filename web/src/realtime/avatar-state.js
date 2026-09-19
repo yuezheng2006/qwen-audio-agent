@@ -1,5 +1,12 @@
 export const initialAvatarState = () => ({ available: false, state: 'off' })
 
+/** LiveAvatar is wired, but Chinese lip-sync and full-duplex are unverified. Keep the entry off the conversation chrome. */
+export const LIVE_AVATAR_UI_EXPOSED = false
+
+export function showLiveAvatarEntry(avatar) {
+  return Boolean(LIVE_AVATAR_UI_EXPOSED && avatar?.available)
+}
+
 export function avatarSessionOpen(avatar) {
   return ['connecting', 'ready', 'active'].includes(avatar?.state)
 }

@@ -74,6 +74,27 @@ test('dashscope enroll posts customization and returns remoteId', async () => {
   })
 })
 
+test('dashscope rereads live api keys after configuration', async () => {
+  const state = { key: '' }
+  const p = createDashScopeCloneProvider({
+    getApiKey: () => state.key,
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ output: { voice: 'live-voice' } }),
+    }),
+  })
+  assert.equal(p.capabilities().designConfigured, false)
+  await assert.rejects(
+    () => p.enroll({ label: 'demo', sample: { kind: 'url', url: 'https://example.com/a.wav' } }),
+    /未配置 API Key/,
+  )
+  state.key = 'sk-live'
+  assert.equal(p.capabilities().designConfigured, true)
+  const enrolled = await p.enroll({ label: 'demo', sample: { kind: 'url', url: 'https://example.com/a.wav' } })
+  assert.equal(enrolled.remoteId, 'live-voice')
+})
+
 test('dashscope importId validates and echoes remoteId', async () => {
   const p = createDashScopeCloneProvider({ apiKey: 'sk-test' })
 

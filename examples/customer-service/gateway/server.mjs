@@ -11,28 +11,19 @@ loadServiceEnvironment()
 process.env.QWAUDIO_CONFIG_DIR ||= fileURLToPath(new URL('../.runtime', import.meta.url))
 process.env.QWAUDIO_DATA_DIR ||= process.env.QWAUDIO_CONFIG_DIR
 
+export function customerServiceFrontendMcpUrl({
+  origin = process.env.CS_SERVICE_ORIGIN || 'http://127.0.0.1:3110',
+} = {}) {
+  return new URL('/mcp/frontend', origin).toString()
+}
+
 // frontend-mcp.json 里的 url 写成占位符，在这里补成真实地址 ——
 // 导出的配置不该把本机端口写死，否则换环境就得改配置文件。
 //
-// 【sessionId 在进程启动时定下来，这是个已知限制】
-// 核实过 server/src/providers/mcp/frontend-mcp-client.mjs:132：MCP 客户端用的是
-// 配置里的静态 transport.headers，框架【不会】按语音会话注入参数。
-// 所以这里不带 sessionId 的话，所有通话的前台工具都会打到 service 的 default
-// 会话上 —— 而且是隐蔽的：会话隔离看起来支持，实际全串在一起。
-//
-// 座舱那样写是对的，它的 cockpitId 是「哪台车」，一台车一个固定值。
-// 客服的 sessionId 语义上是「哪通电话」，本该每通不同。
-// 真要做到那样，需要框架支持按会话注入 MCP 请求参数 —— 那是框架的事，
-// 不该在示例里用一个假的隔离层糊过去。
-//
-// 当前形态：单通话演示。多通并发时它们共享同一份客服会话状态。
+// sessionId 由框架按语音会话注入（frontend-mcp.json 的 sessionBinding.query），
+// 这里只给 MCP 端点本身。通话身份不能烘进进程级 URL，否则多通并发会串号。
 if (!process.env.CS_FRONTEND_MCP_URL) {
-  const url = new URL(
-    '/mcp/frontend',
-    process.env.CS_SERVICE_ORIGIN || 'http://127.0.0.1:3110',
-  )
-  url.searchParams.set('sessionId', process.env.CS_SESSION_ID || 'default')
-  process.env.CS_FRONTEND_MCP_URL = url.toString()
+  process.env.CS_FRONTEND_MCP_URL = customerServiceFrontendMcpUrl()
 }
 process.env.QWEN_AUDIO_FRONTEND_PROFILE ||= fileURLToPath(
   new URL('./frontend-profile.json', import.meta.url),

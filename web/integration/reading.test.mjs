@@ -53,6 +53,9 @@ test(
       writes.push(r.request().postDataJSON());
       return r.fulfill({ json: { ok: true } });
     });
+    await p.route("**/api/content/chapter/**", (r) =>
+      r.fulfill({ json: { id: "chapter-1", title: "第一章", text: "中文长文草稿", audio: { ready: false } } }),
+    );
     await openStudio(p, fixture.url);
     await openStudioView(p, "有声读物");
     await p.getByRole("button", { name: "导入第一本书", exact: true }).waitFor();
@@ -137,6 +140,7 @@ test('studio reading: native playback selects Web Audio and stops without comple
   wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40)
   await p.route('**/api/content/speak', r => r.fulfill({ contentType: 'audio/wav', body: wav }))
   await p.route('**/api/content/progress', r => { writes++; return r.fulfill({ json: { ok: true } }) })
+  await p.route('**/api/content/chapter/**', r => r.fulfill({ json: { id: 'native-chapter', title: '第一章', text: '正文', audio: { ready: false } } }))
   await openStudio(p, fixture.url)
   await openStudioView(p, '有声读物')
   await p.getByRole('button', { name: '打开', exact: true }).click()

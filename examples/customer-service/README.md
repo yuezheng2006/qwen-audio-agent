@@ -343,7 +343,7 @@ the task again, so step 6 (`respond_agent_input` actually cancelling the order)
 
 Three confounders found while investigating, all noted in the probe:
 
-- `sessionId` must match the one baked in at gateway startup. See below.
+- `sessionId` must match the voice session (workbench URL, WebSocket, and MCP).
 - Conversation history is restored from `.runtime/`
   (`conversation_history.restored` in the log), after which the model considers
   the order already being handled and stops resubmitting.
@@ -351,20 +351,23 @@ Three confounders found while investigating, all noted in the probe:
   `transcript.final` arrives; model speech goes out as `audio.delta`. So what it
   said is invisible; only `task.*` events reveal whether it called a tool.
 
-## Known limitation: sessionId is fixed at process start
+## Session isolation: sessionId is the call
 
-`server/src/providers/mcp/frontend-mcp-client.mjs:132` uses the static
-`transport.headers` from configuration; the framework does not inject
-per-session parameters into MCP requests. So `gateway/server.mjs` bakes
-`sessionId` into `CS_FRONTEND_MCP_URL`.
+Frontend MCP is configured with `sessionBinding.query = sessionId`. The Gateway
+appends the current voice session id to `/mcp/frontend?sessionId=`; the backend
+A2A agent receives the same id as `contextId` and uses `/mcp/backend?sessionId=`.
 
-The cockpit does this correctly — its `cockpitId` means "which car", one fixed
-value per vehicle. A customer-service `sessionId` means "which call" and should
-differ every time. Doing that properly needs framework support for per-session
-injection; papering over it with a fake isolation layer in an example would be
-worse.
+The cockpit's `cockpitId` means "which car" — one fixed value per vehicle, fine
+as a process-level setting. A customer-service `sessionId` means "which call"
+and should differ every time. The framework now injects it per session; the
+example no longer bakes call identity into a process-wide URL.
 
-**This is a single-call demo.** Concurrent calls share one service session.
+The workbench selects a call with `?sessionId=`. Open another call at
+`http://127.0.0.1:4620/?sessionId=call-2`.
+
+"Switch customer" still rebinds the database inside the same call: conversation
+history lives in the Gateway `.runtime/sessions/<sessionId>/` and there is no
+clear API.
 
 ## Policy retrieval
 

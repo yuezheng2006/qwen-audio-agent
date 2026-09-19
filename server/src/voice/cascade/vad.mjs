@@ -3,21 +3,24 @@ import { pcm16DurationMs, pcm16Rms } from './pcm.mjs'
 // Energy-based VAD over PCM16 input frames. Emits speech boundaries the
 // cascade session translates into Realtime input_audio_buffer events.
 //
-// maxSpeechMs guards against endless monologues: without it a user who never
-// pauses keeps the turn open forever and the assistant never responds.
+// Hysteresis keeps whispered syllables from looking like silence, and a
+// longer hangover waits through Chinese mid-sentence pauses. maxSpeechMs
+// still guards against endless monologues.
 export class EnergyVad {
   constructor({
     sampleRate = 16000,
-    // Defaults match resolveCascadeConfig：近场优先，远场弱拾音忽略。
-    threshold = 0.04,
-    minSpeechMs = 320,
-    silenceMs = 650,
+    // Whisper-capable near-field start; hang is lower so quiet tails stay in-turn.
+    threshold = 0.012,
+    hangThreshold = 0,
+    minSpeechMs = 180,
+    silenceMs = 1100,
     maxSpeechMs = 12000,
     onSpeechStart,
     onSpeechEnd,
   } = {}) {
     this.sampleRate = sampleRate
     this.threshold = threshold
+    this.hangThreshold = hangThreshold > 0 ? hangThreshold : threshold * 0.45
     this.minSpeechMs = minSpeechMs
     this.silenceMs = silenceMs
     this.maxSpeechMs = maxSpeechMs
@@ -35,7 +38,8 @@ export class EnergyVad {
 
   push(buffer) {
     const frameMs = pcm16DurationMs(buffer, this.sampleRate)
-    const voiced = pcm16Rms(buffer) >= this.threshold
+    const rms = pcm16Rms(buffer)
+    const voiced = rms >= (this.speaking ? this.hangThreshold : this.threshold)
     if (!this.speaking) {
       if (voiced) {
         this.voicedMs += frameMs

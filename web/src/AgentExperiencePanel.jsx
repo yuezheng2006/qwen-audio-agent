@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { AGENT_EXAMPLES, agentExperienceStatus } from './agent-experience.js'
-import { CAPABILITY_ENTRIES } from './conversation-capability.js'
+import * as Dialog from '@radix-ui/react-dialog'
+import { AGENT_EXAMPLES, CONVERSATION_LIMITS, agentExperienceStatus } from './agent-experience.js'
 import MemoryControlPanel from './MemoryControlPanel.jsx'
 import './agent-experience.css'
 
@@ -8,61 +8,65 @@ export default function AgentExperiencePanel({
   gatewayReady,
   backend,
   voiceConnectionState,
+  listening = false,
+  speaking = false,
   onExample,
-  onOpenStudio,
-  onOpenLibrary,
-  onOpenDemos,
+  onOpenCatalogue,
 }) {
   const status = agentExperienceStatus({ gatewayReady, backend, voiceConnectionState })
+  const [guideOpen, setGuideOpen] = useState(false)
   const [memoryOpen, setMemoryOpen] = useState(false)
-  const openEntry = entry => {
-    if (entry.view === 'memory') {
-      setMemoryOpen(value => !value)
-      return
-    }
-    if (entry.view === 'library') {
-      onOpenLibrary?.()
-      return
-    }
-    onOpenStudio?.(entry.view)
+  const fillExample = text => {
+    onExample?.(text)
+    setGuideOpen(false)
   }
   return <section className="agent-experience" aria-label="聆界双 Agent 工作空间">
-    <div className="agent-experience-examples" role="region" aria-label="对话示例">
-      {AGENT_EXAMPLES.map(example => (
-        <button className="ui-structural-button" key={example.id} type="button" onClick={() => onExample(example.text)}>
-          {example.title}
-        </button>
-      ))}
-    </div>
-    {onOpenDemos && <button type="button" className="voice-text-btn agent-demo-link" onClick={onOpenDemos}>样本与演示</button>}
-    <nav className="agent-experience-links" aria-label="能力入口">
-      {CAPABILITY_ENTRIES.map(entry => (
-        <button
-          key={entry.id}
-          type="button"
-          aria-expanded={entry.view === 'memory' ? memoryOpen : undefined}
-          onClick={() => openEntry(entry)}
-        >
-          {entry.label}
-        </button>
-      ))}
-    </nav>
-    <details className="agent-connection-details">
-      <summary>连接与能力</summary>
-      <div className="agent-experience-lines">
-        <div className="agent-experience-line">
-          <div><b>语音 Agent</b><span>{status.voice}</span></div>
-        </div>
-        <div className="agent-experience-line">
-          <div><b>本地 AI Agent</b><span>{status.agent}</span></div>
-        </div>
-      </div>
-    </details>
-    <p className="agent-experience-limits">打断可用不等于已验收全双工。口头「记住了」以记忆列表为准。供应商可能留存音频。</p>
-    {memoryOpen && (
-      <div className="agent-experience-memory" aria-label="已保存的记忆">
-        <MemoryControlPanel compact active={memoryOpen} />
-      </div>
+    {!speaking && (
+      <p className="conversation-live-placeholder">{listening ? '正在听你说' : '点按麦克风开始说话'}</p>
     )}
+    <Dialog.Root open={guideOpen} onOpenChange={open => { setGuideOpen(open); if (!open) setMemoryOpen(false) }}>
+      <Dialog.Trigger className="ui-structural-button agent-experience-guide">说明</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="conversation-settings-overlay" />
+        <Dialog.Content className="conversation-settings-panel agent-guide-panel" onCloseAutoFocus={event => event.preventDefault()}>
+          <div className="conversation-settings-heading">
+            <Dialog.Title>对话说明</Dialog.Title>
+            <Dialog.Description className="conversation-settings-sr">连接状态、示例与使用边界</Dialog.Description>
+            <Dialog.Close aria-label="关闭对话说明">×</Dialog.Close>
+          </div>
+          <section className="header-settings-section">
+            <label>连接</label>
+            <div className="agent-experience-lines">
+              <div className="agent-experience-line">
+                <div><b>语音 Agent</b><span>{status.voice}</span></div>
+              </div>
+              <div className="agent-experience-line">
+                <div><b>本地 AI Agent</b><span>{status.agent}</span></div>
+              </div>
+            </div>
+          </section>
+          <section className="header-settings-section">
+            <label>试试这些</label>
+            <div className="agent-experience-examples" role="region" aria-label="对话示例">
+              {AGENT_EXAMPLES.map(example => (
+                <button className="ui-structural-button" key={example.id} type="button" onClick={() => fillExample(example.text)}>
+                  {example.title}
+                </button>
+              ))}
+            </div>
+          </section>
+          <p className="agent-experience-limits">{CONVERSATION_LIMITS}</p>
+          <div className="agent-guide-actions">
+            <button type="button" aria-expanded={memoryOpen} onClick={() => setMemoryOpen(value => !value)}>查看记忆</button>
+            {onOpenCatalogue && <button type="button" onClick={() => { setGuideOpen(false); onOpenCatalogue() }}>模型与配置</button>}
+          </div>
+          {memoryOpen && (
+            <div className="agent-experience-memory" aria-label="已保存的记忆">
+              <MemoryControlPanel compact active={memoryOpen} />
+            </div>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   </section>
 }

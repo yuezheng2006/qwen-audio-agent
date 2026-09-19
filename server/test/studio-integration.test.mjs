@@ -160,6 +160,16 @@ test('reading HTTP imports chapters speaks stored text and persists owner scoped
   assert.equal(audio.status, 200)
   assert.equal(audio.data.toString('ascii', 0, 4), 'RIFF')
   assert.ok(state.spoken.some(item => item.text.includes('春天来了')))
+  const beforeCache = state.spoken.length
+  const cached = await request('/api/content/speak', { content_id: id })
+  assert.equal(cached.status, 200)
+  assert.equal(state.spoken.length, beforeCache)
+  const listed = (await request('/api/content/books', undefined, 'GET')).data.books[0]
+  assert.equal(listed.generatedCount, 1)
+  assert.equal(listed.chapters[0].audio.ready, true)
+  const zip = await request('/api/content/export', { slug: listed.slug, format: 'zip' })
+  assert.equal(zip.status, 200)
+  assert.equal(zip.data.toString('ascii', 0, 2), 'PK')
   assert.equal((await request('/api/content/progress', { contentId: id, index: 1, total: 2 }, 'PUT')).status, 200)
   assert.equal(createReaderProgressStore({ filePath: progressPath }).get('owner-a', id).index, 1)
   assert.equal((await request(`/api/content/progress?contentId=${id}`, undefined, 'GET', 'owner-b')).data.cursor, null)

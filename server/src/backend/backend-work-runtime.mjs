@@ -20,12 +20,14 @@ export class BackendWorkRuntime {
 
   run(input, options = {}) {
     const taskId = clean(options.taskId)
+    const sessionId = clean(options.sessionId)
     const work = {
       id: taskId,
       ownerId: clean(options.ownerId),
       instruction: input?.instruction,
       objective: input?.objective,
       inputParts: input?.inputParts || [],
+      ...(sessionId ? { sessionId } : {}),
       ...(options.continuity === 'isolated' ? { continuity: 'isolated' } : {}),
     }
     work.instruction = backendInstructionFromWork(work)

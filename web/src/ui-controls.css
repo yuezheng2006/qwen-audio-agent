@@ -2,7 +2,7 @@
  * Explicit structural exclusions retain their own geometry and visual treatment.
  * :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) scopes this migration above legacy page selectors without forced declarations.
  */
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .composer-attach, .composer-send, .studio-history-heading, [role="tab"], [role="option"], [role="switch"])),
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .header-settings-quiet, .composer-attach, .composer-send, .studio-history-heading, .studio-history-action, .studio-history-tabs .ui-toggle-item, [role="tab"], [role="option"], [role="switch"])),
 :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-button {
   box-sizing: border-box;
   display: inline-flex;
@@ -57,7 +57,7 @@
   border-color: var(--color-danger);
   background: var(--color-danger-muted);
 }
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .composer-attach, .composer-send, .studio-history-heading, [role="tab"], [role="option"], [role="switch"])):hover:not(:disabled):not([aria-disabled="true"]),
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .header-settings-quiet, .composer-attach, .composer-send, .studio-history-heading, .studio-history-action, .studio-history-tabs .ui-toggle-item, [role="tab"], [role="option"], [role="switch"])):hover:not(:disabled):not([aria-disabled="true"]),
 :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-control-hover);
   border-color: var(--color-accent);
@@ -66,7 +66,7 @@
   background: var(--color-primary-hover);
   color: var(--color-primary-ink);
 }
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, .ui-button):active:not(:disabled):not([aria-disabled="true"]):not(.ui-structural-button) {
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, .ui-button):active:not(:disabled):not([aria-disabled="true"]):not(.ui-structural-button):not([role="option"]):not(.studio-history-action):not(.audio-ui-play) {
   background: var(--color-control-active);
   border-color: var(--color-focus-ring);
 }
@@ -89,6 +89,10 @@
   font-size: var(--control-font-size);
   line-height: var(--control-line-height);
   box-shadow: none;
+}
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) select {
+  appearance: none;
+  padding-inline-end: calc(var(--control-padding-inline) + var(--icon-size-sm));
 }
 :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) textarea:not(.ui-control--composer) {
   height: auto;
@@ -143,7 +147,7 @@
 :is(#root, [role="dialog"], [role="alertdialog"]) .multimodal-composer :is(textarea, .composer-attach, .composer-send):focus-visible {
   outline: none;
 }
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:is([aria-pressed="true"], [data-state="checked"], [data-state="on"], .active):not(.ui-structural-button, .rail-item) {
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:is([aria-pressed="true"], [data-state="checked"], [data-state="on"], .active):not(.ui-structural-button, .rail-item, .audio-ui-play, .studio-history-action, .studio-history-tabs .ui-toggle-item) {
   background: var(--color-accent-muted);
   border-color: var(--color-accent);
   color: var(--color-text-primary);

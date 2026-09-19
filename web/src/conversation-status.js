@@ -48,6 +48,9 @@ export function conversationStatus({
   blocked,
   inputHearing = false,
 } = {}) {
+  if (connectionState === 'hidden') {
+    return status('idle', { action: '开始说话' })
+  }
   if (blocked === 'client_occupied') {
     return status('occupied', {
       label: '语音被占用',
@@ -100,6 +103,57 @@ export function conversationStatus({
     return status('listening', { action: '结束聆听', live: Boolean(inputReady) })
   }
   return status('muted', { action: '开始说话' })
+}
+
+const CHIP_LABELS = Object.freeze({
+  idle: '待命',
+  muted: '待命',
+  listening: '聆听',
+  thinking: '思考',
+  speaking: '播报',
+})
+
+const CAPTURE_HINTS = Object.freeze({
+  listening: '正在听',
+  thinking: '思考中',
+  speaking: '正在说',
+  connecting: '连接中',
+  occupied: '被占用',
+  error: '点按重连',
+})
+
+export function sessionChip(status = {}) {
+  const phase = status.phase
+  if (phase === 'error' || phase === 'occupied') {
+    return { label: status.label || '连接异常', tone: 'error' }
+  }
+  if (phase === 'connecting') return { label: '连接中', tone: 'wait' }
+  const chrome = status.chrome || 'idle'
+  return { label: CHIP_LABELS[chrome] || '待命', tone: chrome }
+}
+
+export function captureHint(status = {}) {
+  const phase = status.phase
+  if (CAPTURE_HINTS[phase]) return CAPTURE_HINTS[phase]
+  return CAPTURE_HINTS[status.chrome] || '点按开始'
+}
+
+export function capturePrimaryAction(status = {}, {
+  outputActive = false,
+  voiceEnabled = false,
+  waitingForVoice = false,
+} = {}) {
+  if (status.retry) return 'retry'
+  if (outputActive || status.phase === 'speaking' || status.chrome === 'speaking') return 'interrupt'
+  if (voiceEnabled || waitingForVoice) return 'disable'
+  return 'enable'
+}
+
+export function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor(Number(ms) / 1000) || 0)
+  const minutes = String(Math.floor(total / 60)).padStart(2, '0')
+  const seconds = String(total % 60).padStart(2, '0')
+  return `${minutes}:${seconds}`
 }
 
 export function waveformBars(samples, count = 48) {

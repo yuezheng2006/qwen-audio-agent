@@ -292,17 +292,22 @@ export function resolveCascadeConfig(env = process.env) {
     vad: {
       threshold: numberSetting(
         env.CASCADE_VAD_THRESHOLD,
-        0.04,
+        0.012,
         { min: 0.001, max: 0.5 },
+      ),
+      hangThreshold: numberSetting(
+        env.CASCADE_VAD_HANG_THRESHOLD,
+        0,
+        { min: 0, max: 0.5 },
       ),
       minSpeechMs: numberSetting(
         env.CASCADE_VAD_MIN_SPEECH_MS,
-        320,
+        180,
         { min: 40, max: 2000 },
       ),
       silenceMs: numberSetting(
         env.CASCADE_VAD_SILENCE_MS,
-        650,
+        1100,
         { min: 200, max: 5000 },
       ),
       maxSpeechMs: numberSetting(

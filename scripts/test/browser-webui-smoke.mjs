@@ -382,10 +382,15 @@ async function finishPage(page, diagnostics) {
   await page.close()
 }
 
+async function enterConversation(page) {
+  await page.getByRole('button', { name: '对话', exact: true }).click()
+  await page.getByRole('button', { name: '开启麦克风', exact: true }).waitFor({ state: 'visible' })
+}
+
 async function testHappyPath(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=happy', diagnostics)
+  await enterConversation(page)
   const enable = page.getByRole('button', { name: '开启麦克风', exact: true })
-  await enable.waitFor({ state: 'visible' })
   await enable.click()
   await page.getByRole('button', { name: '麦克风静音', exact: true })
     .waitFor({ state: 'visible' })
@@ -407,6 +412,7 @@ async function testHappyPath(context, diagnostics) {
 
 async function testReconnectInterruptsPlayback(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=reconnect', diagnostics)
+  await enterConversation(page)
   await page.getByRole('button', { name: '开启麦克风', exact: true }).click()
   await page.getByRole('button', { name: '麦克风静音', exact: true })
     .waitFor({ state: 'visible' })
@@ -441,6 +447,7 @@ async function testReconnectInterruptsPlayback(context, diagnostics) {
 
 async function testEndedTrackIsReacquired(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=track-ended', diagnostics)
+  await enterConversation(page)
   await page.getByRole('button', { name: '开启麦克风', exact: true }).click()
   await page.getByRole('button', { name: '麦克风静音', exact: true })
     .waitFor({ state: 'visible' })
@@ -454,6 +461,7 @@ async function testEndedTrackIsReacquired(context, diagnostics) {
 
 async function testPermissionDenied(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=deny-microphone', diagnostics)
+  await enterConversation(page)
   await page.getByRole('button', { name: '开启麦克风', exact: true }).click()
   await page.getByText('麦克风权限未开启，请在系统设置中允许后重试', { exact: true })
     .waitFor({ state: 'visible' })
@@ -464,6 +472,7 @@ async function testPermissionDenied(context, diagnostics) {
 
 async function testNativeAudioWorklet(context, diagnostics, pageBaseUrl) {
   const page = await preparePage(context, '?browser-smoke=real-audio', diagnostics, pageBaseUrl)
+  await enterConversation(page)
   await page.getByRole('button', { name: '开启麦克风', exact: true }).click()
   await page.getByRole('button', { name: '麦克风静音', exact: true })
     .waitFor({ state: 'visible' })

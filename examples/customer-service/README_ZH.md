@@ -306,24 +306,27 @@ task.input.requested  workState=auth_required  inputKind=authorization
 
 三条排查中确认的干扰因素，都写进了探针的注释：
 
-- `sessionId` 必须与网关启动时那个一致。原因见下一节。
+- `sessionId` 必须与语音会话一致（工作台 URL、WebSocket、MCP 都用同一个）。
 - `.runtime/` 里的对话历史会被恢复（日志里的 `conversation_history.restored`），
   模型看到「这单已经在办」就不再提交。
 - **助手侧的 transcript 不回传** —— 只有 `role=user` 的 `transcript.final`，
   模型的语音输出走 `audio.delta`。所以看不到它说了什么，
   只能靠 `task.*` 事件判断它有没有调工具。
 
-## 一个已知限制：sessionId 在进程启动时定下来
+## 会话隔离：sessionId 就是这通电话
 
-`server/src/providers/mcp/frontend-mcp-client.mjs:132` 用的是配置里的静态
-`transport.headers`，框架不会按语音会话注入 MCP 请求参数。
-所以 `gateway/server.mjs` 把 `sessionId` 烘进了 `CS_FRONTEND_MCP_URL`。
+前台 MCP 配置了 `sessionBinding.query = sessionId`。Gateway 会把当前语音会话
+的 id 接到 `/mcp/frontend?sessionId=` 上；后台 A2A 把同一个 id 作为
+`contextId` 交给客服 Agent，再打到 `/mcp/backend?sessionId=`。
 
-座舱那样写是对的 —— 它的 `cockpitId` 是「哪台车」，一台车一个固定值。
-客服的 `sessionId` 语义上是「哪通电话」，本该每通不同。要做到那样需要框架支持
-按会话注入，那是框架的事，不该在示例里加一个假的隔离层糊过去。
+座舱的 `cockpitId` 是「哪台车」，一台车一个固定值，写进进程环境即可。
+客服的 `sessionId` 语义上是「哪通电话」，每通都应不同 —— 框架现在按会话注入，
+示例不再把通话身份烘进进程级 URL。
 
-**当前形态是单通话演示。** 多通并发会共享同一份客服会话状态。
+工作台用 `?sessionId=` 选通话。另开一通：`http://127.0.0.1:4620/?sessionId=call-2`。
+
+「换一位客户」仍然是同一通话里重绑数据库：对话历史在网关
+`.runtime/sessions/<sessionId>/` 里，网关没有清空接口。
 
 ## 客服细则的检索
 

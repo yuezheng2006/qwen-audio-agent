@@ -10,7 +10,7 @@ test('microphone errors distinguish native permission, browser permission and de
   assert.match(microphoneErrorMessage({ name: 'NotAllowedError', message: 'Permission denied' }, { native: true }), /系统设置.*Lingora/)
   assert.match(microphoneErrorMessage({ name: 'NotAllowedError' }), /浏览器/)
   assert.match(microphoneErrorMessage({ name: 'NotFoundError' }), /未检测到麦克风/)
-  assert.match(microphoneErrorMessage({ name: 'NotReadableError' }), /输入设备/)
+  assert.match(microphoneErrorMessage({ name: 'NotReadableError' }), /占用/)
   assert.equal(microphoneErrorMessage(new Error('具体错误')), '具体错误')
 })
 

@@ -39,6 +39,10 @@
         "test": "studio overview: core capabilities stay reachable through missing and failed readiness checks"
       },
       {
+        "file": "web/integration/live-translate.test.mjs",
+        "test": "studio live translate: setup card switches modes and keeps start in view"
+      },
+      {
         "file": "web/integration/studio-workflows.test.mjs",
         "test": "studio workflows: five creation pages keep their primary controls reachable on short narrow screens"
       }
@@ -105,7 +109,7 @@
       },
       {
         "file": "web/test/agent-experience.test.mjs",
-        "test": "agent examples contain editable prompts covering conversation files memory and knowledge"
+        "test": "agent examples contain editable prompts covering conversation files memory knowledge and service workflow"
       },
       {
         "file": "web/test/memory-control.test.mjs",
@@ -154,7 +158,7 @@
       },
       {
         "file": "test/gateway-client-sdk.test.mjs",
-        "test": "reference Client preserves occupied denial and retries only after explicit restart"
+        "test": "reference Client reports an occupied lease without retrying"
       },
       {
         "file": "web/test/conversation-status.test.mjs",
@@ -262,7 +266,7 @@
     "unit": [
       {
         "file": "web/test/voice-gallery.test.mjs",
-        "test": "hidden voices stay out of every organized selector without changing source assets"
+        "test": "gallery hides celeb drafts by default"
       },
       {
         "file": "web/test/voice-gallery.test.mjs",

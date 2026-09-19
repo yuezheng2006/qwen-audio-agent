@@ -29,7 +29,7 @@ import { confirmTrackedPlaybackStart } from './playback-lifecycle.js'
 import { t } from '../i18n.js'
 import { isNativeClient, nativeGatewayOrigin } from '../desktop-bridge.js'
 import { acquireMicrophoneStream } from '../audio-devices.js'
-import { avatarSessionOpen, initialAvatarState, reduceAvatarState } from './avatar-state.js'
+import { avatarSessionOpen, initialAvatarState, LIVE_AVATAR_UI_EXPOSED, reduceAvatarState } from './avatar-state.js'
 
 const DEFAULT_INPUT_RATE = 16000
 const OUTPUT_RATE = 24000
@@ -406,6 +406,7 @@ export default function useRealtimeVoice({
   }, [])
 
   const startAvatar = useCallback(() => {
+    if (!LIVE_AVATAR_UI_EXPOSED) return
     if (!avatarRef.current.available) return
     if (sendSocketEvent({ type: GatewayClientEvent.AVATAR_START })) {
       updateAvatar({ type: GatewayServerEvent.AVATAR_STATE, state: 'connecting', reason: '' })
@@ -693,6 +694,12 @@ export default function useRealtimeVoice({
         type: GatewayServerEvent.VOICE_CONNECTION,
         state: 'hidden',
       })
+      dispatchClientState({
+        type: GatewayServerEvent.VOICE_OWNERSHIP,
+        state: 'available',
+        holder: null,
+      })
+      setConnectionBlocked('')
       setInputReady(false)
       setError('')
       setVisualError(false)

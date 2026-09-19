@@ -1,58 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  Check,
-  ChevronDown,
-  History,
-  LibraryBig,
-  Play,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Volume2,
-  X,
-} from 'lucide-react'
-import WaveformPlayer from '../audio-ui/WaveformPlayer.jsx'
 import { synthesizeNativeSpeech } from '../desktop-bridge.js'
 import { apiUrl } from '../app-paths.js'
-import { blobToDataUrl } from '../voice-recorder.js'
 import {
   friendlyVoiceName,
+  isStudioReadyProfile,
   recommendedVoiceProfiles,
   voiceServiceLabel,
 } from '../voice-gallery.js'
 import VoiceAvatar from '../VoiceAvatar.jsx'
 import {
   Button,
-  CollapsibleContent,
-  CollapsibleRoot,
-  CollapsibleTrigger,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogPortal,
-  DialogRoot,
-  DialogTitle,
   Divider,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRoot,
   DropdownMenuTrigger,
-  HistoryList,
+  Icon,
   Label,
   PopoverContent,
   PopoverRoot,
   PopoverTrigger,
   ScrollAreaRoot,
+  Select,
   ShinyText,
   SpotlightCard,
-  ToggleGroupItem,
-  ToggleGroupRoot,
   useMediaQuery,
 } from '../ui/index.js'
-
-function audioDataUrl(base64) {
-  return `data:audio/wav;base64,${base64}`
-}
+import HistoryRecords from './HistoryRecords.jsx'
+import {
+  STUDIO_OVERLAY_HISTORY_QUERY,
+  blobFromBase64,
+  createHistoryRecord,
+  dropHistoryRecord,
+  shouldRevealStudioHistory,
+  speakSourceFromHistory,
+} from './synthesis-history.js'
+import { useSynthesisHistory } from './use-synthesis-history.js'
+import {
+  TTS_SPEED_OPTIONS,
+  TTS_TONE_OPTIONS,
+  composeTtsStyle,
+  ttsStyleSelectOptions,
+} from '../../../shared/tts-style.mjs'
 
 async function readJson(response) {
   const payload = await response.json().catch(() => ({}))
@@ -60,138 +49,31 @@ async function readJson(response) {
   return payload
 }
 
-function HistoryRecords({
-  overlay,
-  open,
-  onOpenChange,
-  history,
-  historyFilter,
-  onFilterChange,
-  onDownload,
-  onToggleSaved,
-  studioOpen,
-}) {
-  const visible = history.filter(item => historyFilter !== 'saved' || item.saved)
-  const heading = (
-    <>
-      <span><History size={16} /> 生成记录{history.length ? ` · ${history.length}` : ''}</span>
-      <span className="studio-history-toggle">{open ? '收起' : '展开'}</span>
-    </>
-  )
-  const renderBody = () => (
-    <>
-      <ToggleGroupRoot
-        className="studio-history-tabs"
-        type="multiple"
-        value={[historyFilter]}
-        onValueChange={values => {
-          const next = values.find(value => value !== historyFilter) || historyFilter
-          onFilterChange(next)
-        }}
-      >
-        <ToggleGroupItem value="all">全部</ToggleGroupItem>
-        <ToggleGroupItem value="saved">已收藏</ToggleGroupItem>
-      </ToggleGroupRoot>
-      {!visible.length ? (
-        <div className="studio-history-empty">
-          {historyFilter === 'saved'
-            ? '还没有收藏，生成后可点击「收藏」保留标记。'
-            : '生成的音频会显示在这里，可试听、下载和收藏。本次打开期间保留。'}
-        </div>
-      ) : (
-        <HistoryList items={visible}>
-          {item => (
-            <>
-              <div><strong>{item.voice}</strong><small>{item.createdAt}</small></div>
-              <p>{item.text}</p>
-              <WaveformPlayer src={item.url} open={studioOpen} label="生成结果" />
-              <div className="studio-result-actions">
-                <button type="button" onClick={() => onDownload(item.url, item.id)}>下载音频</button>
-                <button
-                  type="button"
-                  aria-pressed={Boolean(item.saved)}
-                  onClick={() => onToggleSaved(item.id)}
-                >
-                  {item.saved ? '取消收藏' : '收藏'}
-                </button>
-              </div>
-            </>
-          )}
-        </HistoryList>
-      )}
-    </>
-  )
-
-  if (overlay) {
-    return (
-      <>
-        <aside className="studio-history-panel" data-state={open ? 'open' : 'closed'}>
-          <button type="button" className="studio-history-heading" onClick={() => onOpenChange(true)}>
-            {heading}
-          </button>
-          {open ? null : <div hidden>{renderBody()}</div>}
-        </aside>
-        <DialogRoot modal={false} open={open} onOpenChange={onOpenChange}>
-          <DialogPortal>
-            <DialogContent
-              className="studio-history-dialog"
-              onOpenAutoFocus={event => event.preventDefault()}
-              onCloseAutoFocus={event => event.preventDefault()}
-              onInteractOutside={event => event.preventDefault()}
-            >
-              <div className="studio-history-dialog-heading">
-                <div>
-                  <DialogTitle>生成记录{history.length ? ` · ${history.length}` : ''}</DialogTitle>
-                  <DialogDescription>本次打开期间保留，可试听、下载和收藏。</DialogDescription>
-                </div>
-                <DialogClose className="ui-button--icon" aria-label="关闭生成记录">
-                  <X size={16} />
-                </DialogClose>
-              </div>
-              {renderBody()}
-            </DialogContent>
-          </DialogPortal>
-        </DialogRoot>
-      </>
-    )
-  }
-
-  return (
-    <CollapsibleRoot
-      className="studio-history-panel"
-      open={open}
-      onOpenChange={onOpenChange}
-      data-state={open ? 'open' : 'closed'}
-    >
-      <CollapsibleTrigger className="studio-history-heading">
-        {heading}
-      </CollapsibleTrigger>
-      <CollapsibleContent forceMount hidden={!open} aria-hidden={!open}>
-        {renderBody()}
-      </CollapsibleContent>
-    </CollapsibleRoot>
-  )
-}
-
 export default function StudioWorkbench({ open, nativeEnvironment, runtime, nativeGatewayReady, preferredProfile, onOpenGallery, onOpenClone, demoDraft }) {
   const [profiles, setProfiles] = useState([])
   const [loadingProfiles, setLoadingProfiles] = useState(true)
   const [selectedProfile, setSelectedProfile] = useState(null)
   useEffect(() => {
-    if (preferredProfile && ['ready', 'confirmed'].includes(preferredProfile.status) && preferredProfile.provider === 'dashscope') setSelectedProfile(preferredProfile)
+    if (preferredProfile && isStudioReadyProfile(preferredProfile)) setSelectedProfile(preferredProfile)
   }, [preferredProfile])
   const [query, setQuery] = useState('')
   const [text, setText] = useState('')
+  const [ttsSpeed, setTtsSpeed] = useState('normal')
+  const [ttsTone, setTtsTone] = useState('default')
+  const [ttsExtra, setTtsExtra] = useState('')
   const appliedDemo = useRef(null)
   useEffect(() => {
     if (!demoDraft?.id || appliedDemo.current === demoDraft.id) return
     appliedDemo.current = demoDraft.id
     setText(current => current ? `${current}\n\n${demoDraft.text}` : demoDraft.text)
   }, [demoDraft])
-  const [history, setHistory] = useState([])
+  const { history, setHistory, historyReady } = useSynthesisHistory()
   const [historyFilter, setHistoryFilter] = useState('all')
   const [historyOpen, setHistoryOpen] = useState(false)
-  const overlayHistory = useMediaQuery('(min-width: 601px) and (max-width: 1100px)')
+  const overlayHistory = useMediaQuery(STUDIO_OVERLAY_HISTORY_QUERY)
+  useEffect(() => {
+    if (historyReady && history.length && shouldRevealStudioHistory()) setHistoryOpen(true)
+  }, [historyReady])
   useEffect(() => {
     if (!open) setHistoryOpen(false)
   }, [open])
@@ -200,15 +82,30 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
     if (!open || !workbenchRef.current) return undefined
     const element = workbenchRef.current
     const measure = () => {
+      const workspace = element.closest('.workspace-voice-studio')
       const rail = document.querySelector('.app-rail')?.getBoundingClientRect()
-      const bottom = rail && rail.top > innerHeight / 2 ? Math.min(innerHeight, rail.top) : innerHeight
-      element.style.setProperty('--studio-viewport-room', `${Math.max(240, bottom - element.getBoundingClientRect().top - 16)}px`)
+      const box = element.getBoundingClientRect()
+      const gap = Number.parseFloat(getComputedStyle(element).getPropertyValue('--layout-page-padding-block-end')) || 32
+      let bottom = visualViewport?.height || innerHeight
+      if (workspace) {
+        const area = workspace.getBoundingClientRect()
+        const pad = Number.parseFloat(getComputedStyle(workspace).paddingBottom) || 0
+        bottom = Math.min(bottom, area.bottom - pad)
+      }
+      if (rail && rail.top > innerHeight / 2) bottom = Math.min(bottom, rail.top)
+      element.style.setProperty('--studio-viewport-room', `${Math.max(240, bottom - box.top - gap)}px`)
     }
     const observer = new ResizeObserver(measure)
-    observer.observe(element.parentElement)
+    observer.observe(element)
+    if (element.parentElement) observer.observe(element.parentElement)
     window.addEventListener('resize', measure)
+    visualViewport?.addEventListener('resize', measure)
     measure()
-    return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      visualViewport?.removeEventListener('resize', measure)
+    }
   }, [open])
   const importRef = useRef(null)
   const [busy, setBusy] = useState(false)
@@ -219,7 +116,7 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
     let cancelled = false
     setLoadingProfiles(true)
     const loadProfiles = async () => {
-      if (nativeEnvironment?.localSpeech && !nativeEnvironment.services?.DASHSCOPE_API_KEY) { setLoadingProfiles(false); return }
+      if (nativeEnvironment?.localSpeech && !nativeEnvironment.services?.DASHSCOPE_API_KEY && !nativeEnvironment.services?.LISTENHUB_API_KEY) { setLoadingProfiles(false); return }
       let lastError
       for (let attempt = 0; attempt < 30 && !cancelled; attempt += 1) {
         if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 400))
@@ -229,7 +126,7 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
           const payload = await response.json()
           if (cancelled) return
           const nextProfiles = recommendedVoiceProfiles(payload.profiles || [])
-            .filter(profile => ['ready', 'confirmed'].includes(profile.status) && profile.provider === 'dashscope')
+            .filter(isStudioReadyProfile)
           setProfiles(nextProfiles)
           setLoadingProfiles(false)
           const activeId = payload.active?.voice
@@ -262,19 +159,45 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
       : runtime?.cascade?.voice ? '自定义音色' : '未选择声音'
   )
 
-  const generateAudio = async () => {
-    const draft = text.trim()
-    if (!draft || !effectiveProfile || busy) return
+  const resolveSpeakProfile = source => (
+    availableProfiles.find(profile => profile.id === source?.profileId)
+    || availableProfiles.find(profile => friendlyVoiceName(profile) === source?.voice)
+    || effectiveProfile
+  )
+
+  const applySpeakRecord = item => {
+    const source = speakSourceFromHistory(item)
+    const profile = resolveSpeakProfile(source)
+    setText(source.text)
+    if (profile) setSelectedProfile(profile)
+    return { text: source.text, profile }
+  }
+
+  const generateAudio = async (source) => {
+    const draft = String(source?.text ?? text).trim()
+    const profile = source?.profile || effectiveProfile
+    if (!draft || !profile || busy) return
     setBusy(true)
     setError('')
     try {
-      if (effectiveProfile.provider === 'macos-say') {
-        const blob = await synthesizeNativeSpeech(draft)
-        const url = await blobToDataUrl(blob)
-        setHistoryOpen(window.innerWidth > 1100)
-        setHistory(current => [{ id: crypto.randomUUID(), text: draft, voice: selectedName, url, createdAt: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }, ...current])
+      const appendRecord = (blob, id) => {
+        if (!blob) throw new Error('生成音频失败，未返回可播放的声音。')
+        const record = createHistoryRecord({
+          id,
+          kind: 'speak',
+          text: draft,
+          voice: friendlyVoiceName(profile),
+          blob,
+          profileId: profile.id,
+        })
+        setHistoryOpen(shouldRevealStudioHistory())
+        setHistory(current => [record, ...current])
+      }
+      if (profile.provider === 'macos-say') {
+        appendRecord(await synthesizeNativeSpeech(draft), crypto.randomUUID())
         return
       }
+      const style = composeTtsStyle({ speed: ttsSpeed, tone: ttsTone, extra: ttsExtra })
       const response = await fetch(apiUrl('voice/narrate'), {
         method: 'POST',
         headers: {
@@ -283,20 +206,17 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
         },
         body: JSON.stringify({
           text: draft,
-          profile_id: selectedProfile.id,
-          voice: selectedProfile.remote_voice_id,
+          profile_id: profile.id,
+          voice: profile.remote_voice_id,
+          style: {
+            speed: style.speedId,
+            tone: style.toneId,
+            extra: style.extra,
+          },
         }),
       })
       const payload = await readJson(response)
-      const url = audioDataUrl(payload.audio_base64)
-      setHistoryOpen(window.innerWidth > 1100)
-      setHistory(current => [{
-        id: `${Date.now()}-${Math.random()}`,
-        text: draft,
-        voice: selectedName,
-        url,
-        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      }, ...current])
+      appendRecord(blobFromBase64(payload.audio_base64), `${Date.now()}-${Math.random()}`)
     } catch (err) {
       setError(err?.message || '生成音频失败，请检查声音配置。')
     } finally {
@@ -320,29 +240,26 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
 
   return (
     <div className="studio-workbench" ref={workbenchRef}>
-      <aside className="studio-voices-panel">
+      <aside className="studio-voices-panel" aria-label="音色">
         <div className="studio-section-heading">
-          <div>
-            <span className="studio-eyebrow"><span className="studio-step">1</span> 选择音色</span>
-            <strong>
-              <ShinyText text={selectedName} disabled={!effectiveProfile} speed={5} />
-            </strong>
+          <Icon name="mic" size={20} />
+          <div className="studio-section-tools">
+            <Button variant="icon" className="studio-icon-button" onClick={onOpenClone} aria-label="新建音色" title="新建音色">
+              <Icon name="plus" size={18} />
+            </Button>
+            <DropdownMenuRoot>
+              <DropdownMenuTrigger className="studio-icon-button" aria-label="打开声音库">
+                <Icon name="caretDown" size={18} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onOpenGallery}><Icon name="books" size={16} /> 声音库</DropdownMenuItem>
+                <DropdownMenuItem onSelect={onOpenClone}><Icon name="plus" size={16} /> 新建音色</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuRoot>
           </div>
-          <DropdownMenuRoot>
-            <DropdownMenuTrigger className="studio-icon-button" aria-label="打开声音库">
-              <ChevronDown size={16} aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onOpenGallery}><LibraryBig size={14} /> 声音库</DropdownMenuItem>
-              <DropdownMenuItem onSelect={onOpenClone}><Plus size={14} /> 新建音色</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenuRoot>
         </div>
-        <p className="studio-voice-hint">为这次合成选择一个声音。</p>
-
-        <div className="studio-subheading"><span>可用音色</span><Button size="sm" onClick={onOpenClone}><Plus size={14} /> 新建</Button></div>
         <Label className="studio-search" htmlFor="studio-voice-search">
-          <Search size={14} aria-hidden="true" />
+          <Icon name="search" size={16} />
           <input id="studio-voice-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索音色…" aria-label="搜索可用音色" />
         </Label>
         <Divider className="studio-voice-divider" />
@@ -360,8 +277,14 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
                   onClick={() => setSelectedProfile(profile)}
                 >
                   <VoiceAvatar name={friendlyVoiceName(profile)} className="voice-avatar studio-voice-avatar" />
-                  <span className="studio-voice-copy"><strong>{friendlyVoiceName(profile)}</strong><small>{profile.provider === 'macos-say' ? '本机朗读 · 免费使用' : '我的音色 · 在线合成'}</small></span>
-                  {active && <Check className="studio-voice-selected" size={16} aria-label="已选中" />}
+                  <span className="studio-voice-copy">
+                    <strong>
+                      {active
+                        ? <ShinyText text={friendlyVoiceName(profile)} speed={5} />
+                        : friendlyVoiceName(profile)}
+                    </strong>
+                  </span>
+                  {active && <Icon name="check" className="studio-voice-selected" size={18} />}
                 </SpotlightCard>
               )
             })}
@@ -379,7 +302,28 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
       </aside>
 
       <main className="studio-editor-panel">
-        <div className="studio-editor-heading"><span><span className="studio-step">2</span> 输入文稿</span><Button variant="quiet" className="studio-quiet-button" onClick={() => importRef.current?.click()}><Plus size={14} /> 导入文稿</Button></div>
+        <div className="studio-editor-heading">
+          <Icon name="file" size={20} />
+          <div className="studio-editor-actions">
+            {open && overlayHistory ? (
+              <Button
+                variant="icon"
+                className="studio-history-trigger studio-icon-button"
+                aria-expanded={historyOpen}
+                aria-haspopup="dialog"
+                aria-label="生成记录"
+                title="生成记录"
+                onClick={() => setHistoryOpen(true)}
+              >
+                <Icon name="history" size={18} />
+                {history.length ? <small className="studio-history-count">{history.length}</small> : null}
+              </Button>
+            ) : null}
+            <Button variant="icon" className="studio-quiet-button studio-icon-button" onClick={() => importRef.current?.click()} aria-label="导入文稿" title="导入文稿">
+              <Icon name="upload" size={18} />
+            </Button>
+          </div>
+        </div>
         <input ref={importRef} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={async event => {
           const file = event.target.files?.[0]
           event.target.value = ''
@@ -395,29 +339,51 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
           aria-label="文稿"
         />
         <div className="studio-synthesis-controls">
-          <div className="studio-control-heading"><span><Volume2 size={16} /> 合成设置</span><span className="studio-selection-label">{selectedName}</span></div>
+          {error ? <p className="settings-error" role="alert">{error}</p> : <span className="studio-synthesis-spacer" />}
           <div className="studio-advanced-row">
-            <span>语言随文稿自动识别</span>
+            <div className="studio-tts-style">
+              <Select
+                aria-label="语速"
+                value={ttsSpeed}
+                onValueChange={setTtsSpeed}
+                options={ttsStyleSelectOptions(TTS_SPEED_OPTIONS)}
+              />
+              <Select
+                aria-label="语气"
+                value={ttsTone}
+                onValueChange={setTtsTone}
+                options={ttsStyleSelectOptions(TTS_TONE_OPTIONS)}
+              />
+            </div>
             <PopoverRoot>
-              <PopoverTrigger className="studio-advanced-toggle">
-                <SlidersHorizontal size={14} /> 音色信息 <ChevronDown size={14} />
+              <PopoverTrigger className="studio-advanced-toggle studio-icon-button" aria-label="更多合成选项" title="更多合成选项">
+                <Icon name="faders" size={18} />
               </PopoverTrigger>
-              <PopoverContent align="end" side="top" className="studio-voice-info">
-                {effectiveProfile ? `语音服务：${voiceServiceLabel(effectiveProfile.provider)} · 音色：${selectedName}` : '请先在左侧选择一个音色。'}
+              <PopoverContent align="end" side="top" collisionPadding={12} className="studio-tts-extra-popover">
+                <label className="studio-tts-extra">
+                  <span>补充描述</span>
+                  <input
+                    type="text"
+                    value={ttsExtra}
+                    maxLength={80}
+                    onChange={event => setTtsExtra(event.target.value)}
+                    placeholder="例如：更沙哑一点"
+                    aria-label="补充描述"
+                  />
+                </label>
               </PopoverContent>
             </PopoverRoot>
+            <small className="studio-service-caption">{effectiveProfile ? voiceServiceLabel(effectiveProfile.provider) : '未选择服务'}</small>
+            <Button
+              variant="primary"
+              className="studio-generate-button"
+              disabled={busy || !text.trim() || !effectiveProfile}
+              aria-busy={busy || undefined}
+              onClick={() => generateAudio()}
+            >
+              <Icon name="play" size={18} /> {busy ? '生成中…' : '生成音频'}
+            </Button>
           </div>
-          {(!text.trim() || !effectiveProfile) && <p className="studio-form-hint">{!effectiveProfile ? '先选择音色，再输入文稿即可生成。' : '请输入或导入需要朗读的文稿。'}</p>}
-          {error && <p className="settings-error">{error}</p>}
-          <Button
-            variant="primary"
-            className="studio-generate-button"
-            disabled={busy || !text.trim() || !effectiveProfile}
-            aria-busy={busy || undefined}
-            onClick={generateAudio}
-          >
-            <Play size={17} fill="currentColor" /> {busy ? '生成中…' : '生成音频'}
-          </Button>
         </div>
       </main>
 
@@ -430,6 +396,17 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
         onFilterChange={setHistoryFilter}
         onDownload={downloadGeneratedAudio}
         onToggleSaved={id => setHistory(current => current.map(entry => entry.id === id ? { ...entry, saved: !entry.saved } : entry))}
+        onView={item => {
+          applySpeakRecord(item)
+          if (overlayHistory) setHistoryOpen(false)
+        }}
+        onRetry={item => {
+          const next = applySpeakRecord(item)
+          if (overlayHistory) setHistoryOpen(false)
+          void generateAudio(next)
+        }}
+        onDelete={id => setHistory(current => dropHistoryRecord(current, id))}
+        busy={busy}
         studioOpen={open}
       />
     </div>

@@ -59,6 +59,24 @@ test('submits structured Gateway Work with one model-facing instruction', async 
   assert.deepEqual(result, { content: '完成', artifacts: [] })
 })
 
+test('forwards Gateway session identity to backend adapters', async () => {
+  let submitted
+  const runtime = new BackendWorkRuntime({
+    backend: backend({
+      async submit(work) {
+        submitted = work
+        return { content: '完成', artifacts: [] }
+      },
+    }),
+  })
+  await runtime.run({ objective: '取消订单' }, {
+    ownerId: 'owner-one',
+    taskId: 'task_9',
+    sessionId: 'voice-call-7',
+  })
+  assert.equal(submitted.sessionId, 'voice-call-7')
+})
+
 test('keeps model-visible input to one explicit semantic instruction', () => {
   const instruction = backendInstructionFromWork({
     id: 'task_1',

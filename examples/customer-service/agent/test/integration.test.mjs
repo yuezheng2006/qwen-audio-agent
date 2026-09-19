@@ -7,6 +7,7 @@ import {
 import { startCustomerServiceServer } from '../../service/server.mjs'
 import { CustomerService } from '../../service/service.mjs'
 import { startServiceAgentServer } from '../server.mjs'
+import { ServiceMcpTools } from '../mcp-client.mjs'
 
 // 【这组测试的目的】auth_required 这条链在 realtime 侧代码是接通的，
 // 但座舱示例用不到它（开天窗不需要客户批准），所以可能从没被真实跑过。
@@ -85,6 +86,52 @@ async function harness(t, model) {
   return { service, backend, agent }
 }
 
+test('后台 MCP 按 A2A contextId 隔离业务会话', async t => {
+  const service = new CustomerService()
+  await service.execute('verify_identity', { email: 'liming3021@example.com' },
+    { sessionId: 'call-a', surface: 'frontend' })
+  const http = await startCustomerServiceServer({ service, port: 0 })
+  t.after(() => http.close())
+  const tools = new ServiceMcpTools({ origin: http.origin })
+  t.after(() => tools.close())
+  const verified = await tools.forSession('call-a').call('identity_status', {})
+  const stranger = await tools.forSession('call-b').call('identity_status', {})
+  assert.match(verified.content, /李明/)
+  assert.match(stranger.content, /尚未核验身份/)
+})
+
+test('A2A 任务把 Gateway sessionId 带到后台 MCP', async t => {
+  const service = new CustomerService()
+  await service.execute('verify_identity', { email: 'liming3021@example.com' },
+    { sessionId: 'voice-call-7', surface: 'frontend' })
+  const http = await startCustomerServiceServer({ service, port: 0 })
+  t.after(() => http.close())
+  const agent = await startServiceAgentServer({
+    port: 0,
+    serviceOrigin: http.origin,
+    model: {
+      async complete({ messages }) {
+        const last = messages.at(-1)
+        if (last.role === 'tool') return { content: last.content }
+        return toolCall('identity_status', {})
+      },
+    },
+  })
+  t.after(() => agent.close())
+  const backend = new A2ABackendAdapter({
+    agentCardUrl: agent.agentCardUrl,
+    pollIntervalMs: 10,
+  })
+  t.after(() => backend.close())
+  const output = await backend.submit({
+    id: 'gateway-task-session',
+    ownerId: 'owner',
+    sessionId: 'voice-call-7',
+    objective: '查一下核验状态',
+  })
+  assert.match(output.content, /李明/)
+})
+
 test('后台 Agent 用完整工具面（含写库工具）', async t => {
   const { agent } = await harness(t, cancelModel())
   const names = (await agent.executor.tools.list()).map(tool => tool.name)
@@ -100,7 +147,7 @@ test('需要批准时任务挂起为 auth_required，预览进 InputRequest', as
 
   // submit 会一直等到任务结束（挂起期间它不返回），所以这里不能 await 它。
   const running = backend.submit({
-    id: 'gateway-task-auth', ownerId: 'owner',
+    id: 'gateway-task-auth', ownerId: 'owner', sessionId: 'default',
     objective: '帮客户取消订单 #W1082334，原因是不需要了',
   })
   const input = await waitingForInput
@@ -145,7 +192,7 @@ test('客户拒绝时不执行，任务照常收尾', async t => {
   const waitingForInput = pendingInput(backend, seen, t)
 
   const running = backend.submit({
-    id: 'gateway-task-decline', ownerId: 'owner',
+    id: 'gateway-task-decline', ownerId: 'owner', sessionId: 'default',
     objective: '帮客户取消订单 #W1082334，原因是不需要了',
   })
   const input = await waitingForInput
@@ -175,7 +222,8 @@ test('不需要批准的操作直接完成，不会挂起', async t => {
   const unsubscribe = backend.subscribe(event => seen.push(event))
   t.after(unsubscribe)
   const output = await backend.submit({
-    id: 'gateway-task-plain', ownerId: 'owner', objective: '客户要求转人工',
+    id: 'gateway-task-plain', ownerId: 'owner', sessionId: 'default',
+    objective: '客户要求转人工',
   })
   assert.match(output.content, /转接/)
   assert.equal(
@@ -197,7 +245,8 @@ test('工具的业务拒绝直接返回，不走批准流程', async t => {
   const unsubscribe = backend.subscribe(event => seen.push(event))
   t.after(unsubscribe)
   const output = await backend.submit({
-    id: 'gateway-task-expired', ownerId: 'owner', objective: '客户要退恒温器',
+    id: 'gateway-task-expired', ownerId: 'owner', sessionId: 'default',
+    objective: '客户要退恒温器',
   })
   assert.match(output.content, /超出退货时限/)
   assert.equal(

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AudioLines, Fingerprint, LibraryBig, Wand2 } from 'lucide-react'
+import { Icon } from './ui/icons.jsx'
 import { apiUrl } from './app-paths.js'
 import './studio-overview.css'
 
@@ -10,25 +10,22 @@ const DAILY = [
     id: 'gallery',
     view: 'gallery',
     title: '声音库',
-    description: '为对话选用默认音色。',
     action: '打开声音库',
-    icon: LibraryBig,
+    icon: 'books',
   },
   {
     id: 'design',
     view: 'design',
     title: '声音设计',
-    description: '用一句话生成新声线。',
     action: '打开声音设计',
-    icon: Wand2,
+    icon: 'wand',
   },
   {
     id: 'clone',
     view: 'clone',
     title: '声音克隆',
-    description: '用你有权使用的参考音频还原声线。',
     action: '打开声音克隆',
-    icon: Fingerprint,
+    icon: 'fingerprint',
   },
 ]
 
@@ -55,36 +52,28 @@ export default function StudioOverview({ open, onNavigate, onOpenSettings, onOpe
   return (
     <section className="studio-overview" aria-label="首页">
       <header className="overview-intro">
-        <p className="overview-kicker">聆界</p>
         <h1>首页</h1>
-        <p>从语音对话开始：听、说、打断、把任务交给助手。声音库、设计和克隆用来准备音色。文稿合成、视频配音等工具在左侧栏。</p>
-        {onOpenDemos && <button type="button" className="overview-quiet" onClick={onOpenDemos}>样本与演示</button>}
       </header>
 
       <button type="button" className="overview-hero ui-structural-button" aria-label="开始对话" onClick={() => onOpenConversation?.()}>
-        <span className="overview-card-icon"><AudioLines aria-hidden="true" /></span>
+              <span className="overview-card-icon"><Icon name="waveform" size={24} /></span>
         <span className="overview-card-content">
           <span className="overview-card-title"><strong>语音对话</strong></span>
-          <p>听、说、打断、任务交接。这是聆界的主能力。</p>
         </span>
         <span className="overview-hero-cta">开始对话</span>
       </button>
 
       <ul className="overview-daily" aria-label="准备音色">
-        {DAILY.map(entry => {
-          const Icon = entry.icon
-          return (
-            <li key={entry.id}>
-              <button type="button" className="overview-daily-row ui-structural-button" aria-label={entry.action} onClick={() => onNavigate?.(entry.view)}>
-                <span className="overview-card-icon"><Icon aria-hidden="true" /></span>
-                <span className="overview-card-content">
-                  <span className="overview-card-title"><strong>{entry.title}</strong></span>
-                  <p>{entry.description}</p>
-                </span>
-              </button>
-            </li>
-          )
-        })}
+        {DAILY.map(entry => (
+          <li key={entry.id}>
+            <button type="button" className="overview-daily-row ui-structural-button" aria-label={entry.action} onClick={() => onNavigate?.(entry.view)}>
+              <span className="overview-card-icon"><Icon name={entry.icon} size={20} /></span>
+              <span className="overview-card-content">
+                <span className="overview-card-title"><strong>{entry.title}</strong></span>
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
 
       <details className="overview-check-details">
@@ -97,6 +86,7 @@ export default function StudioOverview({ open, onNavigate, onOpenSettings, onOpe
           <div className="overview-readiness-actions">
             <button className="overview-quiet" type="button" disabled={loading} onClick={() => setRevision(value => value + 1)}>重新检查</button>
             {onOpenSettings && <button className="overview-quiet" type="button" onClick={onOpenSettings}>打开设置</button>}
+            {onOpenDemos && <button className="overview-quiet" type="button" onClick={onOpenDemos}>样本与演示</button>}
           </div>
         </div>
         {items && (

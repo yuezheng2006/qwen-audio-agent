@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { setRuntimeLanguage } from './i18n.js'
+import { Icon } from './ui/icons.jsx'
 
 const THEME_KEY = 'lingora.theme'
 const DENSITY_KEY = 'lingora.density'
@@ -76,7 +77,7 @@ export function applyStoredAppearance() {
   applyStoredFont()
 }
 
-function Choice({ value, selected, label, preview, onSelect }) {
+function Choice({ value, selected, label, icon, onSelect }) {
   return (
     <button
       type="button"
@@ -85,7 +86,7 @@ function Choice({ value, selected, label, preview, onSelect }) {
       aria-label={label}
       onClick={() => onSelect(value)}
     >
-      {preview}
+      {icon ? <Icon name={icon} size={16} /> : null}
       <span>{label}</span>
     </button>
   )
@@ -120,47 +121,24 @@ export default function AppearanceSettings({ onLanguageChange }) {
   return (
     <div className="settings-page">
       <section className="settings-card">
-        <h2>工作区</h2>
-        <p>聆界使用左侧图标栏进入各工作区。标题栏标签尚未接入。</p>
+        <h2><Icon name="moon" size={16} /> 主题</h2>
         <div className="settings-choice-row">
-          <div className="settings-choice" aria-current="true">
-            <span className="settings-choice-preview" data-kind="sidebar" aria-hidden="true"><i /><i /><i /></span>
-            <span>侧栏导航</span>
-          </div>
+          <Choice value="dark" selected={theme === 'dark'} icon="moon" label="深色" onSelect={changeTheme} />
+          <Choice value="light" selected={theme === 'light'} icon="sun" label="浅色" onSelect={changeTheme} />
         </div>
-      </section>
-      <section className="settings-card">
-        <h2>主题</h2>
-        <p>深色为产品默认。浅色走 tokens 里已有的映射。</p>
+        <h2><Icon name="rows" size={16} /> 密度</h2>
         <div className="settings-choice-row">
-          <Choice value="dark" selected={theme === 'dark'} label="深色" onSelect={changeTheme} />
-          <Choice value="light" selected={theme === 'light'} label="浅色" onSelect={changeTheme} />
+          <Choice value="compact" selected={density === 'compact'} icon="rows" label="紧凑" onSelect={changeDensity} />
+          <Choice value="comfortable" selected={density === 'comfortable'} icon="squaresFour" label="标准" onSelect={changeDensity} />
+          <Choice value="roomy" selected={density === 'roomy'} icon="stack" label="宽松" onSelect={changeDensity} />
         </div>
-      </section>
-      <section className="settings-card">
-        <h2>密度</h2>
-        <p>控件高度来自现有 density token，不另做一套尺寸。</p>
+        <h2><Icon name="textAa" size={16} /> 字体</h2>
         <div className="settings-choice-row">
-          <Choice value="compact" selected={density === 'compact'} label="紧凑" onSelect={changeDensity} />
-          <Choice value="comfortable" selected={density === 'comfortable'} label="标准" onSelect={changeDensity} />
-          <Choice value="roomy" selected={density === 'roomy'} label="宽松" onSelect={changeDensity} />
+          <Choice value="sans" selected={font === 'sans'} icon="textAa" label="系统" onSelect={changeFont} />
+          <Choice value="mono" selected={font === 'mono'} icon="code" label="等宽" onSelect={changeFont} />
         </div>
-      </section>
-      <section className="settings-card">
-        <h2>字体</h2>
-        <p>仅切换已有的系统无衬线和等宽 token。</p>
-        <div className="settings-choice-row">
-          <Choice value="sans" selected={font === 'sans'} label="系统" onSelect={changeFont} />
-          <Choice value="mono" selected={font === 'mono'} label="等宽" onSelect={changeFont} />
-        </div>
-      </section>
-      <section className="settings-card" aria-label="通用">
-        <h2>通用</h2>
         <div className="settings-row">
-          <div>
-            <strong>语言</strong>
-            <small>界面文案。语音识别语言由对话引擎单独决定。</small>
-          </div>
+          <strong><Icon name="translate" size={16} /> 语言</strong>
           <select aria-label="界面语言" value={language} onChange={event => changeLanguage(event.target.value)}>
             <option value="zh-CN">简体中文</option>
             <option value="en">English</option>

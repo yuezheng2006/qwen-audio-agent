@@ -62,7 +62,7 @@ const allowedDependencies = {
   backend: new Set(['backend', 'core', 'shared']),
   agent: new Set(['agent', 'backend', 'backend-adapter', 'core', 'shared']),
   domain: new Set(['core', 'domain', 'shared']),
-  providers: new Set(['core', 'frontend', 'providers', 'shared']),
+  providers: new Set(['core', 'frontend', 'frontend-provider', 'providers', 'shared']),
   capabilities: new Set(['capabilities', 'conversation', 'core', 'frontend', 'plugins', 'shared']),
   plugins: new Set(['capabilities', 'plugins', 'shared']),
   media: new Set(['core', 'media', 'plugins', 'shared', 'voice']),

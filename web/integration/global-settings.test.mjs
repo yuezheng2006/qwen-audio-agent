@@ -66,7 +66,7 @@ test('global settings: category switch search and agent save stay on a 3-pane sh
  await page.getByRole('button',{name:'本地 Agent',exact:true}).click();
  await page.getByText('Claude Code：未安装 · Codex：已安装',{exact:true}).waitFor();
  const directory=page.getByLabel('Agent 工作目录');await directory.fill('/tmp/draft-project');
- await page.getByLabel('本地 Agent',{exact:true}).selectOption('claude');await directory.fill('/tmp/claude-draft');await page.getByLabel('本地 Agent',{exact:true}).selectOption('codex');assert.equal(await directory.inputValue(),'/tmp/draft-project');
+ await page.getByRole('radio',{name:'不使用后台 Agent',exact:true}).click();await directory.fill('/tmp/none-draft');await page.getByRole('radio',{name:'Codex',exact:true}).click();assert.equal(await directory.inputValue(),'/tmp/draft-project');
  await page.getByRole('button',{name:'保存 Agent 设置',exact:true}).click();await page.getByRole('alert').getByText('测试保存失败',{exact:true}).waitFor();assert.equal(await directory.inputValue(),'/tmp/draft-project');
  await page.getByRole('button',{name:'对话',exact:true}).click();await page.getByRole('button',{name:'设置',exact:true}).click();assert.equal(await directory.inputValue(),'/tmp/draft-project');
  await page.evaluate(()=>window.failSave=false);const before=await page.evaluate(()=>window.settingsCalls.filter(x=>x.command==='gateway_stop').length);await page.getByRole('button',{name:'保存 Agent 设置',exact:true}).click();await page.getByText('设置已保存，重启本机服务后生效。',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.settingsCalls.filter(x=>x.command==='gateway_stop').length),before);

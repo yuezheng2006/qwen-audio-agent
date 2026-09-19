@@ -875,7 +875,8 @@ test('uses a trusted session Assistant Profile without changing core policy', ()
 
   assert.match(prompt, /<assistant_profile authority="persona_only">[\s\S]*行动派座舱伙伴/u)
   assert.doesNotMatch(prompt, /默认自然、直接、可靠/u)
-  assert.match(prompt, /与用户进行全双工语音交互的统一助手/u)
+  assert.match(prompt, /全双工语音交互/)
+  assert.doesNotMatch(prompt, /统一助手/)
   assert.match(prompt, /工具 description 和 schema 是各项能力的调用契约/u)
 })
 
@@ -894,8 +895,8 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     }],
   })
 
-  assert.match(prompt, /千问Audio/)
-  assert.match(prompt, /与用户进行全双工语音交互的统一助手/)
+  assert.match(prompt, /<!-- persona:start /)
+  assert.match(prompt, /全双工语音交互/)
   assert.match(prompt, /不要把自己描述成前台模型、后台模型/)
   assert.match(prompt, /Asia\/Shanghai/)
   assert.doesNotMatch(prompt, /2026年7月23日|session_start_local/)

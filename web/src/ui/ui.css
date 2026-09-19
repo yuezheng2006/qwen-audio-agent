@@ -135,11 +135,123 @@
   border: 0;
 }
 
+.ui-icon {
+  display: block;
+  flex-shrink: 0;
+  fill: currentColor;
+  stroke: none;
+}
+
+.ui-select {
+  display: grid;
+  min-width: 0;
+}
+
+.ui-select-trigger {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 100%;
+  padding-inline-end: var(--space-3);
+  text-align: left;
+}
+
+.ui-select-trigger .ui-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-select-trigger .ui-status {
+  margin-inline-start: auto;
+}
+
+.ui-select-chevron {
+  flex-shrink: 0;
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-tertiary);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.ui-select-trigger[data-state="open"] {
+  border-color: var(--color-accent);
+}
+
+.ui-select-trigger[data-state="open"] .ui-select-chevron {
+  transform: rotate(180deg);
+}
+
+.ui-select-menu {
+  max-width: calc(100vw - 2 * var(--layout-sheet-inset));
+  padding: var(--space-1);
+}
+
+.ui-select-menu .ui-menu-item {
+  justify-content: flex-start;
+}
+
+.ui-select-check {
+  flex-shrink: 0;
+  color: var(--color-success);
+  opacity: 0;
+}
+
+.ui-select-check[data-active="true"] {
+  opacity: 1;
+}
+
+.ui-select-item-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-raised);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ui-status[data-tone="ok"] {
+  color: var(--color-success);
+}
+
+.ui-status[data-tone="warn"] {
+  color: var(--color-warning);
+}
+
+#root select:not([hidden]),
+[role="dialog"] select,
+[role="alertdialog"] select {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-tertiary) 50%),
+    linear-gradient(135deg, var(--color-text-tertiary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) calc(50% - 1px),
+    calc(100% - 9px) calc(50% - 1px);
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-inline-end: calc(var(--control-padding-inline) + var(--icon-size-sm));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-overlay,
   .ui-dialog,
   .ui-popover,
-  .ui-menu {
+  .ui-menu,
+  .ui-select-chevron {
     animation: none;
+    transition: none;
   }
 }

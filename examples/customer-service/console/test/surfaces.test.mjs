@@ -82,6 +82,10 @@ test('生成的 frontend-mcp.json 只含建议前台的工具', () => {
   assert.equal(config.version, 1)
   // url 保留成占位符，由 .env.local 注入 —— 配置文件里不写死端口
   assert.match(config.servers['customer-service'].url, /^\$\{/)
+  assert.deepEqual(
+    config.servers['customer-service'].sessionBinding,
+    { query: 'sessionId' },
+  )
 })
 
 test('overrides 能把工具挪到前台，并生成到配置里', () => {

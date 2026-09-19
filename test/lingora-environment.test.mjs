@@ -76,6 +76,8 @@ test('desktop Agent settings persist in asset directory and reread without expos
   assert.equal(updateDesktopConfig(file, { AGENT_PROTOCOL: 'claude' }), false)
   assert.equal(updateDesktopConfig(file, { AGENT_PROTOCOL: 'codex' }), true)
   assert.equal(savedDesktopSettings(env).agent.protocol, 'codex')
+  assert.equal(updateDesktopConfig(file, { AGENT_PROTOCOL: 'kimi' }), true)
+  assert.equal(savedDesktopSettings(env).agent.protocol, 'kimi')
 })
 
 test('invalid Agent edits fail atomically and empty edits preserve saved preferences', async t => {

@@ -50,6 +50,13 @@ test('settings search filters pane-2 items by label and keywords', () => {
   assert.equal(update.length, 1)
   assert.equal(update[0].items[0].id, 'updates')
 
+  assert.equal(filterSettingsGroups('cursor')[0].items[0].id, 'agent')
+  assert.equal(filterSettingsGroups('OpenCode')[0].items[0].id, 'agent')
+  assert.equal(filterSettingsGroups('liveavatar')[0].items[0].id, 'keys')
+  assert.equal(filterSettingsGroups('openai')[0].items[0].id, 'keys')
+  assert.equal(filterSettingsGroups('minicpm')[0].items[0].id, 'keys')
+  assert.equal(filterSettingsGroups('speech-to-speech')[0].items[0].id, 'keys')
+
   const empty = filterSettingsGroups('远程工作机')
   assert.deepEqual(empty, [])
 })

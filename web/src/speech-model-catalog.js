@@ -10,14 +10,14 @@ const tts = [
   ['breeze', 'Breeze-TTS-2', '克隆、设计和指令控制候选；当前客户端按整段音频返回。'],
   ['fish', 'Fish Audio S2.1', '支持参考音色 ID 与延迟偏好配置。', 'FISH_API_KEY'],
   ['minimax', 'MiniMax Speech', '使用云端模型与音色 ID 生成语音。', 'MINIMAX_API_KEY'],
-  ['listenhub', 'ListenHub FlowTTS', '使用云端说话人 ID，可接入级联语音链路。', 'LISTENHUB_API_KEY'],
+  ['listenhub', 'ListenHub FlowTTS', '播客生成、云端说话人 ID，可接入工作室和级联语音。', 'LISTENHUB_API_KEY'],
   ['voicebox', 'Voicebox 语音服务', '连接本地语音服务；具体模型由该服务管理。'],
 ].map(([provider, name, detail, serviceKey]) => {
   const plugin = getCascadeTtsPlugin(provider)
   return { id: `tts:${provider}`, name, detail, serviceKey, category: 'tts', provider,
     local: plugin.platform.dataBoundary === 'local', integrated: true,
     model: plugin.resolveConfig({}, { sharedKey: '' }).model || (provider === 'macos-say' ? '系统音色' : '由服务选择'),
-    usage: provider === 'macos-say' || provider === 'dashscope' ? '工作室 · 文稿生成' : '实时对话 · 级联发声（需配置对应引擎）' }
+    usage: provider === 'macos-say' || provider === 'dashscope' || provider === 'listenhub' ? '工作室 · 文稿生成' : '实时对话 · 级联发声（需配置对应引擎）' }
 })
 
 const REGISTERED_MODEL_CATALOG = [
@@ -33,6 +33,28 @@ const REGISTERED_MODEL_CATALOG = [
   { id: 'asr:firered', name: 'FireRedASR', model: 'FireRedASR2-AED', category: 'asr', integrated: true, local: true, detail: '面向中文、方言和英文识别，已接入本地服务适配器。' },
   { id: 'asr:hojo', name: 'Hojo-ASR-Multi-V1', model: 'HojoAI/Hojo-ASR-Multi-V1', category: 'asr', integrated: true, local: true, detail: '多语言识别；此前调研重点关注方言、噪声与中英混说场景。' },
   { id: 'asr:qwen3', name: 'Qwen3-ASR', category: 'asr', integrated: false, local: true, detail: '官方支持多语言、中文方言与流式 / 离线推理；尚未注册客户端适配器。' },
+  {
+    id: 'realtime:minicpm-o',
+    name: 'MiniCPM-o 4.5',
+    model: 'openbmb/MiniCPM-o-4_5',
+    category: 'realtime',
+    integrated: true,
+    local: true,
+    serviceKey: 'MINICPM_O_REALTIME_URL',
+    detail: '面壁智能全双工 Realtime。先启动本机或兼容服务，再在账号与密钥填写 ws 地址。',
+    usage: '实时对话 · 本地全双工前台',
+  },
+  {
+    id: 'realtime:speech-to-speech',
+    name: 'Hugging Face Speech-to-Speech',
+    model: 'speech-to-speech',
+    category: 'realtime',
+    integrated: true,
+    local: true,
+    serviceKey: 'SPEECH_TO_SPEECH_REALTIME_URL',
+    detail: '本机 VAD、识别、语言模型和合成组成的 OpenAI Realtime 兼容服务。',
+    usage: '实时对话 · 本地全双工前台',
+  },
   ...DASHSCOPE_REALTIME_MODEL_PROFILES.map(model => ({
     id: `realtime:${model.id}`, model: model.id, name: model.label, category: 'realtime', integrated: true, serviceKey: 'DASHSCOPE_API_KEY',
     detail: model.family === 'omni' ? '音频与文本实时交互，支持工具调用；客户端暂未开放图像输入。' : '实时音频对话与工具调用，采用智能轮次检测。',

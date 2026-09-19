@@ -94,6 +94,10 @@ Each exposed tool receives a stable model-visible name:
 - Discovery and connection have a bounded timeout (8 seconds by default).
 - Each frontend MCP tool execution times out after 10 seconds by default; set the tool's `timeoutMs` to override it.
 - Remote servers require HTTPS. Loopback HTTP is allowed only without headers.
+- A Streamable HTTP server may set `sessionBinding.query` (for example
+  `sessionId`). The Gateway then opens a dedicated MCP connection per voice
+  session and appends that query parameter. Local HTTP still cannot carry
+  headers; session identity must travel in the URL.
 - A server URL may be one exact environment reference such as `${MCP_URL}`.
 - Header values may reference one exact environment variable with
   `${VARIABLE}`. A missing variable is a configuration error.

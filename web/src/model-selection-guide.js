@@ -281,8 +281,10 @@ export const MODEL_GUIDANCE = {
   'tts:dashscope': { scenarios: ['realtime', 'cascade'], realtime: '项目级联适配使用 WebSocket 接收音频块', deployment: '云端 Qwen Audio TTS；与开源 Qwen3-TTS 是不同接入路线', dialect: '要按具体模型与 voice ID 验证', limitation: '工作室一次生成与级联流式播放是不同使用入口。', evidence: code },
   'tts:fish': { scenarios: ['realtime', 'cascade'], realtime: '项目已读取 HTTP PCM 流；按句提交合成', deployment: '当前接入为云端 S2.1，需密钥与参考音色 ID', dialect: '具体方言与音色待核验', limitation: '不能用云端可用状态代表本地 Fish Speech 已安装。', evidence: code },
   'tts:minimax': { scenarios: ['realtime', 'cascade', 'longform'], realtime: '项目已接入 SSE 音频块；当前默认 speech-02-turbo', deployment: '云端 API，需密钥及 voice ID', dialect: '当前 language_boost 为 Chinese；不代表已验证所有方言', limitation: '声音质量、长文稳定性与新版本效果需要按型号试听对比。', evidence: code, source: 'https://minimax.io/audio' },
-  'tts:listenhub': { scenarios: ['cascade'], realtime: '项目先下载完整 MP3 再转 PCM；不是生成过程中的流式输出', deployment: '云端服务并依赖本地 FFmpeg', dialect: '具体方言音色待核验', limitation: '分块播放完整文件不等于流式合成。', evidence: code },
+  'tts:listenhub': { scenarios: ['cascade', 'longform'], realtime: '级联先下载完整 MP3 再转 PCM；播客走异步节目接口，不是生成过程中的流式输出', deployment: '云端 ListenHub OpenAPI，工作室可导入说话人 ID 并生成播客', dialect: '中文说话人较多；具体方言音色待核验', limitation: '分块播放完整文件不等于流式合成；播客生成按积分计费。', evidence: code, source: 'https://listenhub.ai/docs/zh/openapi' },
   'llm:minicpm5-2b': { scenarios: ['local', 'cascade', 'edge'], sizeB: 2, realtime: '本机首字延迟、持续生成速度与工具调用仍待测', deployment: '官方已提供 BF16 / GGUF / MLX 等发布变体', dialect: '文本语言模型，不直接识别或合成语音', limitation: '可评估为端侧推理脑；2B 参数不等于运行内存只有 2GB。', evidence: official, source: gh('OpenBMB/MiniCPM'), variants: [['GGUF', 'openbmb/MiniCPM5-2B-GGUF'], ['MLX', 'openbmb/MiniCPM5-2B-MLX']] },
+  'realtime:minicpm-o': { scenarios: ['realtime', 'local'], realtime: '走本机或兼容云端的 OpenAI Realtime 风格 WebSocket；全双工体验取决于用户部署的服务', deployment: '需先启动 MiniCPM-o Realtime，再在账号与密钥填写 ws 地址', dialect: '取决于所选本机模型，不承诺任意方言', limitation: '填写地址不等于服务已就绪；唇形、摄像头和延迟需单独验证。', evidence: code, source: gh('OpenBMB/MiniCPM-o-demo') },
+  'realtime:speech-to-speech': { scenarios: ['realtime', 'local'], realtime: '本机 VAD、识别、语言模型和合成组成的 OpenAI Realtime 兼容服务', deployment: '需用户自行启动 speech-to-speech，再填写 ws 地址', dialect: '取决于该服务配置的识别与合成模型', limitation: 'Gateway 不内置该服务的模型权重；未启动时对话页不能把它当作已验证全双工。', evidence: code, source: gh('huggingface/speech-to-speech') },
 }
 
 export function withModelGuidance(model) {

@@ -199,6 +199,22 @@ test('航空白名单里的每个工具都带选用规则说明', () => {
   }
 })
 
+test('前台 MCP 按会话注入 sessionId，不把通话身份写进配置 URL', () => {
+  for (const file of ['../frontend-mcp.json', '../frontend-mcp.airline.json']) {
+    const config = JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+    const server = config.servers['customer-service']
+    assert.equal(server.url, '${CS_FRONTEND_MCP_URL}')
+    assert.deepEqual(server.sessionBinding, { query: 'sessionId' })
+  }
+})
+
+test('网关默认前台 MCP URL 不含写死的 sessionId', async () => {
+  const { customerServiceFrontendMcpUrl } = await import('../server.mjs')
+  const url = new URL(customerServiceFrontendMcpUrl())
+  assert.equal(url.pathname, '/mcp/frontend')
+  assert.equal(url.searchParams.get('sessionId'), null)
+})
+
 test('航空网关会把白名单换成航空那份', async () => {
   // 核实覆盖逻辑本身：CS_DOMAIN=airline 时环境变量指向 airline 那份。
   // 【不实际启动网关】那要十秒且依赖外部服务；这里只验分支条件，

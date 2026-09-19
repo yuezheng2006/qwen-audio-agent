@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, Pause, Play, RefreshCw } from 'lucide-react'
+import { Icon } from './ui/icons.jsx'
 import { apiUrl } from './app-paths.js'
 import './voice-diagnostics.css'
 
@@ -62,12 +62,12 @@ export default function VoiceDiagnosticsPanel({ active }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice(`已导出 ${visible.length} 条诊断日志。`)
   }
   return <section className="voice-diagnostics" aria-label="语音诊断日志">
-    <div className="diagnostic-heading"><div><h2>语音链路</h2><p>查看识别、回复和声音输出卡在哪一步。</p></div><span role="status" className={error ? 'diagnostic-state error' : 'diagnostic-state'}>{error ? '连接异常' : paused ? '已暂停更新' : loading && !updatedAt ? '正在连接' : updatedAt ? '实时更新 · 每 3 秒' : '等待连接'}</span></div>
+    <div className="diagnostic-heading"><h2>语音链路</h2><span role="status" className={error ? 'diagnostic-state error' : 'diagnostic-state'}>{error ? '连接异常' : paused ? '已暂停更新' : loading && !updatedAt ? '正在连接' : updatedAt ? '实时更新' : '等待连接'}</span></div>
     <div className="diagnostic-toolbar">
       <label>级别<select aria-label="日志级别" value={level} onChange={event => setLevel(event.target.value)}><option value="all">全部级别</option>{Object.entries(LEVELS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
       <label>阶段<select aria-label="日志阶段" value={category} onChange={event => setCategory(event.target.value)}><option value="all">全部阶段</option>{Object.entries(CATEGORIES).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
       <label className="diagnostic-search">搜索<input aria-label="搜索日志" value={query} onChange={event => setQuery(event.target.value)} placeholder="事件或会话编号" /></label>
-      <div className="diagnostic-actions"><button type="button" onClick={() => { setPaused(value => !value); setLoading(false) }}>{paused ? <Play size={16} /> : <Pause size={16} />}{paused ? '继续' : '暂停'}</button><button type="button" disabled={loading && !paused} onClick={() => { setPaused(false); setRevision(value => value + 1) }}><RefreshCw size={16} />刷新</button><button type="button" disabled={!visible.length} onClick={copy}><Copy size={16} />复制</button><button type="button" disabled={!visible.length} onClick={download}><Download size={16} />导出</button></div>
+      <div className="diagnostic-actions"><button type="button" onClick={() => { setPaused(value => !value); setLoading(false) }}>{paused ? <Icon name="play" size={16} /> : <Icon name="pause" size={16} />}{paused ? '继续' : '暂停'}</button><button type="button" disabled={loading && !paused} onClick={() => { setPaused(false); setRevision(value => value + 1) }}><Icon name="refresh" size={16} />刷新</button><button type="button" disabled={!visible.length} onClick={copy}><Icon name="copy" size={16} />复制</button><button type="button" disabled={!visible.length} onClick={download}><Icon name="download" size={16} />导出</button></div>
     </div>
     {error && <p role="alert">{error} 已有日志仍保留在下方。</p>}
     {notice && <p role="status">{notice}</p>}
@@ -81,6 +81,6 @@ export default function VoiceDiagnosticsPanel({ active }) {
         <span className="diagnostic-duration">{duration(entry.durationMs)}</span>
       </article>)}
     </div>
-    <p className="diagnostic-footnote">仅显示当前用户记录；网关最多保留最近 500 条，重启后清空。导出仅含当前筛选结果；不记录录音、对话正文、文件内容或密钥。耗时起点以每条记录说明为准。</p>
+    <p className="diagnostic-footnote">最多 500 条，重启后清空。不含录音、正文或密钥。</p>
   </section>
 }

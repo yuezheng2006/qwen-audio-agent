@@ -1,6 +1,6 @@
 import {
   buildFrontendContext,
-  loadFrontendPrompt,
+  composeFrontendPrompt,
   resolveAssistantProfile,
 } from '../conversation/frontend-agent-context.mjs'
 import { FrontendToolRegistry } from './tools/frontend-tool-registry.mjs'
@@ -170,7 +170,7 @@ export const inputRequestResponseInstructions = [
 
 export function buildFrontendInstructions(agentContext = {}) {
   return [
-    loadFrontendPrompt(),
+    composeFrontendPrompt(agentContext),
     ...optionalFrontendFeatures.filter(feature => feature.entries.some(entry => (
       frontendToolRegistry.isEnabled(entry.definition.function.name, agentContext)
     ))).map(feature => feature.instructions).filter(Boolean),

@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   ALIGNMENT_VERSION,
   DEFAULT_JOIN_PAUSE_MS,
+  friendlyNarrateError,
   splitNarrationText,
   synthesizeNarration,
   trimPcm16,
@@ -15,6 +16,19 @@ test('splitNarrationText splits on sentence endings', () => {
     '这本书很有意思！',
     '你觉得呢？',
     '尾句',
+  ])
+})
+
+test('splitNarrationText does not emit punctuation-only units', () => {
+  const units = splitNarrationText(
+    '杨智轶!你这个小朋友,脑袋瓜子挺聪明!就是,就是,就是吧,有点小倔驴范啊， 不听管教!!!',
+  )
+  assert.equal(units.every(unit => /[\p{L}\p{N}]/u.test(unit)), true)
+  assert.equal(units.some(unit => /^[!?。！？]+$/u.test(unit)), false)
+  assert.deepEqual(units, [
+    '杨智轶!',
+    '你这个小朋友,脑袋瓜子挺聪明!',
+    '就是,就是,就是吧,有点小倔驴范啊， 不听管教!',
   ])
 })
 
@@ -65,6 +79,13 @@ test('synthesizeNarration builds monotonic alignment with join pauses', async ()
   assert.equal(segments[1].joinPauseAfterMs, 0)
   assert.equal(report.author, '刘震云')
   assert.equal(report.match_type, 'author')
+})
+
+test('friendlyNarrateError localizes DashScope input-text failures', () => {
+  assert.equal(
+    friendlyNarrateError({ message: 'Please ensure input text is valid.' }),
+    '通义语音无法合成这段文稿，请改写后再试。',
+  )
 })
 
 test('synthesizeNarration rejects empty text', async () => {

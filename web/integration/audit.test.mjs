@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserFixture, openStudio, openStudioView, revealStudioHistory } from "./browser-fixture.mjs";
+import { browserFixture, openStudio, openStudioView, revealStudioHistory, visibleHistoryRoot, visibleStudioHistory } from "./browser-fixture.mjs";
 
 test(
   "client layout: eleven tabs fit six widths and retain workbench and story state",
@@ -44,6 +44,7 @@ test(
       .getByRole("textbox", { name: "文稿", exact: true })
       .fill("这是需要保留的中文文稿。");
     await openStudioView(page, "故事");
+    await page.getByRole("button", { name: "编辑文稿", exact: true }).click();
     const speaker = page.getByRole("textbox", { name: "第 1 段角色" });
     await speaker.fill("");
     await speaker.pressSequentially("旁白角色");
@@ -61,13 +62,14 @@ test(
     await page.getByRole("button", { name: "生成音频", exact: true }).click();
     await revealStudioHistory(page);
     await page.getByRole("button", { name: "收藏", exact: true }).click();
-    await page.getByRole("button", { name: "已收藏", exact: true }).click();
-    assert.equal(await page.locator(".studio-history-item").count(), 1);
+    await visibleHistoryRoot(page).locator(".studio-history-tabs").getByText("已收藏", { exact: true }).click();
+    assert.equal(await visibleStudioHistory(page).count(), 1);
     await openStudioView(page, "声音库");
     await openStudioView(page, "合成");
-    assert.equal(await page.locator(".studio-history-item").count(), 1);
+    await revealStudioHistory(page);
+    assert.equal(await visibleStudioHistory(page).count(), 1);
     await page
-      .locator("#studio-panel-launchpad input[type=file]")
+      .locator(".podcast-stage > :not([hidden]) input[type=file][accept*='text/plain']")
       .setInputFiles({
         name: "文稿.txt",
         mimeType: "text/plain",
@@ -98,6 +100,7 @@ test(
         "故事",
         "有声读物",
         "转录与字幕",
+        "实时翻译",
         "歌曲创作",
         "视频配音",
         "模型与配置",

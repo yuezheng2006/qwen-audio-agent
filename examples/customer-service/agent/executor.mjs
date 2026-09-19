@@ -251,7 +251,7 @@ ${pending.preview}
       const output = await runServiceAgent({
         objective: finalObjective,
         model: this.model,
-        tools: this.tools,
+        tools: this.tools.forSession?.(contextId) || this.tools,
         signal: controller.signal,
         onToolCall: ({ name }) => {
           eventBus.publish(statusUpdate(taskId, contextId,

@@ -8,6 +8,7 @@ import {
 import { t } from '../i18n.js'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Plus } from 'lucide-react'
+import { Icon } from '../ui/icons.jsx'
 import LocalResourcesPanel, { resourceRequest } from '../LocalResourcesPanel.jsx'
 
 function filePart(file, index, sourceType = 'file') {
@@ -115,8 +116,7 @@ export default function MultimodalComposer({
   >
     {resources.length > 0 && <div className="composer-resources">{resources.map(resource => <span className="composer-resource-chip" key={resource.id}><span title={resource.path}>{resource.name} · 只读</span><button type="button" className="ui-button--icon" aria-label={`移除资源 ${resource.name}`} disabled={sending} onClick={() => setResources(current => current.filter(item => item.id !== resource.id))}>×</button></span>)}</div>}
     <Dialog.Root open={resourceOpen} onOpenChange={setResourceOpen}><Dialog.Portal><Dialog.Overlay className="resource-dialog-overlay" /><Dialog.Content className="resource-dialog resource-manager-dialog" onCloseAutoFocus={event => { event.preventDefault(); resourceTrigger.current?.focus() }}>
-      <div className="local-resource-heading"><Dialog.Title>添加对话资源</Dialog.Title><Dialog.Close className="ui-button--icon" aria-label="关闭对话资源">×</Dialog.Close></div>
-      <Dialog.Description>发送文件副本，或选择允许读取的本机资源。选择后仍需点击发送。</Dialog.Description>
+      <header className="resource-dialog-heading"><div><Dialog.Title>添加对话资源</Dialog.Title><Dialog.Description>发送文件副本，或选择允许读取的本机资源。选择后仍需点击发送。</Dialog.Description></div><Dialog.Close className="ui-button--icon" aria-label="关闭对话资源"><Icon name="close" size={16} /></Dialog.Close></header>
       <LocalResourcesPanel onSelect={resource => { setResources(current => [...current.filter(item => item.id !== resource.id), resource]); setResourceOpen(false) }} onAttachCopy={() => { setResourceOpen(false); picker.current?.click() }} />
     </Dialog.Content></Dialog.Portal></Dialog.Root>
     {attachments.length > 0 && <div className="composer-attachments">

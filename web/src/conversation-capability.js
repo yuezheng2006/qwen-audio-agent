@@ -68,7 +68,7 @@ export const CAPABILITY_ENTRIES = [
   { id: 'gallery', label: '声音库', view: 'gallery' },
   { id: 'design', label: '声音设计', view: 'design' },
   { id: 'clone', label: '声音克隆', view: 'clone' },
-  { id: 'launchpad', label: '合成', view: 'launchpad' },
+  { id: 'podcast', label: '播客', view: 'podcast' },
   { id: 'catalogue', label: '模型与配置', view: 'catalogue' },
   { id: 'library', label: '资料库', view: 'library' },
   { id: 'memory', label: '查看记忆', view: 'memory' },

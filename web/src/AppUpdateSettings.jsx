@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { WEB_APP_VERSION } from './app-version.js'
+import { Icon } from './ui/icons.jsx'
 import { checkNativeUpdate, installNativeUpdate, readNativeUpdateStatus } from './desktop-bridge.js'
 import {
   friendlyUpdateError,
@@ -40,12 +41,10 @@ export default function AppUpdateSettings({ active }) {
   return (
     <div className="settings-page">
       <section className="settings-card">
-        <h2>应用更新</h2>
-        <p>当前版本由桌面壳报告。网页预览不能安装桌面包，检查结果会如实说明通道状态。</p>
         <p role="status">{updaterStatusText(status) || WEB_APP_VERSION}</p>
         <div className="settings-actions">
           <button type="button" disabled={button.disabled} onClick={() => void run()}>
-            {button.label}
+            <Icon name="refresh" size={16} /> {button.label}
           </button>
         </div>
       </section>

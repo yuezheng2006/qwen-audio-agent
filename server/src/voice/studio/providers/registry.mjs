@@ -15,6 +15,7 @@ export function createVoiceCloneProviders(config = {}, options = {}) {
       'dashscope',
       createDashScopeCloneProvider({
         apiKey: config.dashscopeApiKey,
+        getApiKey: config.getDashscopeApiKey,
         fetchImpl,
         targetModel: config.dashscopeTargetModel,
         endpoint: config.dashscopeEndpoint,

@@ -150,19 +150,14 @@ html[data-desktop="orb"] .settings-drawer {
 .app {
   height: 100dvh;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 50% -15%, #694fd43d, transparent 35%),
-    radial-gradient(circle at 15% 70%, #12332c2c, transparent 30%),
-    #08090d;
+  background: var(--color-bg-canvas);
 }
 
 .desktop-conversation-panel {
-  border: 1px solid #ffffff18;
+  border: 1px solid var(--color-border);
   border-radius: 18px;
-  background:
-    radial-gradient(circle at 50% -15%, #694fd43d, transparent 35%),
-    #0a0b10;
-  box-shadow: inset 0 1px #ffffff12;
+  background: var(--color-bg-canvas);
+  box-shadow: var(--shadow-inset);
 }
 
 .desktop-conversation-panel header {
@@ -2090,7 +2085,7 @@ header select.frontend-provider option {
  */
 @media (min-width: 861px) {
   .app:not(.desktop-conversation-panel):not(.voice-studio-app) {
-    --app-rail-width: 176px;
+    --app-rail-width: var(--studio-rail-width);
   }
 
   .app:not(.desktop-conversation-panel):not(.voice-studio-app) header {
@@ -2172,13 +2167,10 @@ header select.frontend-provider option {
   }
 
   .rail-item svg {
-    width: 17px;
-    height: 17px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    width: var(--icon-size-xl);
+    height: var(--icon-size-xl);
+    fill: currentColor;
+    stroke: none;
   }
 
   .rail-glyph {
@@ -2425,9 +2417,10 @@ header select.frontend-provider option {
 
 /* Voice workspace is a first-class canvas, not a modal drawer. */
 .workspace-voice-studio {
-  width: min(1180px, calc(100% - 64px)) !important;
+  width: calc(100% - var(--studio-rail-width)) !important;
   max-width: none;
-  padding-top: 28px;
+  margin-left: var(--studio-rail-width);
+  padding-top: 0;
   overflow: hidden;
 }
 
@@ -2444,8 +2437,8 @@ header select.frontend-provider option {
   width: 100%;
   height: 100%;
   max-width: none;
-  padding: 0 0 28px;
-  overflow: auto;
+  padding: 0;
+  overflow: hidden;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -2470,8 +2463,8 @@ header select.frontend-provider option {
 }
 
 .workspace-voice-studio .voice-studio-body {
-  max-width: 960px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 
 @media (max-width: 860px) {
@@ -2483,8 +2476,8 @@ header select.frontend-provider option {
 
 /* VoiceStudio reference layout: dense rail + global bar + full workbench. */
 .voice-studio-app {
-  --studio-rail-width: 58px;
-  --studio-canvas: var(--color-bg-raised);
+  --studio-rail-width: 64px;
+  --studio-canvas: var(--color-bg-canvas);
   --studio-chrome: var(--color-bg-canvas);
   --studio-fg: var(--color-text-primary);
   --studio-fg-muted: var(--color-text-secondary);
@@ -2499,7 +2492,8 @@ header select.frontend-provider option {
   height: 48px;
   padding: 0 18px 0 72px;
   border-bottom-color: var(--color-border);
-  background: var(--color-bg-canvas);
+  background: var(--studio-chrome);
+  box-shadow: none;
   backdrop-filter: none;
 }
 
@@ -2522,45 +2516,46 @@ header select.frontend-provider option {
 .voice-studio-app .topbar-actions .status { font-size: 11px; }
 .voice-studio-app > .app-rail {
   position: absolute;
-  inset: 48px auto 0 0;
+  inset: var(--layout-app-header-height) auto 0 0;
   width: var(--studio-rail-width);
-  padding: 12px 9px 10px;
+  padding: var(--space-4) var(--space-3);
   border-right: 1px solid var(--color-border);
-  background: var(--color-bg-canvas);
+  background: var(--studio-chrome);
+  box-shadow: none;
 }
 .voice-studio-app .rail-kicker,
 .voice-studio-app .rail-item span:last-child,
 .voice-studio-app .rail-footer small,
 .voice-studio-app .rail-footer-copy { display: none; }
-.voice-studio-app .rail-nav { gap: 8px; }
+.voice-studio-app .rail-nav { gap: var(--layout-section-gap); }
 .voice-studio-app .rail-item {
   width: 40px;
   min-height: 40px;
   justify-content: center;
-  padding: 9px;
-  border-radius: 5px;
+  padding: 0;
+  border-radius: var(--control-radius);
   color: var(--color-text-tertiary);
 }
 .voice-studio-app .rail-item:hover,
 .voice-studio-app .rail-item.active {
   color: var(--color-accent);
-  border-color: var(--color-border-strong);
-  background: var(--color-bg-raised);
+  border-color: var(--color-accent);
+  background: var(--color-accent-muted);
 }
-.voice-studio-app .rail-item svg { width: 18px; height: 18px; }
+.voice-studio-app .rail-item svg { width: var(--icon-size-xl); height: var(--icon-size-xl); fill: currentColor; stroke: none; }
 .voice-studio-app .rail-glyph { font-size: 18px; }
 .voice-studio-app .rail-footer { justify-content: center; padding: 0; }
 
 .voice-studio-app .workspace-voice-studio {
   width: calc(100% - var(--studio-rail-width)) !important;
-  height: calc(100dvh - 48px);
+  height: calc(100dvh - var(--layout-app-header-height));
+  min-width: 0;
   min-height: 0;
+  max-width: 100%;
   margin: 0 0 0 var(--studio-rail-width);
-  padding: 0 18px 18px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  padding: 0;
+  overflow: hidden;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 .voice-studio-app .workspace-voice-studio > .voice-studio-drawer,
 .voice-studio-app .workspace-voice-studio > .voice-studio-drawer > .voice-studio-panel,
@@ -2572,24 +2567,31 @@ header select.frontend-provider option {
   box-sizing: border-box;
 }
 .voice-studio-app .workspace-voice-studio > .voice-studio-drawer > .voice-studio-panel {
-  height: auto;
-  min-height: 100%;
-  padding: 18px 0 28px;
-  overflow: visible;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
 }
 .voice-studio-app .voice-studio-header {
-  min-height: 42px;
-  margin-bottom: 18px;
-  padding: 0 0 12px;
+  min-height: var(--layout-header-min-height);
+  margin-bottom: var(--layout-header-margin-bottom);
+  padding: 0 0 var(--layout-header-padding-bottom);
   border-bottom-color: var(--color-border);
-  background: var(--color-accent-muted);
+  background: var(--color-bg-canvas);
 }
 .voice-studio-app .voice-studio-header h2 {
   color: var(--color-text-primary);
   font-size: 16px;
 }
 .voice-studio-app .voice-studio-kicker { display: none; }
-.voice-studio-app .voice-studio-tabs { margin: 0 0 18px; }
+.voice-studio-app .voice-studio-tabs-scroller {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 0 var(--layout-section-gap);
+  overflow: hidden;
+}
+.voice-studio-app .voice-studio-tabs { margin: 0; }
 .voice-studio-app .voice-studio-tabs,
 .voice-studio-app .voice-studio-tabs [role='tablist'] {
   width: 100%;
@@ -2600,6 +2602,7 @@ header select.frontend-provider option {
   border: 0;
   background: transparent;
 }
+.voice-studio-app .voice-studio-tabs-scroller::-webkit-scrollbar,
 .voice-studio-app .voice-studio-tabs::-webkit-scrollbar,
 .voice-studio-app .voice-studio-tabs [role='tablist']::-webkit-scrollbar { display: none; }
 .voice-studio-app .voice-studio-tabs [role='tab'] { color: var(--color-text-secondary); }
@@ -2615,27 +2618,8 @@ header select.frontend-provider option {
   .voice-studio-app > header { padding-left: 64px; }
 }
 
-.voice-studio-app .voice-clone-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr);
-  align-items: start;
-  gap: 14px;
-}
 .voice-studio-app .voice-clone-callout,
-.voice-studio-app .voice-tips-fold { grid-column: 1 / -1; }
-.voice-studio-app .voice-recorder,
-.voice-studio-app .voice-clone-form,
-.voice-studio-app .voice-recorded-clone-form {
-  min-width: 0;
-  margin: 0;
-  padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-bg-surface);
-}
-.voice-studio-app .voice-recorder { grid-column: 1; }
-.voice-studio-app .voice-recorded-clone-form,
-.voice-studio-app .voice-clone-form { grid-column: 2; }
+.voice-studio-app .voice-tips-fold { min-width: 0; }
 .voice-studio-app .voice-clone-callout {
   padding: 12px 14px;
   border: 1px solid var(--color-border);
@@ -2664,10 +2648,7 @@ header select.frontend-provider option {
 .voice-studio-app .voice-secondary-btn { border-radius: 6px; }
 
 @media (max-width: 780px) {
-  .voice-studio-app .voice-clone-body { grid-template-columns: 1fr; }
-  .voice-studio-app .voice-recorder,
-  .voice-studio-app .voice-recorded-clone-form,
-  .voice-studio-app .voice-clone-form { grid-column: 1; }
+  .voice-studio-app .voice-clone-body { grid-template-columns: minmax(0, 1fr); }
 }
 
 .voice-studio-app .model-catalogue { display: grid; gap: 14px; }
@@ -2830,7 +2811,7 @@ header select.frontend-provider option {
 }
 .voice-studio-app .studio-script-editor:focus { box-shadow: 0 0 0 1px var(--color-text-tertiary); }
 .voice-studio-app .studio-script-editor::placeholder { color: var(--color-text-tertiary); }
-.voice-studio-app .studio-synthesis-controls { margin-top: 50px; }
+.voice-studio-app .studio-synthesis-controls { margin-top: var(--space-3); }
 .voice-studio-app .studio-control-heading > span { display: inline-flex; align-items: center; gap: 9px; color: var(--color-text-secondary); font-size: 15px; font-weight: 650; }
 .voice-studio-app .studio-segmented-control { display: flex; gap: 2px; padding: 3px; border-radius: 22px; background: var(--color-bg-canvas); }
 .voice-studio-app .studio-segmented-control button { padding: 8px 16px; border: 0; border-radius: 18px; color: var(--color-text-tertiary); background: transparent; font-size: 12px; cursor: pointer; }
@@ -2847,7 +2828,7 @@ header select.frontend-provider option {
   font: inherit;
 }
 .voice-studio-app .studio-style-input::placeholder { color: var(--color-text-tertiary); }
-.voice-studio-app .studio-advanced-row { display: flex; align-items: center; gap: 22px; margin-top: 12px; color: var(--color-text-secondary); font-size: 12px; }
+.voice-studio-app .studio-advanced-row { display: flex; align-items: center; gap: var(--layout-cluster-gap); margin-top: var(--space-3); color: var(--color-text-secondary); font-size: 12px; }
 .voice-studio-app .studio-advanced-row label { display: inline-flex; align-items: center; gap: 8px; }
 .voice-studio-app .studio-advanced-row select { border: 0; color: var(--color-text-secondary); background: var(--color-bg-canvas); outline: 0; font: inherit; }
 .voice-studio-app .studio-steps { flex: 1; }
@@ -2857,25 +2838,25 @@ header select.frontend-provider option {
 .voice-studio-app .studio-advanced-toggle .up { transform: rotate(180deg); }
 .voice-studio-app .studio-advanced-panel { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-border); color: var(--color-text-tertiary); background: var(--color-bg-canvas); font-size: 11px; }
 .voice-studio-app .studio-generate-button {
-  display: flex;
-  width: 100%;
+  display: inline-flex;
+  width: auto;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: 52px;
-  margin-top: 17px;
+  gap: var(--layout-cluster-gap);
+  height: var(--control-height-primary);
+  margin-top: 0;
   border: 0;
-  border-radius: 6px;
-  color: var(--color-accent-ink);
-  background: var(--color-accent);
-  font-size: 16px;
-  font-weight: 650;
+  border-radius: var(--control-radius);
+  color: var(--color-primary-ink);
+  background: var(--color-primary);
+  font-size: var(--font-size-ui);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 .voice-studio-app .studio-generate-button:hover { background: var(--color-accent); }
 .voice-studio-app .studio-generate-button:disabled { opacity: .38; cursor: not-allowed; }
 .voice-studio-app .studio-history-panel { padding-left: 4px; }
-.voice-studio-app .studio-history-tabs { display: flex; gap: 7px; margin: 13px 0 70px; }
+.voice-studio-app .studio-history-tabs { display: flex; gap: var(--space-2); margin: var(--space-3) 0; }
 .voice-studio-app .studio-history-tabs button { padding: 7px 12px; border: 1px solid var(--color-border); border-radius: 3px; color: var(--color-text-secondary); background: transparent; font-size: 11px; cursor: pointer; }
 .voice-studio-app .studio-history-tabs button.active,
 .voice-studio-app .studio-history-tabs button[data-state="on"] { border-color: var(--color-border-strong); color: var(--color-accent); background: var(--color-accent-muted); }
@@ -2888,15 +2869,11 @@ header select.frontend-provider option {
 .voice-studio-app .studio-history-item p { display: -webkit-box; overflow: hidden; margin: 8px 0; color: var(--color-text-secondary); font-size: 11px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .voice-studio-app .studio-history-item audio { width: 100%; height: 28px; }
 
-@media (max-width: 1200px) {
-  .voice-studio-app .studio-workbench { grid-template-columns: 180px minmax(0, 1fr); gap: 16px; }
-  .voice-studio-app .studio-history-panel { grid-column: 1 / -1; }
-}
 @media (max-width: 700px) {
   .voice-studio-app .studio-workbench { display: block; overflow: visible; }
   .voice-studio-app .studio-voices-panel { display: block; margin-bottom: 18px; }
   .voice-studio-app .studio-script-editor { min-height: 280px; }
-  .voice-studio-app .studio-synthesis-controls { margin-top: 24px; }
+  .voice-studio-app .studio-synthesis-controls { margin-top: var(--space-3); }
   .voice-studio-app .studio-control-heading { align-items: flex-start; flex-direction: column; }
   .voice-studio-app .studio-advanced-row { flex-wrap: wrap; gap: 12px; }
 }
@@ -2928,15 +2905,15 @@ header select.frontend-provider option {
   background: var(--color-bg-surface);
 }
 .catalogue-panel-header {
-  min-height: 42px;
+  min-height: var(--control-height-lg);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 0 14px;
+  gap: var(--layout-cluster-gap);
+  padding: 0 0 var(--space-3);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-primary);
-  font-size: 12px;
+  font-size: var(--font-size-body);
 }
 .catalogue-panel-header > span { color: var(--color-text-tertiary); font-size: 10px; }
 .catalogue-status.ready { color: var(--color-success); }
@@ -3022,18 +2999,8 @@ header select.frontend-provider option {
   padding-bottom: 8px;
 }
 .voice-studio-app .voice-studio-tabs { margin-bottom: 10px; }
-.voice-studio-app .voice-clone-body {
-  gap: 10px;
-}
 .voice-studio-app .voice-clone-callout {
   padding: 9px 12px;
-}
-.voice-studio-app .voice-clone-callout p { margin-top: 3px; }
-.voice-studio-app .voice-recorder,
-.voice-studio-app .voice-recorded-clone-form,
-.voice-studio-app .voice-clone-form {
-  padding: 11px 12px;
-  border-radius: 8px;
 }
 .voice-studio-app .voice-recorder { gap: 9px; }
 .voice-studio-app .voice-recorder-heading p { margin-top: 2px; }
@@ -3045,7 +3012,7 @@ header select.frontend-provider option {
 .voice-studio-app .voice-field { gap: 5px; }
 .voice-studio-app .voice-tips-fold { padding: 7px 10px; }
 .voice-studio-app .studio-workbench {
-  min-height: calc(100dvh - 112px);
+  min-height: 0;
   min-width: 0;
   gap: 16px;
 }
@@ -3060,17 +3027,17 @@ header select.frontend-provider option {
   padding: 14px;
   line-height: 1.55;
 }
-.voice-studio-app .studio-synthesis-controls { margin-top: 18px; }
+.voice-studio-app .studio-synthesis-controls { margin-top: var(--space-3); }
 .voice-studio-app .studio-style-input {
   height: 40px;
   margin-top: 7px;
   padding-inline: 14px;
 }
-.voice-studio-app .studio-advanced-row { gap: 14px; margin-top: 8px; }
+.voice-studio-app .studio-advanced-row { gap: var(--layout-cluster-gap); margin-top: var(--space-2); }
 .voice-studio-app .studio-segmented-control button { padding: 6px 12px; }
 .voice-studio-app .studio-generate-button {
-  height: 44px;
-  margin-top: 10px;
+  height: var(--control-height-primary);
+  margin-top: 0;
 }
 .voice-studio-app .studio-history-tabs {
   gap: 5px;
@@ -3085,34 +3052,8 @@ header select.frontend-provider option {
 .voice-studio-app .studio-history-item p { margin: 5px 0; }
 .voice-studio-app .studio-history-panel { overflow: hidden; }
 
-/* Multi-speaker story workflow: compact by default, single column on narrow
-   windows so controls never sit outside the scrollable workbench. */
-.voice-studio-app .story-body { max-width: 980px; margin: 0 auto; padding: 20px 24px 28px; overflow: auto; }
-.voice-studio-app .story-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
-.voice-studio-app .story-intro h3 { margin: 3px 0 4px; color: var(--color-text-primary); font-size: 24px; }
-.voice-studio-app .story-intro p { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
-.voice-studio-app .story-segments { display: grid; gap: 8px; }
-.voice-studio-app .story-segment { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg-canvas); }
-.voice-studio-app .story-segment-index { padding-top: 7px; color: var(--color-accent); font: var(--font-weight-semibold) var(--font-size-caption)/var(--line-tight) var(--font-mono); text-align: center; }
-.voice-studio-app .story-segment-fields { min-width: 0; }
-.voice-studio-app .story-segment-meta { display: grid; grid-template-columns: minmax(100px, .5fr) minmax(140px, 1fr) 28px; gap: 7px; margin-bottom: 7px; }
-.voice-studio-app .story-segment-meta input, .voice-studio-app .story-segment-meta select, .voice-studio-app .story-segment-fields textarea { width: 100%; min-width: 0; border: 1px solid var(--color-border); border-radius: 5px; color: var(--color-text-primary); background: var(--color-bg-canvas); font: inherit; }
-.voice-studio-app .story-segment-meta input, .voice-studio-app .story-segment-meta select { height: 32px; padding: 0 9px; font-size: 12px; }
-.voice-studio-app .story-segment-fields textarea { display: block; min-height: 70px; padding: 9px; resize: vertical; font-size: 13px; line-height: 1.55; }
-.voice-studio-app .story-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
-.voice-studio-app .story-actions .studio-generate-button { flex: 1; max-width: 420px; margin-left: auto; }
-.voice-studio-app .story-result { display: grid; gap: 7px; margin-top: 18px; padding: 12px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-bg-canvas); }
-.voice-studio-app .story-result strong { color: var(--color-accent); font-size: 13px; }
-.voice-studio-app .story-result audio { width: 100%; height: 32px; }
-.voice-studio-app .story-result small { color: var(--color-text-secondary); font-size: 11px; }
-@media (max-width: 760px) {
-  .voice-studio-app .story-body { padding: 14px 12px 22px; }
-  .voice-studio-app .story-intro { align-items: flex-start; flex-direction: column; gap: 10px; }
-  .voice-studio-app .story-segment { grid-template-columns: 28px minmax(0, 1fr); gap: 6px; padding: 8px; }
-  .voice-studio-app .story-segment-meta { grid-template-columns: minmax(80px, .65fr) minmax(110px, 1fr) 28px; }
-  .voice-studio-app .story-actions { align-items: stretch; flex-direction: column; }
-  .voice-studio-app .story-actions .studio-generate-button { max-width: none; width: 100%; }
-}
+/* Story layout lives in clone-story.css so leftover canvas caps cannot clip tools. */
+.voice-studio-app .story-body { max-width: none; margin: 0; padding: 0; overflow: hidden; }
 
 /* Narrow windows keep controls inside the scrollable canvas. */
 .voice-studio-app .studio-control-heading,
@@ -3128,14 +3069,18 @@ header select.frontend-provider option {
   padding-inline: 18px;
 }
 .voice-studio-app .workspace-voice-studio > .voice-studio-drawer {
-  display: block;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  height: auto;
+  height: 100%;
+  min-height: 0;
 }
 .voice-studio-app .workspace-voice-studio > .voice-studio-drawer > .voice-studio-panel {
   width: 100%;
+  height: 100%;
   max-width: none;
   box-sizing: border-box;
+  overflow: hidden;
 }
 .voice-studio-app .voice-studio-header {
   display: flex;
@@ -3239,8 +3184,7 @@ header select.frontend-provider option {
 }
 
 /* Keep every studio section reachable as the desktop window narrows. */
-.voice-studio-app .studio-workbench { min-height: 0; align-items: start; }
-.voice-studio-app .studio-history-panel { overflow: visible; }
+.voice-studio-app .studio-workbench { min-height: 0; }
 .voice-studio-app .studio-history-tabs { flex-wrap: wrap; }
 .voice-studio-app .studio-search input,
 .voice-studio-app .voice-field,
@@ -3268,8 +3212,6 @@ header select.frontend-provider option {
   .voice-studio-app .studio-voices-panel { margin-bottom: 0; }
   .voice-studio-app .studio-script-editor { min-height: 220px; }
   .voice-studio-app .voice-studio-header-main { flex-wrap: wrap; gap: 8px; }
-  .voice-studio-app .story-segment-meta { grid-template-columns: minmax(0, 1fr) 28px; }
-  .voice-studio-app .story-segment-meta input { grid-column: 1 / -1; }
 }
 
 @media (max-width: 460px) {
@@ -3294,7 +3236,7 @@ header select.frontend-provider option {
   }
   .voice-studio-app .rail-nav { display: flex; gap: 24px; }
   .voice-studio-app .rail-footer { display: none; }
-  .voice-studio-app .workspace-voice-studio { height: calc(100dvh - 100px); }
+  .voice-studio-app .workspace-voice-studio { height: calc(100dvh - 112px); }
 }
 
 @media (min-width: 701px) {
@@ -3303,15 +3245,16 @@ header select.frontend-provider option {
 
 /* Brand chrome and workspace heading share a compact, consistent rhythm. */
 .app.voice-studio-app > header {
-  height: 60px;
-  padding: 0 20px 0 76px;
+  height: var(--layout-app-header-height);
+  padding: 0 var(--space-5);
   border-bottom: 1px solid var(--color-border);
-  background: linear-gradient(105deg, var(--color-bg-surface), var(--color-bg-canvas) 48%);
+  background: var(--color-bg-canvas);
+  box-shadow: none;
 }
-.voice-studio-app .brand { gap: 10px; }
-.voice-studio-app .brand .lingora-mark > svg { width: 34px; height: 34px; filter: none; }
-.voice-studio-app .brand-copy { gap: 3px; }
-.voice-studio-app .brand-name { display: flex; align-items: baseline; gap: 7px; color: var(--color-text-primary); font-size: 15px; line-height: 1.2; letter-spacing: .04em; }
+.voice-studio-app .brand { gap: var(--layout-icon-gap); }
+.voice-studio-app .brand .lingora-mark > svg { width: var(--control-height-sm); height: var(--control-height-sm); filter: none; }
+.voice-studio-app .brand-copy { gap: 0; }
+.voice-studio-app .brand-name { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-text-primary); font-size: var(--font-size-ui); line-height: var(--line-tight); letter-spacing: 0; }
 .voice-studio-app .brand-name em { margin: 0; color: var(--color-accent); font-size: 11px; font-weight: 500; letter-spacing: .02em; }
 .voice-studio-app .brand small { margin: 0; color: var(--color-text-secondary); font-size: 9px; line-height: 1.3; letter-spacing: .06em; }
 .voice-studio-app .topbar-meta { gap: 20px; }
@@ -3343,7 +3286,7 @@ header select.frontend-provider option {
 /* Tab audit: component dimensions must not inherit chat bubble sizing. */
 .voice-studio-app [role='tabpanel'] { min-width: 0; width: 100%; }
 .voice-studio-app [role='tabpanel'][hidden] { display: none; }
-.catalogue-panel-header { height: auto; min-height: 44px; padding-block: 10px; flex-wrap: wrap; }
+.catalogue-panel-header { height: auto; min-height: var(--control-height-lg); padding-block: 0 var(--space-3); flex-wrap: wrap; }
 .catalogue-matrix-head, .catalogue-engine-row { width: 100%; max-width: none; margin: 0; grid-template-columns: minmax(0, 1.2fr) 80px minmax(0, 2fr) 80px; }
 .catalogue-engine-row { padding-block: 14px; }
 .catalogue-engine-row > * { min-width: 0; }
@@ -3355,11 +3298,10 @@ header select.frontend-provider option {
 .catalogue-heading, .voice-gallery-heading { flex-wrap: wrap; }
 .catalogue-model-grid > .catalogue-empty { grid-column: 1 / -1; }
 .story-segment, .studio-history-item { width: 100%; max-width: none; margin: 0; }
-.voice-studio-app .studio-selection-label { font-size: 12px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .studio-form-hint { margin: 10px 0; color: var(--color-text-secondary); font-size: 12px; line-height: 1.6; }
 .studio-success { grid-column: 1 / -1; padding: 10px 12px; color: var(--color-success); background: var(--color-bg-raised); border: 1px solid var(--color-border-strong); border-radius: 6px; font-size: 12px; }
 .voice-clone-body > .settings-error { grid-column: 1 / -1; }
-.studio-result-actions { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+.studio-result-actions { display: flex; align-items: center; gap: var(--layout-cluster-gap); margin-top: var(--space-2); }
 .studio-result-actions a, .story-result a { color: var(--color-accent); font-size: 12px; text-decoration: none; }
 .studio-result-actions button { border: 1px solid var(--color-border-strong); border-radius: 4px; padding: 4px 7px; color: var(--color-accent); background: transparent; font-size: 11px; }
 .voice-studio-app :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 3px; }
@@ -3390,7 +3332,6 @@ header select.frontend-provider option {
 .voice-studio-app .voice-primary-btn { color: var(--color-accent-ink); background: var(--color-accent); border-color: var(--color-border-strong); }
 .voice-studio-app .voice-text-btn { border: 0; padding: 5px 0; color: var(--color-accent); background: transparent; font-size: 12px; }
 .voice-studio-app .voice-studio-body .catalogue-heading { margin-bottom: 8px; }
-.voice-studio-app .story-body { padding: 6px 0 20px; }
 .voice-studio-app .media-dropzone { border-radius: 8px; background: var(--color-bg-surface); border-color: var(--color-border-strong); }
 .voice-studio-app .catalogue-heading p { margin: 0; }
 .voice-studio-app .voice-source-switch { flex-wrap: wrap; }
@@ -3399,9 +3340,7 @@ header select.frontend-provider option {
 .catalogue-engine-row code, .catalogue-model-card code { font-size: 12px; }
 .catalogue-badge, .catalogue-role { font-size: 11px; }
 .catalogue-model-card strong { font-size: 13px; }
-.clone-shared-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; grid-column: 1 / -1; }
 .voice-studio-app .voice-import-form { grid-column: 1 / -1; }
-@media (max-width: 600px) { .clone-shared-settings { grid-template-columns: minmax(0, 1fr); } }
 .voice-studio-app .voice-icon-btn { display: inline-grid; place-items: center; flex: 0 0 auto; padding: 0; border: 1px solid var(--color-border); color: var(--color-accent); text-decoration: none; }
 .voice-studio-app .voice-icon-btn:disabled { opacity: .4; }
 .environment-panel { display: grid; gap: 16px; }
@@ -3410,8 +3349,8 @@ header select.frontend-provider option {
 .environment-check strong { display: block; color: var(--color-text-primary); font-size: 13px; }
 .environment-check small { display: block; margin-top: 5px; color: var(--color-text-secondary); font-size: 11px; line-height: 1.6; }
 .environment-check > span { flex-shrink: 0; }
-.environment-fields { display: grid; gap: 16px; padding: 16px; }
-.voice-studio-app .environment-note { padding: 12px 14px; margin: 0; }
+.environment-fields { display: grid; gap: var(--space-4); padding: var(--space-4); }
+.voice-studio-app .environment-note { padding: 0; margin: 0 0 var(--space-3); }
 .studio-setup-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--color-border-strong); border-radius: 7px; background: var(--color-accent-muted); }
 .voice-studio-app .studio-setup-note p { margin: 0; }
 
@@ -3425,14 +3364,14 @@ header select.frontend-provider option {
 .catalogue-model-card code, .catalogue-model-card small { overflow-wrap: anywhere; }
 .catalogue-model-meta { display: flex; flex-wrap: wrap; gap: 12px; color: var(--color-accent); font-size: 12px; }
 @media (max-width: 600px) {
-  .voice-studio-app .voice-studio-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
-  .voice-studio-app .voice-studio-tabs [role='tab'] { min-width: 0; padding: 8px 4px; text-align: center; }
+  .voice-studio-app .voice-studio-tabs { display: flex; flex-wrap: wrap; }
+  .voice-studio-app .voice-studio-tabs [role='tab'] { min-width: var(--control-height-md); width: var(--control-height-md); padding: 0; text-align: center; }
   .voice-studio-tabs [role='tab'] svg,
-  .voice-studio-app .voice-studio-tabs [role='tab'] svg { display: none; }
+  .voice-studio-app .voice-studio-tabs [role='tab'] svg { display: block; }
 }
 /* Desktop labeled app rail already lists studio modules. Do not clone it as a second icon strip. */
 @media (min-width: 861px) {
-  .voice-studio-app .voice-studio-tabs {
+  .voice-studio-app .voice-studio-tabs-scroller {
     display: none !important;
   }
 }
@@ -3457,18 +3396,11 @@ header select.frontend-provider option {
   min-height: var(--control-height-lg);
   margin-bottom: var(--space-4);
   padding: 0 0 var(--space-3);
-  background: transparent;
+  background: var(--color-bg-canvas);
   border-bottom: var(--control-border-width) solid var(--color-border);
 }
 #root .voice-studio-app .voice-studio-kicker {
-  display: block;
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: var(--letter-kicker);
-  line-height: var(--line-tight);
-  text-transform: none;
+  display: none;
 }
 #root .voice-studio-app .voice-studio-title-stack { gap: var(--space-1); }
 #root .voice-studio-app .voice-studio-title-stack h2 {
@@ -3485,9 +3417,9 @@ header select.frontend-provider option {
   border-color: var(--color-border);
 }
 #root .voice-studio-app .rail-item.active {
-  color: var(--color-text-primary);
-  border-color: transparent;
-  background: var(--color-control-hover);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  background: var(--color-accent-muted);
 }
 #root .voice-studio-app .voice-clone-callout { display: none; }
 
@@ -3495,6 +3427,7 @@ header select.frontend-provider option {
 /* Creative workspace headers remain legible above scrolling form controls. */
 #root .voice-studio-app .voice-studio-header {
   background: var(--color-bg-canvas);
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

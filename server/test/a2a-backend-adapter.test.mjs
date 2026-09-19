@@ -405,6 +405,21 @@ test('resumes the same A2A task after input is supplied', async () => {
   await backend.close()
 })
 
+test('carries the Gateway session id as the A2A context id', async () => {
+  const client = fakeClient({
+    result: task(A2ATaskState.TASK_STATE_COMPLETED, {
+      statusText: '完成',
+    }),
+  })
+  const backend = new A2ABackendAdapter({
+    agentCard: { name: 'Session Agent' },
+    clientFactory: async () => ({ client }),
+  })
+  await backend.submit({ ...work(), sessionId: 'voice-call-7' })
+  assert.equal(client.sent[0].message.contextId, 'voice-call-7')
+  await backend.close()
+})
+
 test('rejects credential-bearing and non-HTTP Agent Card URLs', () => {
   assert.throws(
     () => new A2ABackendAdapter({

@@ -136,6 +136,41 @@ test('executes discovered external tools through the shared boundary', async () 
   assert.equal(kit.outputs[1][1].error_code, 'tool_loop_limit')
 })
 
+test('passes the voice session id to external frontend tools', async () => {
+  const calls = []
+  const source = {
+    tools: () => [{
+      name: 'mcp__customer_service__identity_status',
+      definition: {
+        type: 'function',
+        function: {
+          name: 'mcp__customer_service__identity_status',
+          parameters: { type: 'object', properties: {} },
+        },
+      },
+      policy: {
+        maxCallsPerTurn: 1,
+        maxResultBytes: 2_048,
+      },
+    }],
+    execute: async (name, args, options) => {
+      calls.push({ name, args, sessionId: options?.sessionId })
+      return { status: 'ok', text: '尚未核验身份。' }
+    },
+  }
+  const kit = harness({ frontendToolSources: [source] })
+  await kit.handler.handle({
+    call_id: 'identity',
+    name: 'mcp__customer_service__identity_status',
+    arguments: '{}',
+  }, { turnId: 'turn-one', turnGeneration: 1 })
+  assert.deepEqual(calls, [{
+    name: 'mcp__customer_service__identity_status',
+    args: {},
+    sessionId: 'voice',
+  }])
+})
+
 test('publishes frontend tool call debug lifecycle for external tools', async () => {
   const debugEvents = []
   const source = {

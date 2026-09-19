@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { persistAudioDevice, storedAudioInputId, storedAudioOutputId } from './audio-devices.js'
+import { Icon } from './ui/icons.jsx'
 
 function deviceLabel(device, fallback) {
   return String(device.label || '').trim() || fallback
@@ -39,11 +40,9 @@ export default function AudioDeviceSettings({ active }) {
   return (
     <div className="settings-page">
       <section className="settings-card">
-        <h2>输入与输出</h2>
-        <p>输入用于对话听写与克隆录音。未选择时使用系统默认设备。</p>
         {error && <p role="status">{error}</p>}
         <label className="voice-field">
-          <span>输入设备</span>
+          <span><Icon name="mic" size={16} /> 输入</span>
           <select aria-label="输入设备" value={inputId} onChange={event => choose('input', event.target.value)}>
             <option value="">系统默认麦克风</option>
             {inputs.map((device, index) => (
@@ -54,7 +53,7 @@ export default function AudioDeviceSettings({ active }) {
           </select>
         </label>
         <label className="voice-field">
-          <span>输出设备</span>
+          <span><Icon name="speaker" size={16} /> 输出</span>
           <select aria-label="输出设备" value={outputId} onChange={event => choose('output', event.target.value)}>
             <option value="">系统默认扬声器</option>
             {outputs.map((device, index) => (

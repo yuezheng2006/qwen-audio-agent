@@ -85,6 +85,19 @@ test('buildFrontendInstructions drops 千问Audio for non-fengge personas', () =
   assert.doesNotMatch(fengge, /# 马季/)
 })
 
+test('celebrity voice answers in first person after search, not as a briefing narrator', () => {
+  const prompt = buildFrontendInstructions({ voiceLabel: '雷军·降噪' })
+  assert.match(prompt, /<!-- persona:start 雷军 -->/)
+  assert.match(prompt, /你就是雷军/)
+  assert.match(prompt, /始终是同一个雷军/)
+  assert.match(prompt, /第一人称「我」/)
+  assert.match(prompt, /谈小米|我们/)
+  assert.match(prompt, /助手简报体/)
+  assert.doesNotMatch(prompt, /统一助手/)
+  assert.doesNotMatch(prompt, /先用一句短话说明正在查最新信息/)
+  assert.doesNotMatch(prompt, /我不是雷军本人/)
+})
+
 test('Nuwa persona VOICE/SKILL exist for curated gallery names', () => {
   for (const id of [
     'fengge',

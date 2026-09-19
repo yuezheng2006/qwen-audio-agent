@@ -26,6 +26,7 @@ import {
   realtimeEventErrorMessage,
 } from './realtime-provider.mjs'
 import { isAllowedOrigin } from '../core/request-security.mjs'
+import { handleLiveTranslateUpgrade } from './translate/gateway.mjs'
 import { taskManager } from '../task/task-manager.mjs'
 import { TaskDomainEvent } from '../task/task-events.mjs'
 import { recordTaskResult } from '../conversation/task-result-projector.mjs'
@@ -252,6 +253,16 @@ export function attachRealtimeGateway(server, {
 
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url, 'http://localhost')
+    if (handleLiveTranslateUpgrade({
+      request,
+      socket,
+      head,
+      url,
+      identityManager,
+      supportInboundToken,
+      cascadeConfig: config.cascade,
+      log: message => logger.info('live-translate', { message }),
+    })) return
     if (rejectUnsupportedRealtimeUpgrade(socket, url.pathname)) return
     if (!isAllowedOrigin(request)) {
       rejectUpgrade(socket, '403 Forbidden', 'origin not allowed')
@@ -405,8 +416,13 @@ export function attachRealtimeGateway(server, {
         permissionPending: hasPendingBackendPermission(),
         inputPending: hasPendingBackendInput(),
       })
+      const workspaceCtx = workspaceConnectContext(workspace)
       return {
-      ...workspaceConnectContext(workspace),
+      ...workspaceCtx,
+      ...(workspaceCtx.voiceLabel ? {} : {
+        voiceLabel: config.cascade?.tts?.voiceLabel || undefined,
+        voiceId: config.cascade?.tts?.voice || undefined,
+      }),
       client: clientContext,
       frontend: {
         ...(spawnThinkingDescription ? { spawnThinkingDescription } : {}),

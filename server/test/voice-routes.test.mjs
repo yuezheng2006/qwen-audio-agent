@@ -47,6 +47,16 @@ function mockService(overrides = {}) {
       favorite: false,
       tags: ['import'],
     },
+    {
+      id: 'p3',
+      label: '原野',
+      provider: 'listenhub',
+      remote_voice_id: 'CN-Man-Beijing-V2',
+      target_model: 'flowtts',
+      status: 'ready',
+      favorite: false,
+      tags: ['listenhub'],
+    },
   ]
   return {
     list(_ownerId, { status } = {}) {
@@ -150,7 +160,7 @@ test('GET /api/voice/profiles lists ready profiles and active voice', async () =
     assert.equal(res.status, 200)
     const body = await res.json()
     assert.equal(body.status, 'ok')
-    assert.equal(body.profiles.length, 2)
+    assert.equal(body.profiles.length, 3)
     assert.equal(body.active.voice, 'voice-liu')
   })
 })
@@ -280,22 +290,39 @@ test('POST /api/voice/preview warms cache; GET serves cached wav', async () => {
   }
 })
 
-test('POST /api/voice/preview rejects non-dashscope', async () => {
+test('POST /api/voice/preview rejects non-studio providers and allows ListenHub', async () => {
+  let previewed = null
   await withServer(app => {
     registerVoiceRoutes(app, {
       voiceStudioService: mockService(),
-      getCascadeTts: () => ({ apiKey: 'k', model: 'm', sampleRate: 24000 }),
-      synthesizePreview: async () => Buffer.from('RIFF'),
+      getCascadeTts: () => ({
+        apiKey: 'dash-key',
+        model: 'm',
+        sampleRate: 24000,
+        listenhub: { apiKey: 'lh-key', model: 'flowtts', sampleRate: 24000, baseUrl: 'https://api.marswave.ai' },
+      }),
+      synthesizePreview: async input => {
+        previewed = input
+        return Buffer.from('RIFF')
+      },
     })
   }, async base => {
-    const res = await fetch(`${base}/api/voice/preview`, {
+    const rejected = await fetch(`${base}/api/voice/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: 'p2' }),
     })
-    assert.equal(res.status, 400)
-    const body = await res.json()
-    assert.equal(body.error_code, 'preview_unsupported')
+    assert.equal(rejected.status, 400)
+    assert.equal((await rejected.json()).error_code, 'preview_unsupported')
+
+    const allowed = await fetch(`${base}/api/voice/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile_id: 'p3' }),
+    })
+    assert.equal(allowed.status, 200)
+    assert.equal(previewed.provider, 'listenhub')
+    assert.equal(previewed.voice, 'CN-Man-Beijing-V2')
   })
 })
 
@@ -561,6 +588,102 @@ test('POST /api/voice/story resolves each profile and returns merged audio', asy
   })
 })
 
+test('POST /api/voice/podcast writes a script then synthesizes selected hosts', async () => {
+  const wav = Buffer.from('podcast-wav')
+  await withServer(app => {
+    registerVoiceRoutes(app, {
+      voiceStudioService: mockService(),
+      getCascadeTts: () => ({ apiKey: 'k', model: 'm', sampleRate: 24000 }),
+      generatePodcastScriptFn: async ({ topic, speakers }) => {
+        assert.equal(topic, '人工智能会不会取代编剧')
+        assert.equal(speakers[0].profileId, 'p1')
+        return {
+          title: '编剧夜话',
+          segments: [{ speaker: speakers[0].speaker, text: '我先开场。', profileId: speakers[0].profileId }],
+        }
+      },
+      synthesizeStoryFn: async ({ segments }) => {
+        assert.deepEqual(segments.map(item => [item.speaker, item.voice, item.text]), [
+          ['刘震云', 'voice-liu', '我先开场。'],
+        ])
+        return { wav, segments: [], report: { provider: 'qwaudio-story', speaker_count: 1 } }
+      },
+    })
+  }, async base => {
+    const missing = await fetch(`${base}/api/voice/podcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ speakers: [{ profile_id: 'p1' }] }),
+    })
+    assert.equal(missing.status, 400)
+    assert.equal((await missing.json()).error_code, 'podcast_topic_required')
+    const debate = await fetch(`${base}/api/voice/podcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic: '远程办公', mode: 'debate', speakers: [{ profile_id: 'p1' }] }),
+    })
+    assert.equal(debate.status, 400)
+    const res = await fetch(`${base}/api/voice/podcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        topic: '人工智能会不会取代编剧',
+        requirements: '轻松一点',
+        mode: 'quick',
+        speakers: [{ speaker: '刘震云', profile_id: 'p1' }],
+      }),
+    })
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.equal(body.title, '编剧夜话')
+    assert.deepEqual(body.segments, [{ speaker: '刘震云', text: '我先开场。', profile_id: 'p1' }])
+    assert.ok(body.audio_base64)
+  })
+})
+
+test('POST /api/voice/podcast uses ListenHub episode API for ListenHub hosts', async () => {
+  const wav = Buffer.from('RIFF-listenhub')
+  await withServer(app => {
+    registerVoiceRoutes(app, {
+      voiceStudioService: mockService(),
+      getStudioTts: () => ({
+        apiKey: '',
+        listenhub: { apiKey: 'lh-secret', baseUrl: 'https://api.marswave.ai', model: 'flowtts', sampleRate: 24000 },
+      }),
+      generatePodcastScriptFn: async () => { throw new Error('should not write dashscope script') },
+      generateListenHubPodcastFn: async input => {
+        assert.equal(input.topic, '介绍人工智能')
+        assert.equal(input.apiKey, 'lh-secret')
+        assert.equal(input.speakers[0].voice, 'CN-Man-Beijing-V2')
+        return {
+          title: '智能简史',
+          wav,
+          segments: [{ speaker: '原野', text: '今天我们聊人工智能。', profile_id: 'p3' }],
+          report: { provider: 'listenhub-podcast', episode_id: 'ep-1' },
+        }
+      },
+    })
+  }, async base => {
+    const unsupported = await fetch(`${base}/api/voice/podcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic: '远程办公', speakers: [{ profile_id: 'p2' }] }),
+    })
+    assert.equal(unsupported.status, 400)
+    assert.equal((await unsupported.json()).error_code, 'podcast_provider_unsupported')
+    const res = await fetch(`${base}/api/voice/podcast`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic: '介绍人工智能', speakers: [{ profile_id: 'p3' }] }),
+    })
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.equal(body.title, '智能简史')
+    assert.equal(body.report.provider, 'listenhub-podcast')
+    assert.equal(body.audio_base64, wav.toString('base64'))
+  })
+})
+
 test('studio synthesis isolates its credentials from conversation providers and missing keys fail before synthesis', async () => {
   let configured = true
   const calls = []
@@ -575,7 +698,11 @@ test('studio synthesis isolates its credentials from conversation providers and 
       const response = await fetch(`${base}/api/voice/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
       assert.equal(response.status, 200)
     }
-    assert.ok(calls.every(input => input.apiKey === 'studio-secret'))
+    assert.ok(calls.every(input => (
+      input.apiKey === 'studio-secret'
+      || input.segments?.every(segment => segment.apiKey === 'studio-secret')
+    )))
+    assert.ok(calls.every(input => input.apiKey !== 'other-service-secret'))
     configured = false
     const response = await fetch(`${base}/api/voice/narrate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '原创说明', profile_id: 'p1' }) })
     assert.equal(response.status, 503)

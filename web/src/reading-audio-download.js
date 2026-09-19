@@ -10,3 +10,12 @@ export async function readingAudioFilename(blob, title) {
   const safeTitle = String(title || '章节音频').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim().slice(0, 100) || '章节音频'
   return `${safeTitle}.${extension}`
 }
+
+export function triggerBlobDownload(blob, filename) {
+  const href = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = href
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(href), 1000)
+}

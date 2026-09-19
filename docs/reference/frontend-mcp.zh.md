@@ -90,6 +90,9 @@ DOCUMENT_MCP_AUTHORIZATION=Bearer replace-me
 - 工具发现和连接有超时边界，默认 8 秒。
 - 每次前台 MCP 工具执行默认超时 10 秒，可通过该工具的 `timeoutMs` 调整。
 - 远端服务必须使用 HTTPS；回环地址可以使用 HTTP，但不能携带 Header。
+- Streamable HTTP Server 可以设置 `sessionBinding.query`（例如 `sessionId`）。
+  Gateway 会为每个语音会话单独建立 MCP 连接，并把该查询参数接到 URL 上。
+  本地 HTTP 仍不能携带 Header，会话身份必须走 URL。
 - Server URL 可以用 `${MCP_URL}` 精确引用一个环境变量。
 - Header 值可以用 `${VARIABLE}` 精确引用一个环境变量；变量缺失即配置错误。
 - stdio Server 由 Gateway 直接启动，不经过 Shell；Gateway 关闭时会一并关闭子进程。

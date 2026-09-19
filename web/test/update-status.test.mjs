@@ -6,7 +6,7 @@ import {
   updaterButtonState,
   updaterStatusText,
 } from '../src/update-status.js'
-import { APP_RAIL_CORE, APP_RAIL_FOOTER, APP_RAIL_VERTICALS, railItemIsActive } from '../src/app-rail.js'
+import { APP_RAIL_CORE, APP_RAIL_FOOTER, APP_RAIL_VERTICALS, conversationMicChromeVisible, railItemIsActive } from '../src/app-rail.js'
 
 test('initial state carries the current version and idle phase', () => {
   assert.deepEqual(initialUpdateState('1.2.0'), {
@@ -56,14 +56,20 @@ test('status text follows the update lifecycle', () => {
 
 test('rail keeps agent home first and parks verticals off the home grid', () => {
   assert.deepEqual(APP_RAIL_CORE.map(item => item.id), ['home', 'conversation'])
-  assert.ok(APP_RAIL_VERTICALS.some(item => item.id === 'dub'))
-  assert.ok(APP_RAIL_VERTICALS.some(item => item.id === 'reading'))
+  assert.ok(APP_RAIL_VERTICALS.some(item => item.id === 'podcast'))
+  assert.ok(!APP_RAIL_VERTICALS.some(item => ['launchpad', 'reading', 'stories'].includes(item.id)))
   assert.ok(!APP_RAIL_CORE.some(item => ['dub', 'reading', 'stories', 'transcribe'].includes(item.id)))
   assert.deepEqual(APP_RAIL_FOOTER.map(item => item.id), ['library', 'settings'])
   assert.equal(railItemIsActive('home', { showVoiceStudio: true, studioView: 'overview' }), true)
   assert.equal(railItemIsActive('conversation', { showVoiceStudio: false, showDomainLibrary: false, showSettings: false }), true)
-  assert.equal(railItemIsActive('launchpad', { showVoiceStudio: true, studioView: 'launchpad' }), true)
+  assert.equal(railItemIsActive('podcast', { showVoiceStudio: true, studioView: 'podcast' }), true)
+  assert.equal(conversationMicChromeVisible({ showVoiceStudio: true, studioView: 'translate' }), false)
+  assert.equal(conversationMicChromeVisible({
+    showVoiceStudio: false,
+    showDomainLibrary: false,
+    showSettings: false,
+  }), true)
   assert.deepEqual(APP_RAIL_VERTICALS.map(item => item.label), [
-    '合成', '声音库', '声音设计', '声音克隆', '故事', '有声读物', '转录', '歌曲', '视频配音',
+    '播客', '声音库', '声音设计', '声音克隆', '转录', '翻译', '歌曲', '视频配音',
   ])
 })

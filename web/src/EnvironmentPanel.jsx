@@ -1,62 +1,117 @@
 import { useRef, useState } from 'react'
 import { configureNativeServices, isNativeClient, readNativeEnvironment } from './desktop-bridge.js'
-import LocalAgentStatusPanel from './LocalAgentStatusPanel.jsx'
+import { Icon } from './ui/icons.jsx'
+import {
+  SERVICE_CREDENTIALS,
+  loadServiceFlags,
+  saveServiceCredentials,
+} from './service-credentials.js'
+import { serviceCredentialGroups } from '../../shared/service-credentials.mjs'
 
-const SERVICES = [
-  ['DASHSCOPE_API_KEY', '阿里云百炼', '实时语音、云端配音和声音克隆'],
-  ['FISH_API_KEY', 'Fish Audio', '已接入的声音服务'],
-  ['MINIMAX_API_KEY', 'MiniMax', '已接入的声音服务'],
-  ['LISTENHUB_API_KEY', 'ListenHub', '已接入的声音服务'],
-]
-
-export default function EnvironmentPanel({ environment, onEnvironmentChange, onRefresh, healthRevision, children }) {
+export default function EnvironmentPanel({ environment, onEnvironmentChange, onRefresh, children }) {
   const environmentSection = useRef(null)
   const [draft, setDraft] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const native = isNativeClient()
+  const revealRuntime = () => {
+    const el = environmentSection.current
+    if (!el) return
+    el.open = true
+    const scroller = el.closest('.settings-content')
+    if (scroller) {
+      const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+      scroller.scrollTo({ top: Math.max(0, top - 12) })
+    } else {
+      el.scrollIntoView({ block: 'start' })
+    }
+  }
   const refresh = async () => {
     setBusy(true); setError('')
-    try { if (native) onEnvironmentChange?.(await readNativeEnvironment()); onRefresh?.() }
+    try {
+      if (native) onEnvironmentChange?.(await readNativeEnvironment())
+      else onEnvironmentChange?.({ ...(environment || {}), services: await loadServiceFlags() })
+      onRefresh?.()
+    }
     catch (reason) { setError(String(reason?.message || reason)) }
     finally { setBusy(false) }
   }
   const save = async event => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('')
     try {
-      const next = await configureNativeServices(draft)
-      onEnvironmentChange?.(next); setDraft({})
-      setMessage('配置已保存在本机。正在运行的服务需重启后生效。')
-
+      if (native) {
+        const next = await configureNativeServices(draft)
+        onEnvironmentChange?.(next); setDraft({})
+        setMessage('配置已保存在本机。正在运行的服务需重启后生效。')
+      } else {
+        const result = await saveServiceCredentials(draft)
+        onEnvironmentChange?.({ ...(environment || {}), services: result.services })
+        setDraft({})
+        if (result.gatewayError) setError(`已保存在此浏览器。${result.gatewayError}`)
+        else setMessage(result.gateway ? '已保存到浏览器和本机网关。' : '已保存在此浏览器。')
+      }
     } catch (reason) { setError(String(reason?.message || reason)) }
     finally { setBusy(false) }
   }
+  const canSave = Object.values(draft).some(value => String(value || '').trim())
   return <div className="environment-panel">
-    <div className="catalogue-heading"><p>本地功能随客户端准备；云端服务由你选择并配置。</p><button className="catalogue-refresh" type="button" onClick={() => environmentSection.current?.scrollIntoView({ block: 'start' })}>本机与服务配置 ↓</button><button className="catalogue-refresh" disabled={busy} onClick={refresh}>{busy ? '检查中…' : '重新检查'}</button></div>
-    {!native && <p className="studio-form-hint">网页版不管理本机环境。请打开聆界桌面客户端管理本机运行环境和服务配置。</p>}
     {error && <p className="settings-error" role="alert">{error}</p>}
     {message && <p className="studio-success" role="status">{message}</p>}
-    {children}
-    <section className="catalogue-panel environment-runtime" ref={environmentSection}>
-      <header className="catalogue-panel-header"><strong>本机运行环境</strong><span>{native ? environment ? '已完成检查' : '等待检查' : '请在客户端查看'}</span></header>
-      <div className="environment-checks">
-        {[
-          ['运行时与服务依赖', environment?.runtimeReady, '随安装包提供，无需自行安装 Node.js'],
-          ['中文系统朗读', environment?.localSpeech, '需已安装 macOS 中文音色，无需密钥，音频在本机生成'],
-          ['音视频处理', environment?.ffmpeg && environment?.ffprobe, '内置 FFmpeg 与媒体检查工具'],
-          ['在线视频导入', environment?.ytDlp && environment?.python, '使用 yt-dlp 下载 YouTube 媒体，再交给 FFmpeg 转录；仅在桌面客户端启用'],
-        ].map(([label, ready, detail]) => <div className="environment-check" key={label}><div><strong>{label}</strong><small>{detail}</small></div><span className={`catalogue-badge${ready ? ' available' : ''}`}>{!native || !environment ? '未检查' : ready ? '已就绪' : '未就绪'}</span></div>)}
-      </div>
-      <p className="environment-note">系统音色在「工作室」选择，录音与裁剪在「克隆」使用。神经网络声音克隆、语音识别与翻译还需要对应模型或语音服务，不会自动使用云端账户。</p>
-    </section>
-    <LocalAgentStatusPanel healthRevision={healthRevision} configDirectory={environment?.dataDirectory || environment?.configDirectory} />
-    <form className="catalogue-panel environment-services" onSubmit={save}>
-      <header className="catalogue-panel-header"><strong>第三方服务（选填）</strong><span>密钥仅保存到本机配置</span></header>
+    <form className="settings-card environment-services" onSubmit={save}>
+      <header className="settings-card-toolbar">
+        <div>
+          <strong>第三方服务</strong>
+          <small>{native ? '保存在本机，接口不回传明文' : '保存在此浏览器，接口不回传明文'}</small>
+        </div>
+        <div className="settings-actions">
+          <button className="catalogue-refresh" type="button" onClick={revealRuntime}><Icon name="caretDown" size={14} /> 本机与服务配置 ↓</button>
+          <button className="catalogue-refresh" type="button" disabled={busy} onClick={refresh}><Icon name="refresh" size={14} /> {busy ? '检查中…' : '重新检查'}</button>
+        </div>
+      </header>
+      <details className="environment-runtime" ref={environmentSection}>
+        <summary>本机运行环境</summary>
+        <div className="environment-checks">
+          {[
+            ['运行时与服务依赖', environment?.runtimeReady],
+            ['中文系统朗读', environment?.localSpeech],
+            ['音视频处理', environment?.ffmpeg && environment?.ffprobe],
+            ['在线视频导入', environment?.ytDlp && environment?.python],
+          ].map(([label, ready]) => <div className="environment-check" key={label}><strong><Icon name={ready ? 'checkCircle' : 'xCircle'} size={16} /> {label}</strong><span className={`catalogue-badge${ready ? ' available' : ''}`}>{!native || !environment ? '未检查' : ready ? '已就绪' : '未就绪'}</span></div>)}
+        </div>
+      </details>
       <div className="environment-fields">
-        {SERVICES.map(([key, label, detail]) => <label className="voice-field" key={key}><span>{label} · {environment?.services?.[key] ? '已配置' : '未配置'}</span><input type="password" autoComplete="new-password" spellCheck={false} disabled={!native || busy} value={draft[key] || ''} onChange={event => setDraft(current => ({ ...current, [key]: event.target.value }))} placeholder={environment?.services?.[key] ? '已配置，留空保持原密钥' : `填写 ${label} API 密钥`} /><small className="voice-field-hint">{detail}</small></label>)}
-        <button type="submit" className="voice-primary-btn" disabled={!native || busy || !Object.values(draft).some(value => value.trim())}>{busy ? '保存中…' : '保存服务配置'}</button>
+        {serviceCredentialGroups(SERVICE_CREDENTIALS).map(group => (
+          <section className="environment-group" key={group.label} aria-label={group.label}>
+            <h3>{group.label}</h3>
+            {group.items.map(service => {
+              const configured = environment?.services?.[service.key] === true
+              return <label className="voice-field" key={service.key}>
+                <span className="service-field-label">
+                  <span><Icon name={configured ? 'checkCircle' : 'key'} size={16} /> {service.label} · {configured ? '已配置' : '未配置'}</span>
+                  {service.applyUrl ? <a className="service-apply-link" href={service.applyUrl} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /> {service.applyLabel}</a> : null}
+                </span>
+                <small>{service.detail}</small>
+                <input
+                  type={service.input === 'url' ? 'text' : 'password'}
+                  inputMode={service.input === 'url' ? 'url' : undefined}
+                  autoComplete={service.input === 'url' ? 'off' : 'new-password'}
+                  spellCheck={false}
+                  disabled={busy}
+                  aria-label={service.input === 'url' ? `${service.label} 服务地址` : `${service.label} API 密钥`}
+                  value={draft[service.key] || ''}
+                  onChange={event => setDraft(current => ({ ...current, [service.key]: event.target.value }))}
+                  placeholder={configured
+                    ? (service.input === 'url' ? '已配置，留空保持原地址' : '已配置，留空保持原密钥')
+                    : (service.placeholder || (service.input === 'url' ? `填写 ${service.label} 服务地址` : `填写 ${service.label} API 密钥`))}
+                />
+              </label>
+            })}
+          </section>
+        ))}
+        <button type="submit" className="voice-primary-btn" disabled={busy || !canSave}><Icon name="check" size={16} /> {busy ? '保存中…' : '保存服务配置'}</button>
       </div>
     </form>
+    {children}
   </div>
 }

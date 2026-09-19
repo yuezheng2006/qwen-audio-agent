@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
+import { normalizeFrontendMcpSessionBinding } from '../../frontend/tools/mcp/frontend-mcp-session.mjs'
 
 const SERVER_KEY = /^[a-z][a-z0-9_-]{0,39}$/u
 const TOOL_NAME = /^[a-zA-Z0-9_.:/-]{1,128}$/u
@@ -221,6 +222,11 @@ function normalizedServer(key, value, env) {
   if (toolEntries.length > MAX_TOOLS_PER_SERVER) {
     throw new Error(`Frontend MCP server ${key} has too many tool policies.`)
   }
+  const transport = normalizedTransport(value, env)
+  const sessionBinding = normalizeFrontendMcpSessionBinding(
+    value.sessionBinding,
+    transport.type,
+  )
   return {
     key,
     enabled: value.enabled === true,
@@ -230,7 +236,8 @@ function normalizedServer(key, value, env) {
       100,
       30_000,
     ),
-    transport: normalizedTransport(value, env),
+    transport,
+    ...(sessionBinding ? { sessionBinding } : {}),
     tools: Object.fromEntries(toolEntries.map(([toolName, policy]) => {
       if (!TOOL_NAME.test(toolName)) {
         throw new Error(`Invalid Frontend MCP tool name: ${toolName}`)

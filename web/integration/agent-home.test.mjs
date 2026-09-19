@@ -37,6 +37,10 @@ test(
         .getAttribute("aria-current"),
       "page",
     );
+    const home = page.getByRole("region", { name: "聆界双 Agent 工作空间" });
+    await home.getByText("点按麦克风开始说话", { exact: true }).waitFor();
+    assert.equal(await home.getByRole("button", { name: "声音库", exact: true }).count(), 0);
+    assert.equal(await home.getByRole("button", { name: "合成", exact: true }).count(), 0);
     const composer = page.locator(".multimodal-composer");
     const draft = composer.locator("textarea");
     await composer.locator("input[type=file]").setInputFiles({
@@ -48,12 +52,11 @@ test(
       .getByRole("button", { name: "移除附件", exact: true })
       .waitFor();
     const drafts = [];
-    for (const name of ["继续聊", "本地文件任务", "记忆偏好", "资料问答"]) {
+    for (const name of ["继续聊", "本地文件任务", "记忆偏好", "资料问答", "客服办理"]) {
       const previous = await draft.inputValue();
-      await page
-        .getByRole("button")
-        .filter({ has: page.getByText(name, { exact: true }) })
-        .click();
+      await page.getByRole("button", { name: "说明", exact: true }).click();
+      const guide = page.getByRole("dialog", { name: "对话说明" });
+      await guide.getByRole("button", { name, exact: true }).click();
       await page.waitForFunction(
         (previous) =>
           document.querySelector(".multimodal-composer textarea").value !==
@@ -74,17 +77,18 @@ test(
         1,
       );
     }
-    assert.equal(new Set(drafts).size, 4);
+    assert.equal(new Set(drafts).size, 5);
     assert.equal(await page.evaluate(() => window.observedSubmits), 0);
     assert.deepEqual(writes, []);
     assert.equal(await composer.getByRole("alert").count(), 0);
-    await page.locator(".agent-experience-links").getByRole("button", { name: "合成", exact: true }).click();
-    await page.locator("#studio-panel-launchpad:not([hidden])").waitFor();
+    await page.locator(".app-rail").getByRole("button", { name: "播客", exact: true }).click();
+    await page.locator("#studio-panel-podcast:not([hidden])").waitFor();
     await page.getByRole("button", { name: "对话", exact: true }).click();
-    await page.getByRole("button", { name: "模型与配置", exact: true }).click();
+    await page.getByRole("button", { name: "说明", exact: true }).click();
+    await page.getByRole("dialog", { name: "对话说明" }).getByRole("button", { name: "模型与配置", exact: true }).click();
     await page.locator("#studio-panel-catalogue:not([hidden])").waitFor();
     await page.getByRole("button", { name: "对话", exact: true }).click();
-    await page.getByRole("button", { name: "资料库", exact: true }).click();
+    await page.getByRole("button", { name: "资料", exact: true }).click();
     await page
       .getByRole("complementary", { name: "资料库", exact: true })
       .waitFor();
@@ -175,44 +179,48 @@ test(
       await page.route("**/api/memory", handleMemory);
       await page.goto(url);await page.getByRole("button", { name: "对话", exact: true }).click();
       const home = page.getByRole("region", { name: "聆界双 Agent 工作空间" });
-      await home.getByText(/打断可用不等于已验收全双工/).waitFor();
-      await home.getByText("连接与能力", { exact: true }).click();
-      const voice = home
+      await home.getByText("点按麦克风开始说话", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "说明", exact: true }).click();
+      const guide = page.getByRole("dialog", { name: "对话说明" });
+      await guide.getByText(/打断可用不等于已验收全双工/).waitFor();
+      const voice = guide
         .locator(".agent-experience-line")
         .filter({ has: page.getByText("语音 Agent", { exact: true }) });
-      const agent = home
+      const agent = guide
         .locator(".agent-experience-line")
         .filter({ has: page.getByText("本地 AI Agent", { exact: true }) });
       await voice.getByText(/^(待连接|连接异常)$/).waitFor();
       await agent.getByText(expected, { exact: true }).waitFor();
       assert.equal(reads, 0, "memory is loaded only on demand");
-      await home.getByRole("button", { name: "查看记忆", exact: true }).click();
-      await home
+      await guide.getByRole("button", { name: "查看记忆", exact: true }).click();
+      await guide
         .getByRole("alert")
         .filter({ hasText: "暂时无法读取记忆" })
         .waitFor();
       memoryAvailable = true;
-      await home.getByRole("button", { name: "刷新记忆", exact: true }).click();
-      await home.getByText("我偏好中文简洁回答。", { exact: true }).waitFor();
+      await guide.getByRole("button", { name: "刷新记忆", exact: true }).click();
+      await guide.getByText("我偏好中文简洁回答。", { exact: true }).waitFor();
       assert.ok(reads >= 2, "opening then refresh should load memory");
-      assert.equal(await home.getByRole("alert").count(), 0);
-      await home.getByRole("button", { name: "修改", exact: true }).click();
-      await home.getByLabel("修改记忆：我偏好中文简洁回答。").fill("改用更短的中文");
-      await home.getByRole("button", { name: "保存", exact: true }).click();
-      await home.getByText("改用更短的中文", { exact: true }).waitFor();
-      await home
+      assert.equal(await guide.getByRole("alert").count(), 0);
+      await guide.getByRole("button", { name: "修改", exact: true }).click();
+      await guide.getByLabel("修改记忆：我偏好中文简洁回答。").fill("改用更短的中文");
+      await guide.getByRole("button", { name: "保存", exact: true }).click();
+      await guide.getByText("改用更短的中文", { exact: true }).waitFor();
+      await guide
         .getByRole("button", { name: "忘记记忆：改用更短的中文", exact: true })
         .click();
-      await home.getByText("暂无已保存的记忆。", { exact: true }).waitFor();
-      await home.getByLabel("新记忆").fill("讨论活动时先说地点");
-      await home.getByRole("button", { name: "记住", exact: true }).click();
-      await home.getByText("讨论活动时先说地点", { exact: true }).waitFor();
+      await guide.getByText("暂无已保存的记忆。", { exact: true }).waitFor();
+      await guide.getByLabel("新记忆").fill("讨论活动时先说地点");
+      await guide.getByRole("button", { name: "记住", exact: true }).click();
+      await guide.getByText("讨论活动时先说地点", { exact: true }).waitFor();
       assert.deepEqual(writes, [
         "PATCH /api/memory",
         "PATCH /api/memory",
         "PATCH /api/memory",
       ]);
       assert.ok(reads >= 3);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog", { name: "对话说明" }).waitFor({ state: "hidden" });
       for (const width of [320, 390, 640, 980, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         assert(
@@ -240,15 +248,16 @@ test(
           );
         }
       }
-      await home.getByRole("button", { name: "查看记忆", exact: true }).click();
-      await home.getByRole("button", { name: "查看记忆", exact: true }).click();
-      await home.getByText("讨论活动时先说地点", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "说明", exact: true }).click();
+      const review = page.getByRole("dialog", { name: "对话说明" });
+      await review.getByRole("button", { name: "查看记忆", exact: true }).click();
+      await review.getByText("讨论活动时先说地点", { exact: true }).waitFor();
       assert.equal(
-        await home.getByText("我偏好中文简洁回答。", { exact: true }).count(),
+        await review.getByText("我偏好中文简洁回答。", { exact: true }).count(),
         0,
       );
       assert.equal(
-        await home.getByText("改用更短的中文", { exact: true }).count(),
+        await review.getByText("改用更短的中文", { exact: true }).count(),
         0,
       );
       await page.close();

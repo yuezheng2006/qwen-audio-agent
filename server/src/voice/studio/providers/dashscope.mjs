@@ -26,11 +26,13 @@ async function readResponsePayload(response) {
 
 export function createDashScopeCloneProvider({
   apiKey = '',
+  getApiKey,
   fetchImpl = globalThis.fetch,
   targetModel = DEFAULT_TARGET_MODEL,
   endpoint = ENDPOINT,
 } = {}) {
   const configuredTargetModel = String(targetModel || DEFAULT_TARGET_MODEL)
+  const resolveKey = () => String((typeof getApiKey === 'function' ? getApiKey() : apiKey) || '').trim()
 
   function normalizeError(error) {
     return normalizeProviderError(error, {
@@ -44,13 +46,14 @@ export function createDashScopeCloneProvider({
     id: 'dashscope',
 
     capabilities() {
-      return { ...CAPABILITIES, canDesign: true, designConfigured: Boolean(apiKey), designModel: 'cosyvoice-v3.5-plus', sampleHints: { ...CAPABILITIES.sampleHints } }
+      return { ...CAPABILITIES, canDesign: true, designConfigured: Boolean(resolveKey()), designModel: 'cosyvoice-v3.5-plus', sampleHints: { ...CAPABILITIES.sampleHints } }
     },
 
     async design({ label, description, previewText }) {
-      if (!apiKey) throw providerError({ errorCode: 'provider_unconfigured', userMessage: '请先配置北京地域的百炼 API Key。' })
+      const key = resolveKey()
+      if (!key) throw providerError({ errorCode: 'provider_unconfigured', userMessage: '请先配置北京地域的百炼 API Key。' })
       const response = await fetchImpl(endpoint, {
-        method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+        method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         signal: AbortSignal.timeout(60000),
         body: JSON.stringify({ model: 'voice-enrollment', input: { action: 'create_voice', target_model: 'cosyvoice-v3.5-plus', voice_prompt: description, preview_text: previewText, prefix: sanitizeDashScopePrefix(label).slice(0, 10), language_hints: ['zh'] }, parameters: { sample_rate: 24000, response_format: 'wav' } }),
       })
@@ -60,9 +63,10 @@ export function createDashScopeCloneProvider({
     },
 
     async designStatus(remoteId) {
-      if (!apiKey) throw providerError({ errorCode: 'provider_unconfigured', userMessage: '请先配置百炼 API Key。' })
+      const key = resolveKey()
+      if (!key) throw providerError({ errorCode: 'provider_unconfigured', userMessage: '请先配置百炼 API Key。' })
       const response = await fetchImpl(endpoint, {
-        method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000),
+        method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000),
         body: JSON.stringify({ model: 'voice-enrollment', input: { action: 'query_voice', voice_id: requireRemoteId(remoteId) } }),
       })
       const payload = await readResponsePayload(response)
@@ -76,7 +80,8 @@ export function createDashScopeCloneProvider({
       sample,
       targetModel: requestedTargetModel,
     } = {}) {
-      if (!apiKey) {
+      const key = resolveKey()
+      if (!key) {
         throw providerError({
           errorCode: 'provider_unconfigured',
           userMessage: 'DashScope 未配置 API Key。',
@@ -113,7 +118,7 @@ export function createDashScopeCloneProvider({
         response = await fetchImpl(endpoint, {
           method: 'POST',
           headers: {
-            authorization: `Bearer ${apiKey}`,
+            authorization: `Bearer ${key}`,
             'content-type': 'application/json',
           },
           body: JSON.stringify(body),

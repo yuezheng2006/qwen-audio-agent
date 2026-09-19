@@ -19,6 +19,17 @@ test('studio mounted singing: explicit cloud failure preserves draft across navi
   await mkdir('/tmp/lingora-vertical-mounted-qa',{recursive:true})
   for(const width of [320,390,768,1280]) {
     await page.setViewportSize({width,height:560})
+    if(width>=768){
+      const firstScreen=await submit.evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        const rail=document.querySelector('.app-rail')?.getBoundingClientRect()
+        const safeBottom=rail?.top>innerHeight/2?rail.top:innerHeight
+        const scrolling=[document.scrollingElement,document.querySelector('.voice-studio-drawer'),document.querySelector('.voice-studio-panel')].map(node=>({class:node?.className||node?.tagName,top:node?.scrollTop||0}))
+        return {top:r.top,bottom:r.bottom,safeBottom,scrolling}
+      })
+      assert.ok(firstScreen.top>=0&&firstScreen.bottom<=firstScreen.safeBottom+1,JSON.stringify({width,firstScreen}))
+      assert.ok(firstScreen.scrolling.every(item=>item.top===0),JSON.stringify({width,firstScreen}))
+    }
     await submit.scrollIntoViewIfNeeded()
     const position=await submit.evaluate(el=>{const r=el.getBoundingClientRect(),rail=document.querySelector('.app-rail')?.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,safeBottom:rail?.top>innerHeight/2?rail.top:innerHeight,hit:el===hit||el.contains(hit),overflow:document.documentElement.scrollWidth>innerWidth+1}})
     assert.equal(position.overflow,false,JSON.stringify({width,position}))
@@ -71,6 +82,7 @@ test('studio mounted library: successful mutations report refresh failure withou
   await page.route('**/api/voice/profiles/remove',r=>{mutations.push('delete');return r.fulfill({json:{ok:true}})})
   await page.goto(url);await openStudioView(page,'声音库')
   await page.getByRole('listitem').filter({hasText:'保留旁白'}).getByRole('button',{name:'设为对话音色',exact:true}).click()
+  await page.getByRole('button',{name:'确认切换并开新会话',exact:true}).click()
   await page.getByText('默认音色已保存，但列表刷新失败；请刷新列表，不必再次设置。',{exact:true}).waitFor()
   assert.deepEqual(mutations,['confirm'])
   await page.getByRole('button',{name:'更多操作 待删样本',exact:true}).click();await page.getByRole('menuitem',{name:'删除 待删样本',exact:true}).click();await page.getByRole('button',{name:'确认删除音色',exact:true}).click()

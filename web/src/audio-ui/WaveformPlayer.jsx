@@ -3,8 +3,8 @@
  * (play / pause, time, waveform). MIT. Native clients decode via AudioContext.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pause, Play } from 'lucide-react'
 import { isNativeClient } from '../desktop-bridge.js'
+import { Icon } from '../ui/icons.jsx'
 import { formatPreviewTime } from '../voice-preview-player.js'
 import { barLevelsFromSamples } from './visualizer.js'
 import Waveform from './Waveform.jsx'
@@ -18,6 +18,10 @@ export default function WaveformPlayer({
   label = '音频',
   ariaLabel,
   autoPlay = false,
+  className = '',
+  height = 28,
+  barWidth = 3,
+  barGap = 2,
 }) {
   const audioRef = useRef(null)
   const nativeRef = useRef(null)
@@ -162,7 +166,7 @@ export default function WaveformPlayer({
   }
 
   return (
-    <div className="audio-waveform-player">
+    <div className={className ? `audio-waveform-player ${className}` : 'audio-waveform-player'}>
       {src && !blob && !isNativeClient() && (
         <audio
           ref={audioRef}
@@ -179,12 +183,13 @@ export default function WaveformPlayer({
       <button
         type="button"
         className="audio-ui-play"
+        aria-pressed={playing}
         aria-label={playing ? `暂停${label}` : `播放${label}`}
         onClick={toggle}
       >
-        {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}
+        <Icon name={playing ? 'pause' : 'play'} size={14} />
       </button>
-      <Waveform data={levels} active={playing} height={28} label={playing ? `${label}波形` : `${label}静止波形`} />
+      <Waveform data={levels} active={playing} height={height} barWidth={barWidth} barGap={barGap} label={playing ? `${label}波形` : `${label}静止波形`} />
       <span className="audio-waveform-time">{formatPreviewTime(currentTime)} / {formatPreviewTime(duration)}</span>
       {error && <p role="alert">{error}</p>}
     </div>

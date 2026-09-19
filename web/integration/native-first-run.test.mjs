@@ -50,7 +50,7 @@ test(
     await openStudio(p, fixture.url);
     await p.getByRole("button", { name: /系统中文音色/ }).waitFor();
     assert.equal(await p.locator(".voice-studio-tabs").isVisible(), false);
-    assert.equal(await p.locator(".app-rail .rail-item.rail-vertical").count(), 9);
+    assert.equal(await p.locator(".app-rail .rail-item.rail-vertical").count(), 8);
     await p
       .getByRole("textbox", { name: "文稿", exact: true })
       .fill("中文本地朗读测试");
@@ -62,7 +62,8 @@ test(
       ).length,
       1,
     );
-    await p.getByRole("button", { name: "设置", exact: true }).click();
+    await p.getByRole("button", { name: "关闭生成记录", exact: true }).click().catch(() => {});
+    await p.locator(".app-rail").getByRole("button", { name: "设置", exact: true }).click();
     await p.getByRole("button", { name: "账号与密钥", exact: true }).click();
     assert.equal(await p.locator(".environment-check .available").count(), 3);
     assert.equal(
@@ -84,6 +85,10 @@ test(
       await p.getByRole("textbox", { name: "文稿", exact: true }).inputValue(),
       "中文本地朗读测试",
     );
+    assert.equal(await p.locator(".studio-history-item").count(), 1);
+    await p.reload();
+    await openStudioView(p, "合成");
+    await p.waitForFunction(() => document.querySelectorAll(".studio-history-item").length === 1);
     assert.equal(await p.locator(".studio-history-item").count(), 1);
     assert.deepEqual(errors, []);
   },

@@ -4,10 +4,12 @@ import { dirname, resolve, isAbsolute, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { userConfigDirectory, userDataDirectory, loadRuntimeEnvironment } from '../shared/runtime-environment.mjs'
+import { isAllowedAgentProtocol } from '../shared/backend/roster.mjs'
+import { SERVICE_CREDENTIAL_KEYS, validateServiceCredential } from '../shared/service-credentials.mjs'
 import { parseEnv } from 'node:util'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const fields = ['DASHSCOPE_API_KEY', 'FISH_API_KEY', 'MINIMAX_API_KEY', 'MUREKA_API_KEY', 'LISTENHUB_API_KEY', 'SINGING_ACE_API_KEY']
+const fields = SERVICE_CREDENTIAL_KEYS
 const regionFields = ['SINGING_MINIMAX_REGION', 'SINGING_MUREKA_REGION']
 const mediaFields = [...regionFields, 'SINGING_ACE_URL', 'SINGING_SEED_PYTHON', 'SINGING_SEED_SCRIPT', 'SINGING_SEED_CHECKPOINT', 'SINGING_SEED_CONFIG', 'LINGORA_AUTOSUBS_PATH']
 const agentFields = ['AGENT_PROTOCOL', 'CLAUDE_WORKSPACE', 'CODEX_WORKSPACE', 'QWEN_AUDIO_AGENT_BACKEND_MODEL']
@@ -33,13 +35,14 @@ export function updateDesktopConfig(path, input, allowed = [...fields, ...agentF
   const values = Object.fromEntries(allowed.filter(key => typeof input[key] === 'string' && (input[key].trim() || ((agentFields.includes(key) && key !== 'AGENT_PROTOCOL') || mediaFields.includes(key)))).map(key => {
     const value = input[key].trim()
     if (/[\r\n\0]/.test(value) || value.length > 4096) throw new Error('密钥格式无效')
+    if (SERVICE_CREDENTIAL_KEYS.includes(key)) validateServiceCredential(key, value)
     if (key === 'SINGING_ACE_URL' && value) {
       const url = new URL(value)
       if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password || url.search || url.hash) throw new Error('歌曲服务必须是本机 HTTP 地址')
     }
     if (value && regionFields.includes(key) && !['global', 'china'].includes(value)) throw new Error('请选择国际站或国内站')
     if (value && mediaFields.includes(key) && !regionFields.includes(key) && key !== 'SINGING_ACE_URL' && (!isAbsolute(value) || !existsSync(value) || !statSync(value).isFile())) throw new Error('请选择已存在文件的绝对路径')
-    if (key === 'AGENT_PROTOCOL' && !['claude', 'codex', 'none'].includes(value)) throw new Error('不支持的 Agent 类型')
+    if (key === 'AGENT_PROTOCOL' && !isAllowedAgentProtocol(value)) throw new Error('不支持的 Agent 类型')
     if (value && key.endsWith('_WORKSPACE') && (!isAbsolute(value) || !existsSync(value) || !statSync(value).isDirectory())) throw new Error('工作目录必须是已存在的绝对目录')
     // dotenv quoted values are literal strings, not JSON: backslashes must not
     // be escaped, and an embedded matching quote ends the value.

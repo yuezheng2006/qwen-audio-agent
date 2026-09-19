@@ -2,7 +2,7 @@
 
 <!-- Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · designed-as-app -->
 
-本规范锁定现有深色声音工作室的控件语言，覆盖对话、声音、资料、设置及弹层。底色、边框、正文与普通按钮采用中性黑灰白，品牌紫仅保留在标识；少量灰玫瑰色提示选中关系，状态分别使用绿/琥珀/红，保持中文可读性；启动默认进入工作台；保留既有功能页面和业务流程。
+本规范锁定现有深色声音工作室的控件语言，覆盖对话、声音、资料、设置及弹层。侧栏与内容区共用同一块玄黑中性底，表面与抬起层用冷灰抬起，不把暮山紫铺进页面底或卡片壳。品牌藕荷只用于标识和选中；顶区不做彩色光晕底，强调色不铺成整页底，也不充当普通按钮底。状态分别使用绿/琥珀/红，保持中文可读性；启动默认进入工作台；保留既有功能页面和业务流程。
 
 ## 唯一来源
 
@@ -20,7 +20,7 @@
 
 控件统一 border-box；圆角8px（`--control-radius`）、边框1px、横向内边距12px、文字13px/20px。主操作使用近白底色与深色文字（`--color-primary`），普通操作使用 `--color-control-default`。强调色不承担整页底色或普通按钮底色。按钮单行显示，窄屏由父级换行，不截断关键动作。高度不得出现 27/35/42px 等例外。
 
-已有 `.voice-primary-btn`、`.studio-generate-button`、`.singing-submit` 等接入主操作别名；`.studio-quiet-button`、`.studio-icon-button` 接入紧凑别名。新页面使用 `web/src/ui/button.jsx` 的 `Button`，不继续扩充随意尺寸。
+已有 `.voice-primary-btn`、`.studio-generate-button`、`.voice-clone-submit`、`.singing-submit` 等接入主操作别名；`.studio-quiet-button`、`.studio-icon-button` 接入紧凑别名。新页面使用 `web/src/ui/button.jsx` 的 `Button` 与 `web/src/ui/select.jsx` 的 `Select`，不继续扩充随意尺寸，也不把状态文案塞进原生 `<select>` 选项。
 
 ## 完整状态
 
@@ -47,15 +47,18 @@
 | 页面垂直内边距 | `--layout-page-padding-block` / `--layout-page-padding-block-end` | 16px / 32px |
 | 页头 | `--layout-header-min-height`、`--layout-header-padding-bottom`、`--layout-header-margin-bottom` | 40px、12px、16px |
 | 内容区间距 | `--layout-content-gap` | 24px |
-| 区内簇间距 | `--layout-cluster-gap` / `--layout-section-gap` | 8px / 16px |
+| 区内簇间距 | `--layout-cluster-gap` / `--layout-section-gap` / `--layout-icon-gap` | 8px / 16px / 12px |
+| 侧栏图标 | `--icon-size-xl` | 24px |
 | 侧栏弹层 | `--layout-sheet-inset`、`--layout-sheet-offset-top`、`--layout-sheet-width` | 12px、顶栏+12px、420px |
 | 弹出层 | `--layout-popover-min-width` / `max-width` / `padding` | 180 / 280 / 12px |
 
 `web/src/ui/layout.css` 把工作室 drawer、header、内容区接到上述 token。禁止在页面样式里写 18px、22px、30px 等偏离 4/8pt 的内边距。
 
+工作台随视口改列：≤700px 单列，701–1100px 双列，≤1100px 生成记录为贴视口右缘的通高抽屉（从右侧滑入，不是悬浮圆角卡片），≥1101px 三列并随宽屏拉长。窄屏工作室页签横向滑动，不折成多行网格。
+
 ## 结构例外与弹层
 
-完整卡片、导航条目、音频可视化、角色选择项不是普通按钮。使用明确的 `.ui-structural-button` 排除尺寸与背景接管，保留键盘焦点、禁用状态和可访问语义。已存在的 rail、overview/card 与 tab/option/switch 有兼容例外；新结构按钮必须显式标注。
+完整卡片、导航条目、音频可视化、角色选择项不是普通按钮。使用明确的 `.ui-structural-button` 排除尺寸与背景接管，保留键盘焦点、禁用状态和可访问语义。已存在的 rail、overview/card 与 tab/option/switch 有兼容例外；新结构按钮必须显式标注。对话页底部录音台的开始键 `.conversation-capture` 是结构按钮：桌面 64px 圆钮，≤700px 与矮窗口收成 44px，不套 36px 动作高度。
 
 checkbox、radio、range、file、hidden、color 输入不按单行文本控件尺寸重写。textarea 不固定36px：普通96px起，工作台文稿在桌面按剩余视口伸缩、96px起，手机240px起，对话输入44px起、最大140px。复合搜索/密码输入的外壳尺寸由页面负责，避免双层边框。
 
@@ -73,6 +76,8 @@ checkbox、radio、range、file、hidden、color 输入不按单行文本控件�
 - `web/src/ui-controls.css`：共享控件及状态最终层。
 - `web/src/ui/layout.css`：工作室页面容器 / 页头 / 内容区内边距。
 - `web/src/ui/button.jsx`：标准按钮组件。
+- `web/src/ui/select.jsx`：标准选择器（触发器 36px，菜单项 32px）。
+- `web/src/studio/synthesis-history.js`：生成记录本机持久化。
 - `web/src/main.jsx`：最终层导入。
 - `web/test/ui-control-tokens.test.mjs`：静态防漂移守护。
 
@@ -82,9 +87,9 @@ checkbox、radio、range、file、hidden、color 输入不按单行文本控件�
 
 ## 工作台层级与结构行
 
-工作台采用「选择音色 → 输入文稿 → 生成音频」的顺序，文稿为主体，生成记录为辅助区。音色行显式使用 `.ui-structural-button`，高度自适应且至少64px；名称与说明分行，勾选标识表达选中，禁止套用36px动作按钮的固定高度。验收必须使用实际数量、含长名称的音色数据，不能只测空态。普通用户页面不直接展示provider ID，列表使用「本机朗读」「在线合成」，详情使用通义语音等可理解名称。
+工作台采用「选择音色 → 输入文稿 → 生成音频」的顺序，文稿为主体，生成记录为辅助区。界面以图标与头像为主、文字为辅：侧栏与窄屏页签只保留图标（名称放在 `aria-label` / `title`），工作台去掉步骤编号与说明句，次要动作做成 32px 图标按钮。音色行显式使用 `.ui-structural-button`，高度自适应且至少64px；列表只显示名称与头像，勾选标识表达选中，禁止套用36px动作按钮的固定高度。验收必须使用实际数量、含长名称的音色数据，不能只测空态。普通用户页面不直接展示provider ID；音色详情弹层仍使用通义语音等可理解名称。
 
-工作台首屏规则：桌面以剩余窗口高度分配文稿区，音色列表独立滚动；生成按钮保持可见。窄桌面生成记录默认收起，完成后显示条数，由用户展开查看，避免结果自动遮盖编辑和生成操作。低窗口收起重复说明，控件高度不缩小。
+工作台首屏规则：桌面以剩余窗口高度分配文稿区，底部保留 `--layout-page-padding-block-end`，不贴视口或底栏；列宽随窗口连续伸缩，不锁死上限。音色列表独立滚动；生成按钮保持可见。选中音色只在列表行上表达，不在标题和合成设置里重复姓名。窄屏与中宽屏生成记录默认收起，点时钟图标从右侧抽屉查看，避免结果自动遮盖编辑和生成操作。低窗口收起重复说明，控件高度不缩小。生成记录保存在本机 IndexedDB，刷新后仍可试听、下载和收藏，最多保留 20 条。图标使用 Phosphor Fill（`web/src/ui/icons.jsx`，来源 Iconify / icons.cyber101.cc）。
 
 ## 本机资源授权
 
@@ -98,6 +103,6 @@ checkbox、radio、range、file、hidden、color 输入不按单行文本控件�
 
 ## 创作工作流（2026-09-09）
 
-声音设计采用输入/已保存结果双区；试听文稿与服务说明折叠。克隆先样本后命名，模型与已有音色ID单独展开。故事段落排序必须连同角色、台词与真实音色ID一起移动，草稿修改后原音频标记为上次结果。有声读物先导入再检查章节。转录采用素材/结果双区，窄屏单列；素材可拖入、更换、移除，字幕排版按需展开。
+声音设计页头常显当前服务（通义语音与实际模型），试听文稿仍折叠。克隆页服务与模型同一行、同为 36px 控件；配置状态与能力检测放在设置 → 账号与密钥，选择器不再显示待检测徽标。网页可以把 API Key 保存在本机浏览器并同步到本机网关，设置里提供申请/开通入口。公网录音提示收进该设置条，不另起一张不对齐的卡片。单人合成与播客对谈的生成区同样露出服务名，不把供应商藏进折叠或弹层。合成、故事与有声读物收口到侧栏「播客」，页内用形式芯片切换单人 / 播客 / 有声书，芯片高度沿用 36px，不新增第三套控件高度。播客对谈工具条与段落行使用同一套 32/36/44 控件高度，生成键不拉满；段落排序必须连同角色、台词与真实音色 ID 一起移动。有声书仍先导入再检查章节；长文按句分块合成并落盘，已生成章节可逐章下载、打包 ZIP 或拼接整书 WAV。转录采用素材/结果双区，窄屏单列；素材可拖入、更换、移除，字幕排版按需展开。
 
 工作区滚动标题使用不透明canvas背景，不允许后方按钮透过模糊层造成亮带。故事排序/删除工具列按真实内容宽度分配，不沿用单按钮28px列。移动底栏上方必须留出滚动目标安全区，验收同时检查动作按钮与段落工具未被遮挡。

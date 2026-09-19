@@ -28,13 +28,16 @@ export const STT_CAPABILITIES = Object.freeze({
 // touching the cascade session.
 
 class DashScopeRecognizer {
-  constructor(cascadeConfig, { onPartial } = {}) {
+  constructor(cascadeConfig, { onPartial, languageHints } = {}) {
     const { stt, dashscopeWsUrl } = cascadeConfig
     this.onPartial = onPartial
     this.sentences = []
     this.partial = ''
     this.finalResolvers = []
     this.failure = null
+    const hints = [...new Set((Array.isArray(languageHints) ? languageHints : [])
+      .map(item => String(item || '').trim())
+      .filter(Boolean))]
     this.task = new DashScopeTask({
       url: dashscopeWsUrl,
       apiKey: stt.apiKey,
@@ -45,6 +48,7 @@ class DashScopeRecognizer {
       parameters: {
         format: 'pcm',
         sample_rate: 16000,
+        ...(hints.length ? { language_hints: hints } : {}),
       },
       onResult: payload => this.handleResult(payload),
       onError: error => this.handleError(error),

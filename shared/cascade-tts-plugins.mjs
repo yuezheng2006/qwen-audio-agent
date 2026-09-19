@@ -56,6 +56,9 @@ export function listCascadeTtsPassthroughEnvKeys() {
     'CASCADE_TTS_API_KEY',
     'CASCADE_TTS_INSTRUCTION',
     'CASCADE_TTS_LATENCY',
+    'CASCADE_TTS_SPEED',
+    'CASCADE_TTS_PITCH',
+    'CASCADE_TTS_VOLUME',
   ])
   for (const plugin of plugins.values()) {
     for (const key of plugin.envKeys || []) keys.add(key)
@@ -72,11 +75,17 @@ export function resolveCascadeTtsPluginConfig(env = {}, sharedKey = '') {
     apiKey: env.CASCADE_TTS_API_KEY || sharedKey,
   }
   const voiceLabel = String(env.CASCADE_TTS_VOICE_LABEL || '').trim() || null
+  const speed = Number(env.CASCADE_TTS_SPEED)
+  const pitch = Number(env.CASCADE_TTS_PITCH)
+  const vol = Number(env.CASCADE_TTS_VOLUME)
   return {
     provider,
     sampleRate: 24000,
     ...resolved,
     voiceLabel,
+    ...(Number.isFinite(speed) ? { speed } : {}),
+    ...(Number.isFinite(pitch) ? { pitch } : {}),
+    ...(Number.isFinite(vol) ? { vol } : {}),
   }
 }
 
@@ -138,7 +147,7 @@ registerCascadeTtsPlugin({
   aliases: [],
   preserve: false,
   cascadeLabel: 'Cascade（VAD→STT→LLM→Qwen-Audio-TTS）',
-  envKeys: ['CASCADE_TTS_INSTRUCTION'],
+  envKeys: ['CASCADE_TTS_INSTRUCTION', 'CASCADE_TTS_SPEED', 'CASCADE_TTS_PITCH', 'CASCADE_TTS_VOLUME'],
   resolveConfig(env, { sharedKey }) {
     const instruction = String(env.CASCADE_TTS_INSTRUCTION || '').trim()
     return {
@@ -152,6 +161,9 @@ registerCascadeTtsPlugin({
         || 'longanhuan_v3.6'
       ),
       apiKey: env.CASCADE_TTS_API_KEY || sharedKey,
+      speed: env.CASCADE_TTS_SPEED,
+      pitch: env.CASCADE_TTS_PITCH,
+      volume: env.CASCADE_TTS_VOLUME,
       ...(instruction ? { instruction } : {}),
     }
   },
@@ -353,7 +365,11 @@ registerCascadeTtsPlugin({
     'MINIMAX_VOICE_ID',
     'MINIMAX_MODEL',
     'MINIMAX_API_BASE_URL',
+    'MINIMAX_GROUP_ID',
     'MINIMAX_LANGUAGE_BOOST',
+    'CASCADE_TTS_SPEED',
+    'CASCADE_TTS_PITCH',
+    'CASCADE_TTS_VOLUME',
   ],
   resolveConfig(env, { sharedKey }) {
     return {
@@ -369,7 +385,11 @@ registerCascadeTtsPlugin({
         env.MINIMAX_API_BASE_URL,
         'https://api.minimaxi.com',
       ),
+      minimaxGroupId: String(env.MINIMAX_GROUP_ID || '').trim(),
       minimaxLanguageBoost: env.MINIMAX_LANGUAGE_BOOST || 'Chinese',
+      speed: env.CASCADE_TTS_SPEED,
+      pitch: env.CASCADE_TTS_PITCH,
+      volume: env.CASCADE_TTS_VOLUME,
     }
   },
   displayName(id) {

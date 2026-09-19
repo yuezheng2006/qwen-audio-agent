@@ -238,8 +238,10 @@ test('conversation workspace: occupied admission remains explicit and does not a
   await page.waitForTimeout(700)
   assert.equal(attempts, before)
   assert.equal(await panel.getByText('实时语音连接中断，正在重连', { exact: true }).count(), 0)
-  await page.getByText('连接与能力', { exact: true }).click();
-    await page.getByRole('region', { name: '聆界双 Agent 工作空间' }).getByText('其他入口占用', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '说明', exact: true }).click();
+  await page.getByRole('dialog', { name: '对话说明' }).getByText('其他入口占用', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: '对话说明' }).waitFor({ state: 'hidden' })
   await panel.getByRole('button', { name: '重新连接', exact: true }).click()
   await panel.getByRole('status').filter({ hasText: '语音被占用' }).waitFor()
   assert.equal(attempts, before + 1)

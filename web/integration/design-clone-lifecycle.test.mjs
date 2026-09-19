@@ -11,6 +11,53 @@ async function openClone(t) {
   return page
 }
 
+test('clone service and model controls share one aligned row', { timeout: 60000 }, async t => {
+  const page = await openClone(t)
+  const row = await page.evaluate(() => {
+    const service = document.querySelector('.clone-shared-settings .ui-select-trigger')
+    const model = document.querySelector('.clone-shared-settings [aria-label="模型 ID"]')
+    const settings = document.querySelector('.clone-shared-settings')
+    const serviceBox = service.getBoundingClientRect()
+    const modelBox = model.getBoundingClientRect()
+    return {
+      topDiff: Math.abs(serviceBox.top - modelBox.top),
+      heightDiff: Math.abs(serviceBox.height - modelBox.height),
+      serviceHeight: serviceBox.height,
+      overflow: settings.scrollWidth > settings.clientWidth + 1,
+    }
+  })
+  assert.ok(row.topDiff < 1, JSON.stringify(row))
+  assert.ok(row.heightDiff < 1, JSON.stringify(row))
+  assert.equal(row.serviceHeight, 36)
+  assert.equal(row.overflow, false)
+})
+
+test('clone workbench packs sample and extract without a sparse gap', { timeout: 60000 }, async t => {
+  const page = await openClone(t)
+  const layout = await page.evaluate(() => {
+    const settings = document.querySelector('.clone-shared-settings')
+    const workbench = document.querySelector('.clone-workbench')
+    const recorder = document.querySelector('.voice-recorder')
+    const extract = document.querySelector('.voice-recorded-clone-form')
+    const importForm = document.querySelector('.voice-import-form')
+    const s = settings.getBoundingClientRect()
+    const w = workbench.getBoundingClientRect()
+    const r = recorder.getBoundingClientRect()
+    const e = extract.getBoundingClientRect()
+    const i = importForm.getBoundingClientRect()
+    return {
+      settingsToWorkbench: w.top - s.bottom,
+      recorderExtractTop: Math.abs(r.top - e.top),
+      importBelowWorkbench: i.top - w.bottom,
+      sameSurface: recorder.parentElement === extract.parentElement,
+    }
+  })
+  assert.equal(layout.sameSurface, true)
+  assert.ok(layout.settingsToWorkbench < 32, JSON.stringify(layout))
+  assert.ok(layout.recorderExtractTop < 2, JSON.stringify(layout))
+  assert.ok(layout.importBelowWorkbench < 32, JSON.stringify(layout))
+})
+
 test('clone recorder stops a late microphone grant after leaving the tab', { timeout: 60000 }, async t => {
   const page = await openClone(t)
   await page.evaluate(() => {
@@ -52,11 +99,11 @@ test('design can preview an existing approved voice and retry a failed preview',
   })
   await openStudio(page, url)
   await openStudioView(page, '声音设计')
-  await page.getByLabel('已保存的设计音色').selectOption(profile.id)
+  await page.getByRole('listitem').filter({ hasText: '已保存旁白' }).click()
   await page.getByRole('button', { name: '试听已保存音色' }).click()
   await page.getByRole('alert').filter({ hasText: '演示临时不可用' }).waitFor()
   await page.getByRole('button', { name: '试听已保存音色' }).click()
-  await page.locator('.voice-design-panel audio').waitFor()
+  await page.locator('.design-preview-player').waitFor()
   assert.match(await page.locator('.voice-design-panel audio').getAttribute('src'), /voice\/profiles\/saved-design\/preview$/)
   assert.equal(requests, 2)
 })

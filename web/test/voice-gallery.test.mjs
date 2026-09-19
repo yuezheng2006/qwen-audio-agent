@@ -3,13 +3,16 @@ import test from 'node:test'
 import {
   CURATED_CELEB_NAMES,
   DEMOTED_CELEB_NAMES,
+  designServiceCaption,
   friendlyVoiceName,
   isDraftCelebVoice,
+  isStudioReadyProfile,
   organizeVoiceProfiles,
   previewDownloadFilename,
   previewDownloadHref,
   previewUrlFor,
   shortTechnicalId,
+  voiceServiceLabel,
 } from '../src/voice-gallery.js'
 
 test('transport IDs stay in tooltips, not as hero strings', () => {
@@ -70,9 +73,10 @@ test('gallery hides celeb drafts by default', () => {
   assert.deepEqual(visible.map(item => item.label), [
     '罗永浩·大连·降噪',
     '刘震云·北大·降噪',
+    '雷军·年度演讲·降噪',
     '我的克隆',
   ])
-  assert.equal(organizeVoiceProfiles(profiles, { showAll: true }).length, 6)
+  assert.equal(organizeVoiceProfiles(profiles, { showAll: true }).length, 7)
 })
 
 test('preview download uses friendly wav name', () => {
@@ -89,9 +93,9 @@ test('preview download uses friendly wav name', () => {
   assert.equal(previewDownloadHref({ id: 'x' }), '')
 })
 
-test('hidden voices stay out of every organized selector without changing source assets', () => {
+test('雷军 stays selectable and is not confused with 雷军民', () => {
  const source = [{id:'hidden',label:'雷军·降噪'}, {id:'safe',label:'雷军民'}, {id:'other',label:'罗永浩·降噪'}]
- assert.deepEqual(organizeVoiceProfiles(source,{showAll:true}).map(x=>x.id).sort(), ['other','safe'])
+ assert.deepEqual(organizeVoiceProfiles(source,{showAll:true}).map(x=>x.id).sort(), ['hidden','other','safe'])
  assert.equal(source.length,3)
 })
 
@@ -107,6 +111,35 @@ test('business selectors recommend one ready version per provider and name witho
   {id:'unnamed-a',provider:'dashscope',status:'ready'},
   {id:'unnamed-b',provider:'dashscope',status:'ready'},
  ]
- assert.deepEqual(recommendedVoiceProfiles(profiles).map(p=>p.id).sort(),['best','other-provider','unnamed-a','unnamed-b'])
+ assert.deepEqual(recommendedVoiceProfiles(profiles).map(p=>p.id).sort(),['best','hidden','other-provider','unnamed-a','unnamed-b'])
  assert.equal(profiles.length,8)
+})
+
+test('library origin separates design from clone and keeps unknown as clone', async () => {
+ const { filterVoicesByOrigin, voiceOrigin, voiceOriginLabel } = await import('../src/voice-gallery.js')
+ const voices = [
+  { id: 'a', label: '克隆旁白', source: 'clone' },
+  { id: 'b', label: '设计旁白', source: 'design' },
+  { id: 'c', label: '未标注' },
+ ]
+ assert.equal(voiceOrigin(voices[1]), 'design')
+ assert.equal(voiceOrigin(voices[2]), 'clone')
+ assert.equal(voiceOriginLabel(voices[1]), '声音设计')
+ assert.deepEqual(filterVoicesByOrigin(voices, 'design').map(item => item.id), ['b'])
+ assert.deepEqual(filterVoicesByOrigin(voices, 'clone').map(item => item.id), ['a', 'c'])
+ assert.equal(filterVoicesByOrigin(voices, 'all').length, 3)
+ assert.equal(filterVoicesByOrigin(voices, 'reference').length, 3)
+})
+
+test('design service caption stays visible and uses friendly names', () => {
+  assert.equal(voiceServiceLabel('dashscope'), '通义语音')
+  assert.equal(voiceServiceLabel('listenhub'), 'ListenHub 语音')
+  assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'listenhub' }), true)
+  assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'fish' }), false)
+  assert.equal(designServiceCaption(null), '尚未连接声音设计服务')
+  assert.equal(designServiceCaption({ id: 'dashscope' }), '通义语音 · CosyVoice')
+  assert.equal(
+    designServiceCaption({ id: 'dashscope', design_model: 'cosyvoice-v3.5-plus' }),
+    '通义语音 · CosyVoice v3.5-plus',
+  )
 })

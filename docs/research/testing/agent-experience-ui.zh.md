@@ -5,11 +5,11 @@
 ## 实现
 
 - `web/src/App.jsx`：默认对话；首页绑定现有健康状态；复用声音工作台、模型与配置、资料库入口。
-- `web/src/AgentExperiencePanel.jsx` / `agent-experience.css`：展示两条能力线、Gateway连接状态、四个示例、记忆查看/修改/忘记。
+- `web/src/AgentExperiencePanel.jsx` / `agent-experience.css`：展示两条能力线、Gateway连接状态、五个示例、记忆查看/修改/忘记。
 - `web/src/agent-experience.js`：示例及状态判定。
 - `web/src/MultimodalComposer.jsx`：接收带唯一ID的草稿请求，聚焦输入框，保留附件；中文输入法组合阶段 Enter 不发送。
 
-“继续聊 / 本地文件任务 / 记忆偏好 / 资料问答”只填入草稿，用户点击发送才进入既有会话流程。示例不直接执行模型、工具或记忆写入。
+“继续聊 / 本地文件任务 / 记忆偏好 / 资料问答 / 客服办理”只填入草稿，用户点击发送才进入既有会话流程。示例不直接执行模型、工具或记忆写入。
 
 记忆仅在点击“查看记忆”后 GET `/api/memory?scope=all&limit=64`；有读取中、空态、失败和刷新。可见条目可修改或忘记，写入走 PATCH `/api/memory` 精确原文编辑。设置「一般 → 记忆」共用同一面板，并提供不含密钥的导出/导入。首页写明未验收全双工；口头确认以列表为准。
 

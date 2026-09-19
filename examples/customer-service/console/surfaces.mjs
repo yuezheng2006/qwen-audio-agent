@@ -119,6 +119,7 @@ export function buildFrontendMcp(suggestions, {
       'customer-service': {
         enabled: true,
         url: serverUrl,
+        sessionBinding: { query: 'sessionId' },
         tools,
       },
     },

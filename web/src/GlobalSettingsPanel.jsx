@@ -1,25 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  AudioLines,
-  Bookmark,
-  Bot,
-  HardDrive,
-  Headphones,
-  Info,
-  KeyRound,
-  Layers,
-  Lock,
-  Palette,
-  RefreshCw,
-  ScrollText,
-  Shield,
-  Wifi,
-} from 'lucide-react'
 import { localAgentStatus } from './local-agent-status.js'
 import VoiceDiagnosticsPanel from './VoiceDiagnosticsPanel.jsx'
 import LocalResourcesPanel from './LocalResourcesPanel.jsx'
 import LocalMediaSettingsPanel from './LocalMediaSettingsPanel.jsx'
 import EnvironmentPanel from './EnvironmentPanel.jsx'
+import LocalAgentStatusPanel from './LocalAgentStatusPanel.jsx'
+import LocalAgentRoster from './LocalAgentRoster.jsx'
+import { agentProtocolLabel, backendsFromExecutables, isAllowedAgentProtocol } from './local-agent-roster.js'
 import AppUpdateSettings from './AppUpdateSettings.jsx'
 import AudioDeviceSettings from './AudioDeviceSettings.jsx'
 import AppearanceSettings from './AppearanceSettings.jsx'
@@ -45,23 +32,24 @@ import {
   flattenSettingsItems,
   settingsSearchShortcut,
 } from './settings-catalog.js'
+import { Icon } from './ui/icons.jsx'
 import './settings-shell.css'
 
-const PAGE_ICONS = {
-  palette: Palette,
-  bookmark: Bookmark,
-  audio: AudioLines,
-  layers: Layers,
-  headphones: Headphones,
-  bot: Bot,
-  key: KeyRound,
-  shield: Shield,
-  storage: HardDrive,
-  network: Wifi,
-  refresh: RefreshCw,
-  lock: Lock,
-  scroll: ScrollText,
-  info: Info,
+const SETTINGS_ICONS = {
+  palette: 'palette',
+  bookmark: 'bookmark',
+  audio: 'waveform',
+  layers: 'stack',
+  headphones: 'headphones',
+  bot: 'robot',
+  key: 'key',
+  shield: 'shield',
+  storage: 'hardDrives',
+  network: 'wifiHigh',
+  refresh: 'refresh',
+  lock: 'lock',
+  scroll: 'file',
+  info: 'info',
 }
 
 function ConnectionSettings({ active, providers, selected, runtime, onSelectProvider }) {
@@ -69,22 +57,19 @@ function ConnectionSettings({ active, providers, selected, runtime, onSelectProv
   return (
     <div className="settings-page">
       <section className="settings-card">
-        <h2>前台模式</h2>
+        <h2><Icon name="stack" size={16} /> 前台模式</h2>
         {choice.options.length ? (
-          <label className="voice-field">
-            <span>前台模式</span>
-            <select
-              aria-label="设置前台语音引擎"
-              value={choice.effectiveSelected}
-              onChange={event => onSelectProvider?.(event.target.value)}
-            >
-              {choice.options.map(option => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <select
+            aria-label="设置前台语音引擎"
+            value={choice.effectiveSelected}
+            onChange={event => onSelectProvider?.(event.target.value)}
+          >
+            {choice.options.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
         ) : (
-          <p>连接服务后可在此选择级联对话或实时对话。</p>
+          <p>连接服务后可选择级联、通义实时，或本机 MiniCPM-o / Speech-to-Speech。</p>
         )}
       </section>
       <LocalMediaSettingsPanel active={active} />
@@ -111,20 +96,13 @@ function AboutSettings({ active }) {
   return (
     <div className="settings-page">
       <section className="settings-card">
-        <h2>聆界 Lingora</h2>
         <div className="settings-row">
-          <div>
-            <strong>版本</strong>
-            <small>桌面壳走 client_info；网页预览显示应用版本。</small>
-          </div>
+          <strong><Icon name="info" size={16} /> 版本</strong>
           <span>{version}</span>
         </div>
         <div className="settings-row">
-          <div>
-            <strong>客户端</strong>
-            <small>{info?.product || 'Lingora'} · {client}</small>
-          </div>
-          <span>{info?.platform ? `${info.platform}/${info.architecture || ''}` : '浏览器'}</span>
+          <strong><Icon name="cpu" size={16} /> 客户端</strong>
+          <span>{info?.platform ? `${info.platform}/${info.architecture || ''}` : '浏览器'} · {client}</span>
         </div>
       </section>
     </div>
@@ -141,8 +119,10 @@ export default function GlobalSettingsPanel({
   selected,
   onSelectProvider,
   onLanguageChange,
+  initialPage = DEFAULT_SETTINGS_PAGE,
+  onInitialPageConsumed,
 }) {
-  const [page, setPage] = useState(DEFAULT_SETTINGS_PAGE)
+  const [page, setPage] = useState(initialPage)
   const [query, setQuery] = useState('')
   const searchRef = useRef(null)
   const panelRef = useRef(null)
@@ -152,39 +132,66 @@ export default function GlobalSettingsPanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [revision, setRevision] = useState(0)
+  const [revision] = useState(0)
   const [stopped, setStopped] = useState(false)
+  const [healthTick, setHealthTick] = useState(0)
+  const [restartRequired, setRestartRequired] = useState(false)
+  const [scanning, setScanning] = useState(false)
   const workspaceDrafts = useRef({})
   const groups = useMemo(() => filterSettingsGroups(query), [query])
   const visibleItems = useMemo(() => flattenSettingsItems(groups), [groups])
   const current = flattenSettingsItems().find(item => item.id === page)
-  const PageIcon = PAGE_ICONS[current?.icon] || Palette
+  const pageIcon = SETTINGS_ICONS[current?.icon] || 'gear'
   const shortcut = settingsSearchShortcut()
   const running = localAgentStatus(runtime)
   const savedWorkspace = draft.agent === 'claude' ? snapshot?.agent?.claudeWorkspace : snapshot?.agent?.codexWorkspace
   const dirty = loaded && (draft.agent !== snapshot?.agent?.protocol || (draft.agent !== 'none' && draft.workspace.trim() !== (savedWorkspace || '')))
-  const runningProtocol = runtime?.backend?.protocol || runtime?.backend?.kind
-  const needsRestart = ['claude', 'codex', 'none'].includes(runningProtocol) && snapshot?.agent?.protocol !== runningProtocol
+  const runningProtocol = snapshot?.agent?.protocol || runtime?.backend?.protocol || 'none'
+  const runningAgentLabel = agentProtocolLabel(runningProtocol)
   const configDirectory = environment?.dataDirectory || environment?.configDirectory || snapshot?.dataDirectory || snapshot?.configDirectory
   const gatewayOrigin = nativeGatewayOrigin() || 'http://127.0.0.1:3101'
   const currentVoiceRaw = runtime?.cascade?.voiceLabel || runtime?.realtimeVoiceLabel || ''
   const currentVoiceName = currentVoiceRaw ? friendlyVoiceName({ label: currentVoiceRaw }) : '尚未获取音色'
   useEffect(() => {
+    if (!active || initialPage !== 'keys') return undefined
+    setPage('keys')
+    onInitialPageConsumed?.()
+  }, [active, initialPage, onInitialPageConsumed])
+  useEffect(() => {
     if (!active || loaded) return undefined
     const abort = new AbortController()
-    readNativeEnvironment().then(data => {
-      if (!data) throw new Error('请在桌面客户端管理本机 Agent 设置。')
-      if (!abort.signal.aborted) {
-        setSnapshot(data)
-        setDraft({
-          agent: data.agent?.protocol || 'none',
-          workspace: data.agent?.protocol === 'claude' ? data.agent?.claudeWorkspace || '' : data.agent?.codexWorkspace || '',
-        })
-        setLoaded(true)
-        setError('')
+    setScanning(true)
+    readNativeEnvironment().then(async data => {
+      if (abort.signal.aborted) return null
+      if (!data) {
+        if (isNativeClient()) throw new Error('无法读取本机 Agent 设置。')
+        const response = await fetch(apiUrl('environment/agent'), { cache: 'no-store', signal: abort.signal })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(payload.error || '无法读取执行端。')
+        return { agent: { protocol: payload.protocol || 'none', backends: payload.backends || [] } }
       }
+      let backends = backendsFromExecutables(data.agent?.executables)
+      try {
+        const response = await fetch(apiUrl('environment/agent'), { cache: 'no-store', signal: abort.signal })
+        const payload = await response.json().catch(() => ({}))
+        if (response.ok && Array.isArray(payload.backends)) backends = payload.backends
+      } catch {
+        if (abort.signal.aborted) return null
+      }
+      return { ...data, agent: { ...(data.agent || {}), backends } }
+    }).then(data => {
+      if (!data || abort.signal.aborted) return
+      setSnapshot(data)
+      setDraft({
+        agent: data.agent?.protocol || 'none',
+        workspace: data.agent?.protocol === 'claude' ? data.agent?.claudeWorkspace || '' : data.agent?.codexWorkspace || '',
+      })
+      setLoaded(true)
+      setError('')
     }).catch(reason => {
       if (!abort.signal.aborted) setError(reason.message)
+    }).finally(() => {
+      if (!abort.signal.aborted) setScanning(false)
     })
     return () => abort.abort()
   }, [active, loaded, revision])
@@ -241,16 +248,65 @@ export default function GlobalSettingsPanel({
       setBusy(false)
     }
   }
-  const save = async withRestart => {
+  const save = async (withRestart, protocol = draft.agent) => {
+    if (!isNativeClient()) {
+      const response = await fetch(apiUrl('environment/agent'), {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ protocol }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || '无法切换执行端')
+      setSnapshot(current => ({
+        ...(current || {}),
+        agent: {
+          ...(current?.agent || {}),
+          protocol: data.protocol,
+          backends: data.backends || current?.agent?.backends,
+        },
+      }))
+      setNotice(data.restartRequired ? '已切换，重启本机服务后生效。' : '已切换执行端。')
+      setRestartRequired(Boolean(data.restartRequired))
+      setHealthTick(value => value + 1)
+      return
+    }
     const settings = {
-      AGENT_PROTOCOL: draft.agent,
-      ...(draft.agent === 'claude' ? { CLAUDE_WORKSPACE: draft.workspace } : draft.agent === 'codex' ? { CODEX_WORKSPACE: draft.workspace } : {}),
+      AGENT_PROTOCOL: protocol,
+      ...(protocol === 'claude' ? { CLAUDE_WORKSPACE: draft.workspace } : protocol === 'codex' ? { CODEX_WORKSPACE: draft.workspace } : {}),
     }
     const data = await configureNativeServices(settings)
-    setSnapshot(data)
+    setSnapshot(current => ({
+      ...data,
+      agent: {
+        ...(data.agent || {}),
+        backends: data.agent?.backends || current?.agent?.backends,
+      },
+    }))
     onEnvironmentChange?.(data)
     setNotice(data.saved === false ? '没有需要保存的更改。' : data.restartRequired ? '设置已保存，重启本机服务后生效。' : '设置已保存。')
+    setRestartRequired(Boolean(data.restartRequired))
+    setHealthTick(value => value + 1)
     if (withRestart) await restart()
+  }
+  const scanAgents = async () => {
+    setScanning(true)
+    try {
+      const response = await fetch(apiUrl('environment/agent'), { cache: 'no-store' })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || '无法扫描本机运行时。')
+      setSnapshot(current => ({
+        ...(current || {}),
+        agent: {
+          ...(current?.agent || {}),
+          protocol: current?.agent?.protocol || payload.protocol || 'none',
+          backends: payload.backends || [],
+        },
+      }))
+      const count = (payload.backends || []).filter(item => item.installed).length
+      setNotice(count ? `扫描到 ${count} 个已安装运行时。` : '未扫描到已安装的运行时。')
+    } finally {
+      setScanning(false)
+    }
   }
   return (
     <section ref={panelRef} hidden={!active} className="global-settings-panel" aria-label="全局设置">
@@ -264,6 +320,7 @@ export default function GlobalSettingsPanel({
             placeholder="搜索设置..."
             aria-label="搜索设置"
           />
+          <Icon name="search" className="settings-search-icon" size={16} />
           <kbd>{shortcut}</kbd>
         </div>
         <div className="settings-nav-list">
@@ -271,7 +328,7 @@ export default function GlobalSettingsPanel({
             <section key={group.id} className="settings-nav-group" aria-label={group.label}>
               <h2>{group.label}</h2>
               {group.items.map(item => {
-                const Icon = PAGE_ICONS[item.icon] || Palette
+                const icon = SETTINGS_ICONS[item.icon] || 'gear'
                 const selected = item.id === page
                 return (
                   <button
@@ -282,7 +339,7 @@ export default function GlobalSettingsPanel({
                     aria-current={selected ? 'page' : undefined}
                     onClick={() => setPage(item.id)}
                   >
-                    <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <Icon name={icon} size={16} />
                     <span>{item.label}</span>
                   </button>
                 )
@@ -294,7 +351,7 @@ export default function GlobalSettingsPanel({
       </nav>
       <div className="settings-content">
         <header className="settings-page-header">
-          <PageIcon size={28} strokeWidth={1.6} aria-hidden="true" />
+          <Icon name={pageIcon} size={20} />
           <h1>{current?.label || '设置'}</h1>
         </header>
 
@@ -313,13 +370,12 @@ export default function GlobalSettingsPanel({
         <div hidden={page !== 'voices'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
-              <h2>对话音色</h2>
               <div className="settings-voice-now">
                 {showVoiceAvatar(currentVoiceName) && <VoiceAvatar name={currentVoiceName} />}
                 {voiceIdentityText(currentVoiceName) ? <strong title={currentVoiceName}>{voiceIdentityText(currentVoiceName)}</strong> : null}
               </div>
               <div className="settings-actions">
-                <button type="button" onClick={onOpenVoices}>更换</button>
+                <button type="button" onClick={onOpenVoices}><Icon name="books" size={16} /> 更换</button>
               </div>
             </section>
           </div>
@@ -327,7 +383,7 @@ export default function GlobalSettingsPanel({
 
         <div hidden={page !== 'connection'} className="settings-page-slot">
           <ConnectionSettings
-            active={active}
+            active={active && page === 'connection'}
             providers={providers}
             selected={selected}
             runtime={runtime}
@@ -344,73 +400,77 @@ export default function GlobalSettingsPanel({
             {error && <p role="alert">{error}</p>}
             {notice && <p role="status">{notice}</p>}
             <section className="settings-card">
-              <h2>执行端</h2>
-              <span role="status">{dirty ? '未保存' : loaded ? '已保存' : '待读取'}</span>
-              <p>选择执行任务的客户端，登录与授权由对应程序完成。</p>
-              <label className="voice-field">
-                <span>执行端</span>
-                <select
-                  aria-label="本地 Agent"
-                  value={draft.agent}
-                  disabled={busy || !loaded}
-                  onChange={event => {
-                    workspaceDrafts.current[draft.agent] = draft.workspace
-                    const agent = event.target.value
-                    setDraft({
-                      ...draft,
-                      agent,
-                      workspace: workspaceDrafts.current[agent] ?? (agent === 'claude' ? snapshot?.agent?.claudeWorkspace || '' : snapshot?.agent?.codexWorkspace || ''),
-                    })
-                  }}
-                >
-                  {!['claude', 'codex', 'none'].includes(draft.agent) && <option value={draft.agent} disabled>保留现有执行端：{draft.agent}</option>}
-                  <option value="claude">Claude Code</option>
-                  <option value="codex">Codex</option>
-                  <option value="none">关闭</option>
-                </select>
-              </label>
-              <label className="voice-field">
-                <span>工作目录</span>
-                <input
-                  aria-label="Agent 工作目录"
-                  value={draft.workspace}
-                  disabled={busy || !loaded}
-                  onChange={event => setDraft({ ...draft, workspace: event.target.value })}
-                  placeholder="本机项目文件夹绝对路径；留空使用默认"
-                />
-              </label>
-              {needsRestart && <p>已保存的执行端与当前运行不同，重启后生效。</p>}
-              <p>当前运行：{runtime?.backend?.label || '尚未获取'} · {running.label}</p>
+              <header className="settings-card-toolbar">
+                <div>
+                  <strong>执行端</strong>
+                  <small>已安装的运行时会自动出现</small>
+                </div>
+                <span role="status">{dirty ? '未保存' : loaded ? '已保存' : '读取中'}</span>
+              </header>
+              <LocalAgentRoster
+                value={draft.agent}
+                runningProtocol={runningProtocol}
+                busy={busy}
+                scanning={scanning}
+                backends={snapshot?.agent?.backends}
+                onSelect={agent => {
+                  workspaceDrafts.current[draft.agent] = draft.workspace
+                  setDraft({
+                    ...draft,
+                    agent,
+                    workspace: workspaceDrafts.current[agent] ?? (agent === 'claude' ? snapshot?.agent?.claudeWorkspace || '' : snapshot?.agent?.codexWorkspace || ''),
+                  })
+                  if (!isNativeClient() && agent !== draft.agent) run(() => save(false, agent))
+                }}
+              />
+              {isNativeClient() && (
+                <label className="voice-field">
+                  <span>工作目录</span>
+                  <input
+                    aria-label="Agent 工作目录"
+                    value={draft.workspace}
+                    disabled={busy}
+                    onChange={event => setDraft({ ...draft, workspace: event.target.value })}
+                    placeholder="本机项目文件夹；留空使用默认"
+                  />
+                </label>
+              )}
+              {restartRequired && <p>已保存，重启后生效。</p>}
+              <p>当前运行：{runningAgentLabel || runtime?.backend?.label || '尚未获取'} · {running.label}</p>
               {snapshot?.agent?.executables && (
                 <p>Claude Code：{snapshot.agent.executables.claude?.installed ? '已安装' : '未安装'} · Codex：{snapshot.agent.executables.codex?.installed ? '已安装' : '未安装'}</p>
               )}
               <div className="settings-actions">
-                <button disabled={busy || !loaded || !['claude', 'codex', 'none'].includes(draft.agent)} onClick={() => run(() => save(false))}>保存 Agent 设置</button>
-                <button disabled={busy || !loaded || !['claude', 'codex', 'none'].includes(draft.agent)} onClick={() => run(() => save(true))}>保存并重启</button>
-                <button disabled={busy} onClick={() => run(restart)}>{stopped ? '重试启动服务' : '重启本机服务'}</button>
-                {!loaded && <button disabled={busy} onClick={() => setRevision(value => value + 1)}>重试读取设置</button>}
+                <button type="button" disabled={busy || scanning} onClick={() => run(scanAgents)}>
+                  <Icon name="search" size={16} /> {scanning ? '扫描中…' : '扫描'}
+                </button>
+                <button disabled={busy || !isAllowedAgentProtocol(draft.agent)} onClick={() => run(() => save(false))}>
+                  <Icon name="check" size={16} /> 保存 Agent 设置
+                </button>
+                {isNativeClient() && (
+                  <>
+                    <button disabled={busy || !isAllowedAgentProtocol(draft.agent)} onClick={() => run(() => save(true))}>
+                      <Icon name="refresh" size={16} /> 保存并重启
+                    </button>
+                    <button disabled={busy} onClick={() => run(restart)}>
+                      <Icon name="cpu" size={16} /> {stopped ? '重试启动服务' : '重启本机服务'}
+                    </button>
+                  </>
+                )}
               </div>
             </section>
-            <section className="settings-card">
-              <h2>技能与记忆</h2>
-              <p>技能由所选执行端原生加载，工作目录影响项目级技能。记忆在「一般 → 记忆」或对话页查看、修改和忘记；切换执行端不会自动复制其配置。</p>
-            </section>
+            <LocalAgentStatusPanel healthRevision={`${runtime?.gatewayInstanceId || (runtime?.ok ? 'ready' : 'offline')}:${healthTick}`} configDirectory={configDirectory} />
           </div>
         </div>
 
         <div hidden={page !== 'keys'} className="settings-page-slot">
           <div className="settings-page">
-            <section className="settings-card">
-              <h2>本机密钥</h2>
-              <p>密钥只写在本机配置里。网页版请用桌面客户端保存。</p>
-              {(active || loaded) && (
-                <EnvironmentPanel
-                  environment={environment}
-                  onEnvironmentChange={onEnvironmentChange}
-                  healthRevision={runtime?.gatewayInstanceId || (runtime?.ok ? 'ready' : 'offline')}
-                />
-              )}
-            </section>
+            {(active || loaded) && (
+              <EnvironmentPanel
+                environment={environment}
+                onEnvironmentChange={onEnvironmentChange}
+              />
+            )}
           </div>
         </div>
 
@@ -419,9 +479,8 @@ export default function GlobalSettingsPanel({
         <div hidden={page !== 'permissions'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
-              <h2>麦克风</h2>
-              <p>对话听写与克隆录音需要麦克风。系统拒绝后，本应用不能自行打开权限开关。</p>
-              <p className="settings-next">下一步：打开系统设置 → 隐私与安全性 → 麦克风，允许聆界，然后重启客户端。</p>
+              <h2><Icon name="mic" size={16} /> 麦克风</h2>
+              <p>对话和克隆需要麦克风。请在系统设置里允许聆界后重启客户端。</p>
             </section>
           </div>
         </div>
@@ -429,12 +488,12 @@ export default function GlobalSettingsPanel({
         <div hidden={page !== 'storage'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
-              <h2>本机数据</h2>
-              <p>用户档案、记忆、任务和配置默认保存在 ~/.config/qwaudio/。卸载不会自动删除该目录。记忆备份只含 USER/MEMORY 正文，不含 config.env 里的密钥。</p>
+              <h2><Icon name="hardDrives" size={16} /> 本机数据</h2>
+              <p>档案、记忆和配置在 ~/.config/qwaudio/，卸载不会自动删除。</p>
               {configDirectory ? (
                 <p className="settings-code">{configDirectory}</p>
               ) : (
-                <p>连接桌面客户端后显示实际配置目录。</p>
+                <p>连接桌面客户端后显示实际路径。</p>
               )}
             </section>
           </div>
@@ -443,20 +502,12 @@ export default function GlobalSettingsPanel({
         <div hidden={page !== 'network'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
-              <h2>本机 Gateway</h2>
-              <p>应用通过本机网关连接语音与任务后台。没有独立的远程工作机或代理设置。</p>
               <div className="settings-row">
-                <div>
-                  <strong>服务地址</strong>
-                  <small>桌面客户端默认回环地址；网页预览走同源 /api。</small>
-                </div>
+                <strong><Icon name="wifiHigh" size={16} /> 服务地址</strong>
                 <span className="settings-code">{isNativeClient() ? gatewayOrigin : '/api'}</span>
               </div>
               <div className="settings-row">
-                <div>
-                  <strong>连接</strong>
-                  <small>状态来自当前运行时，不是探测外网。</small>
-                </div>
+                <strong><Icon name={runtime?.ok ? 'checkCircle' : 'xCircle'} size={16} /> 连接</strong>
                 <span>{runtime?.ok ? '已连接' : '未连接'}</span>
               </div>
             </section>
@@ -470,9 +521,8 @@ export default function GlobalSettingsPanel({
         <div hidden={page !== 'privacy'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
-              <h2>隐私与数据</h2>
-              <p>聆界是本地运行的语音前台，不含内置遥测或广告分析。对话音频与任务会发往你选择的语音服务和后台 Agent；供应商可能留存。全双工尚未做硬件验收。用量与额度以供应商控制台为准，本应用显示的是估算。</p>
-              <p>API Key 不要写入仓库、对话或记忆备份。配置目录见「存储」。</p>
+              <p>本地运行，无内置遥测。音频会发往你选择的语音服务。</p>
+              <p>API 密钥只在「账号与密钥」填写，状态接口只返回是否已配置。不要写入对话或记忆备份。</p>
             </section>
           </div>
         </div>

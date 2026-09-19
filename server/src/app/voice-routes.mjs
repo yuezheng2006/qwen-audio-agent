@@ -3,8 +3,11 @@ import {
   createPreviewCache,
   withPreviewFlag,
 } from '../voice/studio/preview-cache.mjs'
-import { synthesizeNarration } from '../voice/studio/narrate.mjs'
+import { friendlyNarrateError, synthesizeNarration } from '../voice/studio/narrate.mjs'
 import { synthesizeStory } from '../voice/studio/story.mjs'
+import { generatePodcastScript } from '../voice/studio/podcast-script.mjs'
+import { generateListenHubPodcast } from '../voice/studio/listenhub-podcast.mjs'
+import { studioEngineFor } from '../voice/studio/tts-config.mjs'
 import {
   friendlyVoiceName,
   resolveAuthorVoice,
@@ -15,6 +18,8 @@ import {
   filterGalleryProfiles,
   normalizeFavorite,
 } from '../voice/studio/profile-store.mjs'
+import { composeTtsStyle } from '../../../shared/tts-style.mjs'
+import { isStudioSynthesisProvider } from '../../../shared/studio-synthesis.mjs'
 
 let previewTail = Promise.resolve()
 
@@ -70,6 +75,13 @@ async function withPreviewLock(fn) {
   }
 }
 
+function engineError(res, engine) {
+  return res.status(engine.error.status).json({
+    error: engine.error.message,
+    error_code: engine.error.code,
+  })
+}
+
 export function registerVoiceRoutes(app, {
   voiceStudioService,
   getCascadeTts = () => ({}),
@@ -77,6 +89,9 @@ export function registerVoiceRoutes(app, {
   synthesizePreview = synthesizeVoicePreview,
   synthesizeNarrationFn = synthesizeNarration,
   synthesizeStoryFn = synthesizeStory,
+  generatePodcastScriptFn = generatePodcastScript,
+  generateListenHubPodcastFn = generateListenHubPodcast,
+  getStudioLlm = () => ({}),
   previewCache = null,
   voiceProfileDir = '',
   sampleAssetStore = null,
@@ -284,6 +299,27 @@ export function registerVoiceRoutes(app, {
     }
   })
 
+  app.post('/api/voice/import', async (req, res) => {
+    if (!voiceStudioService?.importVoice) return unavailable(res)
+    try {
+      const result = await voiceStudioService.importVoice(req.identity?.ownerId, {
+        provider: req.body?.provider,
+        remote_voice_id: req.body?.remote_voice_id,
+        label: req.body?.label,
+        target_model: req.body?.target_model,
+      })
+      if (result.status !== 'ok') {
+        return res.status(400).json({
+          error: result.user_message || '导入音色失败。',
+          error_code: result.error_code,
+        })
+      }
+      return res.json(result)
+    } catch (error) {
+      return res.status(500).json({ error: error.message || '导入音色失败。' })
+    }
+  })
+
   // Warm / rebuild preview cache (write-through). Gallery playback uses GET.
   app.post('/api/voice/preview', async (req, res) => {
     if (!voiceStudioService) return unavailable(res)
@@ -306,9 +342,9 @@ export function registerVoiceRoutes(app, {
     if (profile.source === 'design' && !['ready', 'confirmed'].includes(profile.status)) {
       return res.status(409).json({ error: '设计音色尚未通过审核，请先检查音色状态。', error_code: 'voice_not_ready' })
     }
-    if (profile.provider !== 'dashscope') {
+    if (!isStudioSynthesisProvider(profile.provider)) {
       return res.status(400).json({
-        error: '当前仅支持通义语音 音色试听',
+        error: '当前音色不支持试听',
         error_code: 'preview_unsupported',
       })
     }
@@ -325,12 +361,16 @@ export function registerVoiceRoutes(app, {
           return cache.read(profileId)
         }
         const tts = getStudioTts() || {}
-        if (!tts.apiKey) throw Object.assign(new Error('请先配置通义语音密钥'), { status: 503, code: 'studio_tts_unconfigured' })
+        const engine = studioEngineFor(profile, tts)
+        if (engine.error) throw Object.assign(new Error(engine.error.message), { status: engine.error.status, code: engine.error.code })
         const synthesized = await synthesizePreview({
-          apiKey: tts.apiKey,
-          model: profile.target_model || profile.targetModel || tts.model,
+          apiKey: engine.apiKey,
+          model: engine.model,
           voice: remote,
-          sampleRate: tts.sampleRate || 24000,
+          sampleRate: engine.sampleRate || 24000,
+          provider: engine.provider,
+          dashscopeWsUrl: engine.dashscopeWsUrl,
+          listenhubBaseUrl: engine.listenhubBaseUrl,
         })
         cache?.write(profileId, synthesized)
         return synthesized
@@ -376,27 +416,30 @@ export function registerVoiceRoutes(app, {
         voice_match: serializeVoiceMatch(match),
       })
     }
-    if (String(match.profile.provider || 'dashscope') !== 'dashscope') {
-      return res.status(400).json({
-        error: '当前仅支持通义语音 长文配音',
-        error_code: 'narrate_unsupported',
-      })
-    }
+    const engine = studioEngineFor(match.profile, tts)
+    if (engine.error) return engineError(res, engine)
     try {
-      if (!tts.apiKey) return res.status(503).json({ error: '请先配置通义语音密钥', error_code: 'studio_tts_unconfigured' })
+      const style = composeTtsStyle({
+        speed: req.body?.style?.speed || req.body?.speed,
+        tone: req.body?.style?.tone || req.body?.tone,
+        extra: req.body?.style?.extra || req.body?.instruction,
+      })
       const result = await withPreviewLock(async () => synthesizeNarrationFn({
         text,
-        apiKey: tts.apiKey,
-        model: match.profile.target_model || match.profile.targetModel || tts.model,
+        apiKey: engine.apiKey,
+        model: engine.model,
         voice: remote,
-        sampleRate: tts.sampleRate || 24000,
-        dashscopeWsUrl: tts.dashscopeWsUrl,
+        sampleRate: engine.sampleRate || 24000,
+        provider: engine.provider,
+        dashscopeWsUrl: engine.dashscopeWsUrl,
+        listenhubBaseUrl: engine.listenhubBaseUrl,
         joinPauseMs: req.body?.join_pause_ms,
         label: match.profile.label || '',
         profileId: match.profile.id || null,
         author: String(req.body?.author || ''),
         matchType: match.match_type,
         fallback: match.fallback,
+        instruction: style.instruction,
       }))
       const accept = String(req.headers.accept || '')
       if (accept.includes('application/json')) {
@@ -413,7 +456,7 @@ export function registerVoiceRoutes(app, {
       res.send(result.wav)
     } catch (error) {
       res.status(500).json({
-        error: error.message || '配音失败',
+        error: friendlyNarrateError(error),
         error_code: error.code || 'narrate_failed',
       })
     }
@@ -453,10 +496,11 @@ export function registerVoiceRoutes(app, {
           error_code: 'story_voice_unresolved',
         })
       }
-      if (String(profile.provider || 'dashscope') !== 'dashscope') {
-        return res.status(400).json({
-          error: `第 ${index + 1} 个段落的 Provider 暂不支持故事合成`,
-          error_code: 'story_provider_unsupported',
+      const engine = studioEngineFor(profile, tts)
+      if (engine.error) {
+        return res.status(engine.error.status).json({
+          error: `第 ${index + 1} 个段落：${engine.error.message}`,
+          error_code: engine.error.code === 'studio_provider_unsupported' ? 'story_provider_unsupported' : engine.error.code,
         })
       }
       segments.push({
@@ -465,18 +509,18 @@ export function registerVoiceRoutes(app, {
         speaker: String(input?.speaker || input?.label || `角色 ${index + 1}`).trim(),
         label: profile.label || '',
         profileId: profile.id || null,
-        model: profile.target_model || profile.targetModel || tts.model,
+        model: engine.model,
+        provider: engine.provider,
+        apiKey: engine.apiKey,
+        sampleRate: engine.sampleRate || 24000,
+        dashscopeWsUrl: engine.dashscopeWsUrl,
+        listenhubBaseUrl: engine.listenhubBaseUrl,
       })
     }
     try {
-      if (!tts.apiKey) return res.status(503).json({ error: '请先配置通义语音密钥', error_code: 'studio_tts_unconfigured' })
       const result = await withPreviewLock(async () => synthesizeStoryFn({
         segments,
-        apiKey: tts.apiKey,
-        model: tts.model,
-        sampleRate: tts.sampleRate || 24000,
         joinPauseMs: req.body?.join_pause_ms,
-        dashscopeWsUrl: tts.dashscopeWsUrl,
         synthesizeNarration: synthesizeNarrationFn,
       }))
       const accept = String(req.headers.accept || '')
@@ -493,8 +537,140 @@ export function registerVoiceRoutes(app, {
       return res.send(result.wav)
     } catch (error) {
       return res.status(500).json({
-        error: error.message || '故事合成失败',
+        error: friendlyNarrateError(error) || '故事合成失败',
         error_code: error.code || 'story_failed',
+      })
+    }
+  })
+
+  app.post('/api/voice/podcast', async (req, res) => {
+    if (!voiceStudioService) return unavailable(res)
+    const ownerId = req.identity?.ownerId
+    const topic = String(req.body?.topic || '').trim()
+    const requirements = String(req.body?.requirements || '').trim()
+    const mode = String(req.body?.mode || 'quick').trim().toLowerCase()
+    if (!['quick', 'deep', 'debate'].includes(mode)) {
+      return res.status(400).json({ error: '模式须为快谈、深谈或辩论', error_code: 'podcast_mode_invalid' })
+    }
+    if (!topic) {
+      return res.status(400).json({ error: '请先填写话题', error_code: 'podcast_topic_required' })
+    }
+    const inputSpeakers = Array.isArray(req.body?.speakers) ? req.body.speakers : []
+    if (!inputSpeakers.length || inputSpeakers.length > 2) {
+      return res.status(400).json({ error: '请选择 1 到 2 位主持', error_code: 'podcast_speakers_required' })
+    }
+    if (mode === 'debate' && inputSpeakers.length !== 2) {
+      return res.status(400).json({ error: '辩论模式需要两位主持', error_code: 'podcast_speakers_required' })
+    }
+    const profiles = listOwnerProfiles(voiceStudioService, ownerId)
+    const tts = getStudioTts() || {}
+    const speakers = []
+    for (const [index, input] of inputSpeakers.entries()) {
+      const match = resolveAuthorVoice({
+        profiles,
+        profileId: input?.profile_id || input?.profileId,
+        voice: input?.voice,
+      })
+      const profile = match.profile
+      const remote = String(profile?.remoteId || profile?.remote_voice_id || '').trim()
+      if (!profile || !remote) {
+        return res.status(404).json({
+          error: `第 ${index + 1} 位主持未选择有效音色`,
+          error_code: 'podcast_voice_unresolved',
+        })
+      }
+      const engine = studioEngineFor(profile, tts)
+      if (engine.error) {
+        return res.status(engine.error.status).json({
+          error: `第 ${index + 1} 位主持：${engine.error.message}`,
+          error_code: engine.error.code === 'studio_provider_unsupported' ? 'podcast_provider_unsupported' : engine.error.code,
+        })
+      }
+      speakers.push({
+        speaker: String(input?.speaker || '').trim() || friendlyVoiceName(profile),
+        profileId: profile.id,
+        profile_id: profile.id,
+        voice: remote,
+        label: profile.label || '',
+        model: engine.model,
+        provider: engine.provider,
+        apiKey: engine.apiKey,
+        sampleRate: engine.sampleRate || 24000,
+        dashscopeWsUrl: engine.dashscopeWsUrl,
+        listenhubBaseUrl: engine.listenhubBaseUrl,
+      })
+    }
+    const providers = [...new Set(speakers.map(item => item.provider))]
+    if (providers.length > 1) {
+      return res.status(400).json({ error: '同一期节目请使用同一家语音服务的主持', error_code: 'podcast_provider_mixed' })
+    }
+    try {
+      if (providers[0] === 'listenhub') {
+        const result = await withPreviewLock(async () => generateListenHubPodcastFn({
+          topic,
+          requirements,
+          mode,
+          speakers,
+          apiKey: speakers[0].apiKey,
+          baseUrl: speakers[0].listenhubBaseUrl,
+          sampleRate: speakers[0].sampleRate || 24000,
+        }))
+        return res.json({
+          status: 'ok',
+          title: result.title || topic,
+          report: result.report,
+          segments: result.segments,
+          audio_base64: result.wav.toString('base64'),
+        })
+      }
+      if (!tts.apiKey) {
+        return res.status(503).json({ error: '请先配置通义语音密钥', error_code: 'studio_tts_unconfigured' })
+      }
+      const script = await generatePodcastScriptFn({
+        topic,
+        requirements,
+        mode,
+        speakers,
+        llm: getStudioLlm() || {},
+      })
+      const segments = (script?.segments || []).map(item => {
+        const host = speakers.find(entry => entry.profileId === item.profileId) || speakers[0]
+        return {
+          text: item.text,
+          voice: host.voice,
+          speaker: item.speaker || host.speaker,
+          label: host.label,
+          profileId: host.profileId,
+          model: host.model,
+        }
+      })
+      if (!segments.length) {
+        return res.status(502).json({ error: '没有生成可用对白，请换个话题重试。', error_code: 'podcast_script_empty' })
+      }
+      const result = await withPreviewLock(async () => synthesizeStoryFn({
+        segments,
+        apiKey: tts.apiKey,
+        model: tts.model,
+        sampleRate: tts.sampleRate || 24000,
+        joinPauseMs: req.body?.join_pause_ms,
+        dashscopeWsUrl: tts.dashscopeWsUrl,
+        synthesizeNarration: synthesizeNarrationFn,
+      }))
+      return res.json({
+        status: 'ok',
+        title: script.title || topic,
+        report: result.report,
+        segments: segments.map(item => ({
+          speaker: item.speaker,
+          text: item.text,
+          profile_id: item.profileId,
+        })),
+        audio_base64: result.wav.toString('base64'),
+      })
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        error: error.message || '播客生成失败',
+        error_code: error.code || 'podcast_failed',
       })
     }
   })

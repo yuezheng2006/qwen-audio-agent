@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   apiUrl,
+  liveTranslateSocketUrl,
   pageAssetUrls,
   realtimeSocketUrl,
 } from '../src/app-paths.js'
@@ -25,6 +26,10 @@ test('api and socket URLs stay at site root from /support', () => {
       { workspace: 'support' },
     ),
     'wss://voice.example.com/api/realtime?sessionId=visitor&workspace=support',
+  )
+  assert.equal(
+    liveTranslateSocketUrl({ protocol: 'http:', host: '127.0.0.1:3101' }),
+    'ws://127.0.0.1:3101/api/translate',
   )
 })
 

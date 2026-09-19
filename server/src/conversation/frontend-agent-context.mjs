@@ -4,7 +4,7 @@ import { config } from '../core/config.mjs'
 import { canonicalScope, isDirectiveScope } from '../core/memory-scopes.mjs'
 import { recentConversationMessages } from '../../../shared/conversation-history.mjs'
 import { episodeSection } from './episode/context.mjs'
-import { loadPersonaBody, resolveActivePersona } from './persona.mjs'
+import { applyPersonaBlock, loadPersonaBody, resolveActivePersona } from './persona.mjs'
 
 const PROMPT_FILE = 'PROMPT.md'
 const ASSISTANT_FILE = 'ASSISTANT.md'
@@ -96,6 +96,32 @@ export function resolveAssistantProfile(agentContext = {}) {
     return loadAssistantProfile()
   }
   return [...sessionProfile].slice(0, MAX_ASSISTANT_CHARS).join('')
+}
+
+function hasBoundPersona(agentContext = {}) {
+  return Boolean(
+    agentContext.personaId
+    || agentContext.voiceId
+    || agentContext.voiceLabel
+    || config.cascade?.tts?.voiceLabel,
+  )
+}
+
+export function personaNameForPrompt(agentContext = {}) {
+  if (hasBoundPersona(agentContext)) {
+    return resolveActivePersona(agentContext).displayName
+  }
+  return '助手'
+}
+
+export function composeFrontendPrompt(agentContext = {}) {
+  const displayName = personaNameForPrompt(agentContext)
+  const identity = [
+    `你就是${displayName}。`,
+    '对用户来说你就是 `<assistant_profile>` 里的这个人：用第一人称「我」说话，带着他的立场、习惯和口吻。',
+    '不是旁白，不是新闻简报员，也不是在介绍某位名人。',
+  ].join('')
+  return applyPersonaBlock(loadFrontendPrompt(), identity, { displayName })
 }
 
 function userPreferencesSection(memories = []) {

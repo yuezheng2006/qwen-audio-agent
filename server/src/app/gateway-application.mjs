@@ -97,6 +97,7 @@ import {
   GatewayEventRouter,
 } from '../client/client-event-router.mjs'
 import { registerVoiceRoutes } from './voice-routes.mjs'
+import { registerLiveTranslateRoutes } from '../voice/translate/routes.mjs'
 import { registerSingingRoutes } from '../singing/routes.mjs'
 import { registerStudioReadinessRoutes } from './studio-readiness.mjs'
 import { registerMediaRoutes } from './media-routes.mjs'
@@ -109,6 +110,7 @@ import { createVoiceCloneProviders } from '../voice/studio/providers/registry.mj
 import { createVoiceStudioService } from '../voice/studio/service.mjs'
 import { createSampleAssetStore } from '../voice/studio/sample-asset-store.mjs'
 import { persistCascadeTts, upsertEnvFile } from '../../../scripts/lib/runtime-config-file.mjs'
+import { registerEnvironmentRoutes } from './environment-routes.mjs'
 import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugins.mjs'
 import { restartGateway } from './restart-gateway.mjs'
 import {
@@ -475,6 +477,7 @@ const voiceStudioService = config.voiceStudioEnabled === false
       presetsDir: config.voicePresetDir || resolve(config.root || process.cwd(), 'config/voice-presets'),
       providers: createVoiceCloneProviders({
         dashscopeApiKey: config.dashscopeApiKey,
+        getDashscopeApiKey: () => process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
         dashscopeTargetModel: config.audioModel,
         fishApiKey: process.env.FISH_API_KEY,
         minimaxApiKey: process.env.MINIMAX_API_KEY,
@@ -661,9 +664,16 @@ app.use('/api/media/assets', express.raw({ type: 'application/octet-stream', lim
 app.use('/api/singing/assets', express.raw({ type: 'application/octet-stream', limit: '64mb' }))
 app.use(express.json({ limit: '8mb' }))
 
+registerEnvironmentRoutes(app, { config })
+
 registerVoiceRoutes(app, {
   voiceStudioService,
-  getStudioTts: () => studioTtsConfig(config),
+  getStudioTts: () => studioTtsConfig({
+    ...config,
+    dashscopeApiKey: process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
+    listenhubApiKey: process.env.LISTENHUB_API_KEY || config.listenhubApiKey,
+    listenhubBaseUrl: process.env.LISTENHUB_API_BASE_URL,
+  }),
   voiceProfileDir: config.voiceProfileDir
     || resolve(config.configDirectory || config.dataDirectory || process.cwd(), 'voice-profiles'),
   sampleAssetStore: voiceSampleAssetStore,
@@ -674,7 +684,14 @@ registerVoiceRoutes(app, {
     voice: process.env.CASCADE_TTS_VOICE_ID || config.audioVoice,
     sampleRate: 24000,
   }),
+  getStudioLlm: () => ({
+    baseUrl: config.cascade?.llm?.baseUrl,
+    apiKey: config.cascade?.llm?.apiKey || process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
+    model: config.cascade?.llm?.model || 'qwen-flash',
+  }),
 })
+
+registerLiveTranslateRoutes(app, { cascadeConfig: config.cascade })
 
 registerStudioReadinessRoutes(app, { config })
 registerVoiceDiagnosticsRoutes(app, { diagnostics: voiceDiagnostics })

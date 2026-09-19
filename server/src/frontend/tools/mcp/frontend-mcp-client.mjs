@@ -4,6 +4,7 @@ import {
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { PACKAGE_VERSION } from '../../../core/package-version.mjs'
+import { bindFrontendMcpServer } from './frontend-mcp-session.mjs'
 
 const PUBLIC_TOOL_NAME = /^[a-zA-Z0-9_]{1,128}$/u
 
@@ -149,6 +150,8 @@ export class FrontendMcpClient {
     this.transportFactory = transportFactory
     this.logger = logger
     this.connections = new Map()
+    this.sessionConnections = new Map()
+    this.sessionConnecting = new Map()
     this.toolsByPublicName = new Map()
     this.initialization = null
     this.initialized = false
@@ -257,14 +260,61 @@ export class FrontendMcpClient {
     }
   }
 
+  async #connectionFor(serverKey, sessionId) {
+    const discovered = this.connections.get(serverKey)
+    if (discovered?.status !== 'ready') {
+      throw new Error('Frontend MCP server is not ready.')
+    }
+    const id = String(sessionId || '').trim()
+    if (!discovered.server.sessionBinding || !id) return discovered
+    const key = `${serverKey}::${id}`
+    const existing = this.sessionConnections.get(key)
+    if (existing?.status === 'ready') return existing
+    if (this.sessionConnecting.has(key)) return this.sessionConnecting.get(key)
+    const pending = this.#openSessionConnection(discovered.server, id, key)
+    this.sessionConnecting.set(key, pending)
+    try {
+      return await pending
+    } finally {
+      this.sessionConnecting.delete(key)
+    }
+  }
+
+  async #openSessionConnection(server, sessionId, key) {
+    const bound = bindFrontendMcpServer(server, sessionId)
+    const client = this.clientFactory(bound)
+    const transport = this.transportFactory(bound)
+    const connection = {
+      server: bound,
+      client,
+      transport,
+      status: 'connecting',
+      error: null,
+      tools: [],
+    }
+    try {
+      await client.connect(transport, {
+        signal: AbortSignal.timeout(server.connectTimeoutMs),
+      })
+      connection.status = 'ready'
+      this.sessionConnections.set(key, connection)
+      return connection
+    } catch (error) {
+      connection.status = 'error'
+      connection.error = error.message
+      await client.close().catch(() => {})
+      throw error
+    }
+  }
+
   tools() {
     return [...this.toolsByPublicName.values()].map(tool => structuredClone(tool))
   }
 
-  async execute(name, args = {}, { signal } = {}) {
+  async execute(name, args = {}, { signal, sessionId } = {}) {
     const tool = this.toolsByPublicName.get(String(name || ''))
     if (!tool) throw new Error('Frontend MCP tool is not enabled.')
-    const connection = this.connections.get(tool.serverKey)
+    const connection = await this.#connectionFor(tool.serverKey, sessionId)
     if (connection?.status !== 'ready') {
       throw new Error('Frontend MCP server is not ready.')
     }
@@ -311,10 +361,16 @@ export class FrontendMcpClient {
   async close() {
     if (this.closed) return
     this.closed = true
-    await Promise.all([...this.connections.values()].map(connection => (
+    const connections = [
+      ...this.connections.values(),
+      ...this.sessionConnections.values(),
+    ]
+    await Promise.all(connections.map(connection => (
       connection.client.close().catch(() => {})
     )))
     this.connections.clear()
+    this.sessionConnections.clear()
+    this.sessionConnecting.clear()
     this.toolsByPublicName.clear()
   }
 }

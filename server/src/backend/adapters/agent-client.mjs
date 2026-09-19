@@ -192,3 +192,10 @@ export const agent = {
   uiUrl: (options = {}) => requireAgent().uiUrl(options),
   close: () => sharedAgent ? sharedAgent.close() : Promise.resolve(),
 }
+
+export async function resetAgentClient() {
+  const current = sharedAgent
+  sharedAgent = null
+  if (!current) return
+  await current.close()
+}

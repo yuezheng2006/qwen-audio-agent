@@ -5,6 +5,7 @@
     "customer-service": {
       "enabled": true,
       "url": "${CS_FRONTEND_MCP_URL}",
+      "sessionBinding": { "query": "sessionId" },
       "tools": {
         "verify_identity": {
           "enabled": true,

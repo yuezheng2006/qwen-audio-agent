@@ -13,11 +13,27 @@ test('client library: independent workspaces switch during slow requests and pre
  const nav=name=>page.getByRole('button',{name,exact:true});
  await nav('资料').click();await page.getByText('正在读取资料…',{exact:true}).waitFor();
  assert.equal(await page.locator('.conversation-canvas').isVisible(),false);assert.equal(await page.locator('.session-inspector').isVisible(),false);
+ const libraryClash=await page.evaluate(()=>{
+  const header=document.querySelector('.app > header')
+  const heading=document.querySelector('.library-heading h1')
+  if(!header||!heading)return {ok:false}
+  const headerBox=header.getBoundingClientRect()
+  const title=heading.getBoundingClientRect()
+  const actions=[...header.querySelectorAll('.session-action,.header-mic,.conversation-history-trigger')]
+  return {
+   ok:true,
+   stacked:title.top>=headerBox.bottom-1,
+   overlap:actions.some(el=>{const box=el.getBoundingClientRect();return box.bottom>title.top+1&&box.top<title.bottom})
+  }
+ })
+ assert.equal(libraryClash.ok,true)
+ assert.equal(libraryClash.stacked,true)
+ assert.equal(libraryClash.overlap,false)
  for(const width of [320,390,768,1280]){ await page.setViewportSize({width,height:800});assert.equal(await page.locator('.workspace-library').evaluate(el=>el.scrollWidth<=el.clientWidth),true); }
- await nav('合成').click({timeout:1000});
+ await nav('播客').click({timeout:1000});
  await page.getByRole('textbox',{name:'文稿',exact:true}).fill('保留声音工作台草稿');
  await nav('资料').click({timeout:1000});
- await nav('合成').click({timeout:1000});
+ await nav('播客').click({timeout:1000});
  assert.equal(await page.getByRole('textbox',{name:'文稿',exact:true}).inputValue(),'保留声音工作台草稿');
  await nav('对话').click({timeout:1000});assert.equal(await page.getByLabel('对话输入').inputValue(),'保留对话草稿');
  state='error';pending.splice(0).forEach(resolve=>resolve());await nav('资料').click();await page.getByRole('alert').waitFor();

@@ -132,7 +132,7 @@ test('online music HTTP preserves Mureka choices and MiniMax MP3 without repeati
   assert.equal((await generate('minimax-music')).status, 'failed')
   assert.equal(posts, 3)
   assert.ok(seen.includes('https://api.minimax.cn'))
-  assert.ok(seen.includes('https://api.mureka.ai'))
+  assert.ok(seen.includes('https://api.mureka.cn'))
 })
 
 test('online music rejects unsafe media URLs and cancelled requests before a paid POST', async () => {

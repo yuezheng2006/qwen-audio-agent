@@ -11,6 +11,31 @@ export const ALIGNMENT_VERSION = 2
 export const DEFAULT_JOIN_PAUSE_MS = 180
 export const DEFAULT_MAX_CHUNK_BYTES = 900
 export const SENTENCE_ENDINGS = new Set(['。', '！', '？', '!', '?', '；', ';', '\n'])
+const SPEAKABLE_RE = /[\p{L}\p{N}]/u
+
+export function isSpeakableNarrationUnit(text) {
+  return SPEAKABLE_RE.test(String(text || ''))
+}
+
+function foldSentence(text) {
+  const chars = [...String(text || '').trim()]
+  while (chars.length && chars.at(-1) === '\n') chars.pop()
+  const last = chars.findLastIndex(char => !SENTENCE_ENDINGS.has(char))
+  if (last < 0) return chars.join('').trim()
+  const mark = chars.find((char, index) => index > last && char !== '\n')
+  return `${chars.slice(0, last + 1).join('')}${mark || ''}`.trim()
+}
+
+export function friendlyNarrateError(error) {
+  const message = String(error?.message || '').trim()
+  if (/please ensure input text is valid/i.test(message)) {
+    return '通义语音无法合成这段文稿，请改写后再试。'
+  }
+  if (/request voice is invalid/i.test(message)) {
+    return '当前音色不可用，请换一个音色再试。'
+  }
+  return message || '配音失败'
+}
 
 export function splitNarrationText(text, maxBytes = DEFAULT_MAX_CHUNK_BYTES) {
   const source = String(text || '').replace(/\r\n/g, '\n').trim()
@@ -19,16 +44,19 @@ export function splitNarrationText(text, maxBytes = DEFAULT_MAX_CHUNK_BYTES) {
 
   const sentences = []
   let buffer = ''
-  for (const char of source) {
-    buffer += char
-    if (SENTENCE_ENDINGS.has(char)) {
-      const piece = buffer.trim()
-      if (piece) sentences.push(piece)
-      buffer = ''
-    }
+  const push = value => {
+    const piece = foldSentence(value)
+    if (isSpeakableNarrationUnit(piece)) sentences.push(piece)
   }
-  const tail = buffer.trim()
-  if (tail) sentences.push(tail)
+  for (const char of source) {
+    if (SENTENCE_ENDINGS.has(char)) {
+      if (buffer.trim()) push(`${buffer}${char}`)
+      buffer = ''
+      continue
+    }
+    buffer += char
+  }
+  if (buffer.trim()) push(buffer)
 
   const units = []
   for (const sentence of sentences) {
@@ -47,8 +75,8 @@ export function splitNarrationText(text, maxBytes = DEFAULT_MAX_CHUNK_BYTES) {
         end += 1
       }
       if (end === start) throw new Error('single UTF-8 character exceeds max chunk size')
-      const piece = sentence.slice(start, end).trim()
-      if (piece) units.push(piece)
+      const piece = foldSentence(sentence.slice(start, end))
+      if (isSpeakableNarrationUnit(piece)) units.push(piece)
       start = end
     }
   }
@@ -100,20 +128,26 @@ async function synthesizeUnitPcm({
   model,
   voice,
   sampleRate,
+  provider = 'dashscope',
   dashscopeWsUrl,
+  listenhubBaseUrl,
+  instruction,
   createSynthesizer,
   finishTimeoutMs,
 }) {
   const chunks = []
+  const direction = String(instruction || '').trim()
+  const engine = String(provider || 'dashscope').trim() || 'dashscope'
   const synthesizer = createSynthesizer({
     dashscopeWsUrl,
     tts: {
-      provider: 'dashscope',
+      provider: engine,
       apiKey,
       model,
       voice,
       sampleRate,
-      instruction: undefined,
+      ...(engine === 'listenhub' ? { listenhubBaseUrl } : {}),
+      ...(direction ? { instruction: direction } : { instruction: undefined }),
     },
   }, {
     onAudio(buffer) {
@@ -133,7 +167,10 @@ export function buildNarrationCacheKey({
   sampleRate,
   joinPauseMs,
   maxChunkBytes,
+  instruction = '',
+  provider = 'dashscope',
 }) {
+  const engine = String(provider || 'dashscope').trim() || 'dashscope'
   const payload = JSON.stringify({
     alignment_version: ALIGNMENT_VERSION,
     text,
@@ -142,7 +179,8 @@ export function buildNarrationCacheKey({
     sampleRate,
     joinPauseMs,
     maxChunkBytes,
-    provider: 'qwaudio-dashscope',
+    instruction: String(instruction || '').trim(),
+    provider: engine === 'listenhub' ? 'qwaudio-listenhub' : 'qwaudio-dashscope',
   })
   return createHash('sha256').update(payload).digest('hex')
 }
@@ -162,9 +200,11 @@ export async function synthesizeNarration({
   model = 'qwen-audio-3.0-tts-flash',
   voice,
   sampleRate = 24000,
+  provider = 'dashscope',
   joinPauseMs = DEFAULT_JOIN_PAUSE_MS,
   maxChunkBytes = DEFAULT_MAX_CHUNK_BYTES,
   dashscopeWsUrl = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference',
+  listenhubBaseUrl,
   createSynthesizer = defaultCreateSynthesizer,
   finishTimeoutMs = 180_000,
   label = '',
@@ -172,11 +212,13 @@ export async function synthesizeNarration({
   author = '',
   matchType = '',
   fallback = false,
+  instruction = '',
 } = {}) {
   const key = String(apiKey || '').trim()
   const remote = String(voice || '').trim()
   const rate = Number(sampleRate) || 24000
   const pauseMs = Math.max(80, Math.min(450, Number(joinPauseMs) || DEFAULT_JOIN_PAUSE_MS))
+  const styleInstruction = String(instruction || '').trim()
   const script = String(text || '').trim()
   if (!key || !remote) {
     const error = new Error('narrate 需要有效的 apiKey 与 voice')
@@ -196,17 +238,23 @@ export async function synthesizeNarration({
     throw error
   }
 
+  const engine = String(provider || 'dashscope').trim() || 'dashscope'
+  const providerLabel = engine === 'listenhub' ? 'qwaudio-listenhub' : 'qwaudio-dashscope'
   const pcmParts = []
   for (const unit of units) {
     const raw = await synthesizeUnitPcm({
       text: unit,
       apiKey: key,
-      model: String(model || 'qwen-audio-3.0-tts-flash').trim() || 'qwen-audio-3.0-tts-flash',
+      model: String(model || (engine === 'listenhub' ? 'flowtts' : 'qwen-audio-3.0-tts-flash')).trim()
+        || (engine === 'listenhub' ? 'flowtts' : 'qwen-audio-3.0-tts-flash'),
       voice: remote,
       sampleRate: rate,
+      provider: engine,
       dashscopeWsUrl,
+      listenhubBaseUrl,
       createSynthesizer,
       finishTimeoutMs,
+      instruction: styleInstruction,
     })
     if (!raw.length) {
       const error = new Error(`TTS 未返回音频：${unit.slice(0, 24)}`)
@@ -256,13 +304,15 @@ export async function synthesizeNarration({
     sampleRate: rate,
     joinPauseMs: pauseMs,
     maxChunkBytes,
+    instruction: styleInstruction,
+    provider: engine,
   })
 
   const report = {
     audio_bytes: wav.length,
     cache_key: cacheKey,
     cache_hit: false,
-    provider: 'qwaudio-dashscope',
+    provider: providerLabel,
     speaker: remote,
     voice: remote,
     label: label || undefined,

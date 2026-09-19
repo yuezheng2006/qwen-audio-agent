@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { resolve, isAbsolute } from 'node:path'
 
 export function singingConfig(env = process.env) {
-  return { minimaxKey: env.MINIMAX_API_KEY || '', minimaxRegion: env.SINGING_MINIMAX_REGION || 'global', murekaKey: env.MUREKA_API_KEY || '', murekaRegion: env.SINGING_MUREKA_REGION || 'global', aceUrl: env.SINGING_ACE_URL || '', aceKey: env.SINGING_ACE_API_KEY || '', python: env.SINGING_SEED_PYTHON || '', script: env.SINGING_SEED_SCRIPT || '', checkpoint: env.SINGING_SEED_CHECKPOINT || '', modelConfig: env.SINGING_SEED_CONFIG || '' }
+  return { minimaxKey: env.MINIMAX_API_KEY || '', minimaxRegion: env.SINGING_MINIMAX_REGION || 'global', murekaKey: env.MUREKA_API_KEY || '', murekaRegion: env.SINGING_MUREKA_REGION || 'china', aceUrl: env.SINGING_ACE_URL || '', aceKey: env.SINGING_ACE_API_KEY || '', python: env.SINGING_SEED_PYTHON || '', script: env.SINGING_SEED_SCRIPT || '', checkpoint: env.SINGING_SEED_CHECKPOINT || '', modelConfig: env.SINGING_SEED_CONFIG || '' }
 }
 export function localAceUrl(raw) {
   const url = new URL(raw)
@@ -24,7 +24,7 @@ export async function singingCapabilities(config) {
   } catch { /* Optional local installation. */ }
   return { providers: [
     { id: 'minimax-music', mode: 'generate', location: 'cloud', configured: Boolean(config.minimaxKey) && ['global', 'china'].includes(config.minimaxRegion || 'global'), available: false, reason: '在线 music-3.0；需既有付费音乐 API 权限，密钥配置不代表账户已获准使用。' },
-    { id: 'mureka', mode: 'generate', location: 'cloud', configured: Boolean(config.murekaKey) && ['global', 'china'].includes(config.murekaRegion || 'global'), available: false, reason: '在线 Mureka；按生成首数计费，提交前需确认。账户额度尚未验证。' },
+    { id: 'mureka', mode: 'generate', location: 'cloud', configured: Boolean(config.murekaKey) && ['global', 'china'].includes(config.murekaRegion || 'china'), available: false, reason: '在线 Mureka；按生成首数计费，提交前需确认。账户额度尚未验证。' },
     { id: 'ace-step', mode: 'generate', configured: ace, available: false, reason: ace ? '已配置本机服务；提交时连接，尚未验证模型就绪。' : '请配置 SINGING_ACE_URL 并自行启动 ACE-Step 1.5。' },
     { id: 'seed-vc', mode: 'convert', configured: seed, available: false, reason: seed ? '本机程序与模型文件已找到；提交时验证运行，禁止自动下载。' : '请配置 Seed-VC 的 Python、inference.py、checkpoint 和 config 绝对路径。' },
   ] }
@@ -146,7 +146,7 @@ export function murekaAudioUrl(raw) {
   return url
 }
 export async function generateMurekaSong(config, input, { signal, fetchImpl = fetch, pollMs = 1500 } = {}) {
-  const origin = onlineSongOrigin('mureka', config.murekaRegion)
+  const origin = onlineSongOrigin('mureka', config.murekaRegion || 'china')
   let task = await cloudJson(fetchImpl, `${origin}/v1/song/generate`, config.murekaKey, signal, { model: 'auto', lyrics: input.lyrics, prompt: input.prompt, n: input.n || 1, stream: false })
   if (!task?.id) throw new Error('Mureka 未返回任务编号；未自动重试提交。')
   const taskId = task.id

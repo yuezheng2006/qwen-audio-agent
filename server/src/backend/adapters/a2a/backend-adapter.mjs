@@ -407,7 +407,7 @@ function outgoingMessage(work) {
   )
   return {
     messageId: randomUUID(),
-    contextId: '',
+    contextId: clean(work?.sessionId),
     taskId: '',
     role: Role.ROLE_USER,
     parts,

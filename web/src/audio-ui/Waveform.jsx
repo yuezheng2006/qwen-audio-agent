@@ -39,6 +39,17 @@ export default function Waveform({
       const barCount = Math.max(8, Math.floor(rect.width / step))
       const centerY = rect.height / 2
       const reduced = prefersReducedMotion()
+      if (!data.length && !active) {
+        ctx.globalAlpha = 0.28
+        ctx.fillStyle = color
+        const lineHeight = 2
+        ctx.beginPath()
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(0, centerY - lineHeight / 2, rect.width, lineHeight, 1)
+        else ctx.rect(0, centerY - lineHeight / 2, rect.width, lineHeight)
+        ctx.fill()
+        ctx.globalAlpha = 1
+        return
+      }
       for (let index = 0; index < barCount; index += 1) {
         const source = data.length
           ? data[Math.min(data.length - 1, Math.floor((index / barCount) * data.length))]
