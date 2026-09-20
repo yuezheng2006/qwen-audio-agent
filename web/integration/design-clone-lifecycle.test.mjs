@@ -13,9 +13,18 @@ async function openClone(t) {
 
 test('clone service and model controls share one aligned row', { timeout: 60000 }, async t => {
   const page = await openClone(t)
+  const collapsed = await page.evaluate(() => {
+    const model = document.querySelector('.clone-model-field .ui-select-trigger')
+    return Math.round(model?.getBoundingClientRect().height || 0)
+  })
+  assert.equal(collapsed, 0)
+  await page.getByRole('button', { name: '选项', exact: true }).click()
+  await page.getByRole('radio', { name: '通义语音', exact: true }).waitFor()
+  const trigger = page.locator('.clone-model-field .ui-select-trigger')
+  await trigger.waitFor()
   const row = await page.evaluate(() => {
-    const service = document.querySelector('.clone-shared-settings .ui-select-trigger')
-    const model = document.querySelector('.clone-shared-settings [aria-label="模型 ID"]')
+    const service = document.querySelector('.clone-provider-toggle .ui-toggle-item[data-state="on"]')
+    const model = document.querySelector('.clone-model-field .ui-select-trigger')
     const settings = document.querySelector('.clone-shared-settings')
     const serviceBox = service.getBoundingClientRect()
     const modelBox = model.getBoundingClientRect()
@@ -23,39 +32,68 @@ test('clone service and model controls share one aligned row', { timeout: 60000 
       topDiff: Math.abs(serviceBox.top - modelBox.top),
       heightDiff: Math.abs(serviceBox.height - modelBox.height),
       serviceHeight: serviceBox.height,
+      modelHeight: modelBox.height,
+      modelWidth: Math.round(modelBox.width),
+      settingsWidth: Math.round(settings.clientWidth),
       overflow: settings.scrollWidth > settings.clientWidth + 1,
+      toggle: Boolean(document.querySelector('.clone-model-toggle')),
+      input: Boolean(document.querySelector('.clone-shared-settings input')),
+      value: model.querySelector('.ui-select-value')?.textContent.trim(),
     }
   })
   assert.ok(row.topDiff < 1, JSON.stringify(row))
   assert.ok(row.heightDiff < 1, JSON.stringify(row))
   assert.equal(row.serviceHeight, 36)
+  assert.equal(row.modelHeight, 36)
   assert.equal(row.overflow, false)
+  assert.equal(row.toggle, false)
+  assert.equal(row.input, false)
+  assert.equal(row.value, 'Flash')
+  assert.ok(row.modelWidth < row.settingsWidth / 2, JSON.stringify(row))
+  await trigger.click()
+  await page.getByRole('menuitem', { name: 'Plus', exact: true }).click()
+  await trigger.filter({ hasText: 'Plus' }).waitFor()
 })
 
 test('clone workbench packs sample and extract without a sparse gap', { timeout: 60000 }, async t => {
   const page = await openClone(t)
+  await page.getByRole('tab', { name: '录音', exact: true }).waitFor()
+  await page.getByRole('tab', { name: '上传音频', exact: true }).waitFor()
+  await page.getByText('录制你自己的声音', { exact: true }).waitFor()
   const layout = await page.evaluate(() => {
-    const settings = document.querySelector('.clone-shared-settings')
+    const heading = document.querySelector('.clone-heading')
     const workbench = document.querySelector('.clone-workbench')
     const recorder = document.querySelector('.voice-recorder')
     const extract = document.querySelector('.voice-recorded-clone-form')
     const importForm = document.querySelector('.voice-import-form')
-    const s = settings.getBoundingClientRect()
+    const tips = document.querySelector('.clone-capture-tips')
+    const record = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === '开始录音')
+    const h = heading.getBoundingClientRect()
     const w = workbench.getBoundingClientRect()
     const r = recorder.getBoundingClientRect()
     const e = extract.getBoundingClientRect()
     const i = importForm.getBoundingClientRect()
     return {
-      settingsToWorkbench: w.top - s.bottom,
-      recorderExtractTop: Math.abs(r.top - e.top),
+      headingToWorkbench: w.top - h.bottom,
+      recorderExtractGap: e.top - r.bottom,
       importBelowWorkbench: i.top - w.bottom,
+      tipsHeight: tips.getBoundingClientRect().height,
+      recordHeight: Math.round(record.getBoundingClientRect().height),
       sameSurface: recorder.parentElement === extract.parentElement,
+      pageOverflow: document.documentElement.scrollHeight - window.innerHeight,
+      glow: Boolean(document.querySelector('.clone-capture .voice-glow')),
+      idleOrb: Boolean(document.querySelector('.clone-capture .clone-call-orb')),
     }
   })
   assert.equal(layout.sameSurface, true)
-  assert.ok(layout.settingsToWorkbench < 32, JSON.stringify(layout))
-  assert.ok(layout.recorderExtractTop < 2, JSON.stringify(layout))
+  assert.ok(layout.headingToWorkbench < 32, JSON.stringify(layout))
+  assert.ok(layout.recorderExtractGap < 8, JSON.stringify(layout))
   assert.ok(layout.importBelowWorkbench < 32, JSON.stringify(layout))
+  assert.ok(layout.tipsHeight > 80, JSON.stringify(layout))
+  assert.equal(layout.recordHeight, 44)
+  assert.ok(layout.pageOverflow < 8, JSON.stringify(layout))
+  assert.equal(layout.glow, false)
+  assert.equal(layout.idleOrb, false)
 })
 
 test('clone recorder stops a late microphone grant after leaving the tab', { timeout: 60000 }, async t => {

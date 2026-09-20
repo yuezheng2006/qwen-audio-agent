@@ -63,7 +63,6 @@ const RAIL_ICONS = {
   transcribe: 'file',
   translate: 'translate',
   singing: 'music',
-  dub: 'film',
   library: 'list',
   settings: 'gear',
 }
@@ -246,6 +245,7 @@ export default function App() {
   const [spriteOrbFailed, setSpriteOrbFailed] = useState(false)
   const [desktopLifecycle, setDesktopLifecycle] = useState('active')
   const [showVoiceStudio, setShowVoiceStudio] = useState(!desktopOrbMode)
+  const [showTranscript, setShowTranscript] = useState(true)
   const [showDemos, setShowDemos] = useState(false)
   const [studioDemoDraft, setStudioDemoDraft] = useState(null)
   const [studioInitialView, setStudioInitialView] = useState(defaultVoiceStudioView)
@@ -1765,7 +1765,7 @@ export default function App() {
         onModeSwitching={() => {}}
         onConversationVoiceSelected={applyConversationVoice}
       />
-      <div className="conversation-canvas">
+      <div className={`conversation-canvas${showTranscript ? ' is-transcript' : ''}`}>
       <div
         className="messages"
         ref={messagesRef}
@@ -1803,13 +1803,14 @@ export default function App() {
           {turn.afterActivities.map(renderMessage)}
         </section>)}
       </div>
-      <ConversationAudioPanel avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples}       onAction={() => {
+      <ConversationAudioPanel avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} transcriptOpen={showTranscript} onToggleTranscript={() => setShowTranscript(visible => !visible)} onHangup={disableVoice} onAction={() => {
         const action = capturePrimaryAction(conversation, {
           outputActive: voice.outputActive,
           voiceEnabled,
           waitingForVoice,
         })
-        if (action === 'retry') voice.retryConnection()
+        if (action === 'takeover') voice.takeoverConnection()
+        else if (action === 'retry') voice.retryConnection()
         else if (action === 'interrupt') voice.interrupt()
         else if (action === 'disable') disableVoice()
         else enableVoice()
@@ -1850,7 +1851,7 @@ export default function App() {
     </section>
     <DemoLibraryPanel open={showDemos} onOpenChange={setShowDemos}
       onConversation={text => { setShowVoiceStudio(false); setShowDomainLibrary(false); setComposerDraft({ id: crypto.randomUUID(), text }) }}
-      onNavigate={view => { if (view === 'library') { setShowSettings(false); setShowDomainLibrary(true); setShowVoiceStudio(false) } else { setStudioInitialView(view); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) } }}
+      onNavigate={view => { if (view === 'library') { setShowSettings(false); setShowDomainLibrary(true); setShowVoiceStudio(false) } else { setStudioInitialView(view); setStudioViewEpoch(value => value + 1); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) } }}
       onAppendText={text => { setStudioDemoDraft({ id: crypto.randomUUID(), text }); setStudioInitialView('launchpad'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }}
     />
   </main>

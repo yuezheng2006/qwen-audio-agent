@@ -21,7 +21,7 @@ export default function AgentExperiencePanel({
     setGuideOpen(false)
   }
   return <section className="agent-experience" aria-label="聆界双 Agent 工作空间">
-    {!speaking && (
+    {!speaking && voiceConnectionState !== 'occupied' && (
       <p className="conversation-live-placeholder">{listening ? '正在听你说' : '点按麦克风开始说话'}</p>
     )}
     <Dialog.Root open={guideOpen} onOpenChange={open => { setGuideOpen(open); if (!open) setMemoryOpen(false) }}>

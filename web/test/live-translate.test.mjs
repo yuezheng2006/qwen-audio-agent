@@ -10,6 +10,7 @@ import {
   translationLines,
   translationScript,
 } from '../src/live-translate.js'
+import { resolveLiveTranslateScenario } from '../../shared/live-translate.mjs'
 import { liveTranslateSocketUrl } from '../src/app-paths.js'
 
 test('translate log locks source cuts and fills the matching translation', () => {
@@ -26,6 +27,25 @@ test('translate log locks source cuts and fills the matching translation', () =>
   assert.equal(log.pipeline, 'tts')
 })
 
+test('source committed keeps speaker labels for the same-frame captions', () => {
+  let log = emptyTranslateLog()
+  log = reduceTranslateLog(log, {
+    type: 'source.committed',
+    id: 'src_1',
+    text: '大师兄，我们走吧。',
+    speaker: 'spk_0',
+    side: 'source',
+  })
+  log = reduceTranslateLog(log, {
+    type: 'translation.committed',
+    sourceId: 'src_1',
+    text: 'Elder brother, let us go.',
+    speaker: 'spk_0',
+  })
+  assert.equal(log.turns[0].speaker, 'spk_0')
+  assert.equal(log.turns[0].translation, 'Elder brother, let us go.')
+})
+
 test('source committed keeps an already attached translation', () => {
   let log = emptyTranslateLog()
   log = reduceTranslateLog(log, { type: 'source.committed', id: 'src_1', text: 'Hel', side: 'source' })
@@ -40,6 +60,18 @@ test('source draft keeps only the uncommitted tail', () => {
   log = reduceTranslateLog(log, { type: 'source.committed', id: 'src_1', text: '啦啦啦llo.', side: 'source' })
   log = reduceTranslateLog(log, { type: 'source.partial', text: '啦啦啦llo.有这种好事，我必须赶紧通知大家。' })
   assert.equal(log.sourceDraft, '有这种好事，我必须赶紧通知大家。')
+})
+
+test('official Qwen demo videos are attached to the three translation scenes', () => {
+  const bilingual = resolveLiveTranslateScenario('bilingual')
+  const speakers = resolveLiveTranslateScenario('speakers')
+  const context = resolveLiveTranslateScenario('context')
+  assert.match(bilingual.demoVideo, /demo_long_context_v3\.mp4$/)
+  assert.match(speakers.demoVideo, /demo_speaker_clone_v3\.mp4$/)
+  assert.match(context.demoVideo, /demo_visual_disambiguation_v3\.mp4$/)
+  assert.equal(bilingual.demoTitle, '双语同步输出')
+  assert.equal(speakers.demoTitle, '说话人归属与音色克隆')
+  assert.equal(context.demoTitle, '上下文与视觉消歧')
 })
 
 test('translation script joins committed lines for replay', () => {

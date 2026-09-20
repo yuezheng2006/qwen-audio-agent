@@ -46,7 +46,7 @@ test(
     await p.getByRole("button", { name: "开始配音", exact: true }).click();
     await p.getByText("仅验证请求，不调用模型", { exact: true }).waitFor();
     assert.equal(jobs[0].voice_profile_id, "system-default");
-    assert.deepEqual(jobs[0].synthesis_options, { ttsProvider: "macos-say" });
+    assert.deepEqual(jobs[0].synthesis_options, { ttsProvider: "piper" });
     await p.getByLabel("配音引擎").selectOption("dashscope");
     assert.equal(await p.getByLabel("配音声音").inputValue(), "");
     assert(
@@ -96,7 +96,7 @@ test(
     await p.getByText("仅验证请求，不调用模型", { exact: true }).waitFor();
     assert.equal(jobs[1].voice_profile_id, "local-voice");
     assert.equal(jobs[1].synthesis_options.ttsProvider, "voicebox");
-    await p.getByLabel("配音引擎").selectOption("macos-say");
+    await p.getByLabel("配音引擎").selectOption("piper");
     assert.equal(await p.getByLabel("配音声音").inputValue(), "system-default");
     assert.deepEqual(errors, []);
   },

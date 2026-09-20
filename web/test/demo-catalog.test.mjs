@@ -5,7 +5,7 @@ import { DEMO_SCENARIOS, demoAssetUrl } from '../src/demo-catalog.js'
 
 test('demo scenarios cover every workspace with real bundled assets and explicit execution boundaries', () => {
   assert.equal(new Set(DEMO_SCENARIOS.map(item => item.id)).size, DEMO_SCENARIOS.length)
-  for (const view of ['conversation', 'library', 'launchpad', 'gallery', 'design', 'clone', 'stories', 'reading', 'transcribe', 'dub', 'catalogue']) assert.ok(DEMO_SCENARIOS.some(item => item.target === view), view)
+  for (const view of ['conversation', 'library', 'launchpad', 'gallery', 'design', 'clone', 'stories', 'reading', 'transcribe', 'translate', 'dub', 'catalogue']) assert.ok(DEMO_SCENARIOS.some(item => item.target === view), view)
   for (const scenario of DEMO_SCENARIOS) {
     assert.ok(scenario.requirement && scenario.expected && scenario.steps.length >= 2)
     for (const file of scenario.files) {
@@ -45,7 +45,7 @@ test('demo registration reference totals agree with the supplied CSV rather than
 })
 
 test('demo beginner route starts with workbench listening and transcription while preserving action contracts', () => {
-  assert.equal(DEMO_SCENARIOS.length, 13)
+  assert.equal(DEMO_SCENARIOS.length, 14)
   assert.deepEqual(DEMO_SCENARIOS.slice(0, 3).map(item => item.id), ['workbench', 'library', 'transcription'])
   assert.deepEqual(DEMO_SCENARIOS.filter(item => item.recommended).map(item => item.id), ['workbench', 'library', 'transcription'])
   for (const item of DEMO_SCENARIOS) {

@@ -139,26 +139,24 @@
   min-height: min-content;
 }
 
-#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.voice-clone-body {
-  flex: 0 1 auto;
-  align-self: stretch;
-}
-
 #root .voice-studio-stage > [role="tabpanel"] > .studio-workbench,
 #root .voice-studio-stage > [role="tabpanel"] > .singing-panel,
 #root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.voice-gallery,
 #root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.voice-design-panel,
 #root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.story-body,
-#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.live-translate-panel {
+#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.live-translate-panel,
+#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.voice-clone-body {
   min-height: 0;
   overflow: hidden;
 }
 
-#root .voice-studio-stage > [role="tabpanel"]#studio-panel-translate {
+#root .voice-studio-stage > [role="tabpanel"]#studio-panel-translate,
+#root .voice-studio-stage > [role="tabpanel"]#studio-panel-clone {
   overflow: hidden;
 }
 
-#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.live-translate-panel {
+#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.live-translate-panel,
+#root .voice-studio-stage > [role="tabpanel"] > .voice-studio-body.voice-clone-body {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -180,7 +178,8 @@
 }
 
 #root .voice-studio-stage > [role="tabpanel"] > .studio-workbench,
-#root .voice-studio-stage > [role="tabpanel"] > .podcast-panel {
+#root .voice-studio-stage > [role="tabpanel"] > .podcast-panel,
+#root .voice-studio-stage > [role="tabpanel"] > .media-panel {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -196,7 +195,8 @@
   padding: 0;
 }
 
-#root .voice-studio-stage > [role="tabpanel"] > .podcast-panel {
+#root .voice-studio-stage > [role="tabpanel"] > .podcast-panel,
+#root .voice-studio-stage > [role="tabpanel"] > .media-panel {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   align-content: start;
@@ -235,9 +235,9 @@
 #root .studio-workbench .studio-subheading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--layout-cluster-gap);
-  min-height: var(--control-height-sm);
+  min-height: var(--control-height-md);
   flex-wrap: wrap;
 }
 

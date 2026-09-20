@@ -44,6 +44,10 @@
   display: block;
   width: var(--control-height-primary);
   height: var(--control-height-primary);
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
   border-radius: var(--radius-pill);
 }
 

@@ -124,6 +124,96 @@
   :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(button, input, select, textarea, .ui-button) { transition: none; }
 }
 
+/* Brand bridge for legacy surfaces. The older page rules still own layout and
+ * feature-specific geometry, but all shared chrome now resolves through the
+ * locked Lingora tokens above. Keep this layer last so every route reads as
+ * one product: neutral work surfaces, rose selection, ivory primary actions. */
+#root .app > header {
+  border-bottom-color: var(--color-border);
+  background: var(--color-bg-canvas);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#root .app .brand em,
+#root .app .lingora-wordmark em { color: var(--color-accent); }
+#root .app .brand small,
+#root .app .backend,
+#root .app .status,
+#root .app .model-status,
+#root .app .model-status b,
+#root .app .menu-chevron { color: var(--color-text-secondary); }
+#root .app .backend i,
+#root .app .status i { background: var(--color-text-tertiary); box-shadow: none; }
+#root .app .backend i.ready,
+#root .app .status i.idle,
+#root .app .status i.listening { background: var(--color-success); box-shadow: none; }
+#root .app .status i.connecting,
+#root .app .status i.starting,
+#root .app .status i.processing,
+#root .app .status i.working { background: var(--color-warning); box-shadow: none; }
+#root .app .status i.speaking { background: var(--color-accent); box-shadow: none; }
+#root .app .status i.error { background: var(--color-danger); box-shadow: none; }
+#root .app > .app-rail {
+  background: var(--color-bg-canvas);
+  border-color: var(--color-border);
+}
+#root .app .rail-item { color: var(--color-text-secondary); }
+#root .app .rail-item:hover,
+#root .app .rail-item.active {
+  color: var(--color-text-primary);
+  border-color: transparent;
+  background: var(--color-control-hover);
+}
+#root .app .workspace,
+#root .app .workspace-voice-studio,
+#root .app .voice-studio-app { background: var(--color-bg-canvas); }
+#root .app .workbench-menu,
+#root .app .domain-panel,
+#root .app .settings-panel,
+#root .app .settings-backdrop {
+  border-color: var(--color-border);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-raise);
+}
+#root .app .workbench-menu button:hover,
+#root .app .workbench-menu button.active,
+#root .app header .voice.active,
+#root .app header .ghost.active {
+  color: var(--color-text-primary);
+  border-color: var(--color-accent);
+  background: var(--color-accent-muted);
+}
+#root .app .hero p,
+#root .app .voice-studio-kicker { color: var(--color-accent); }
+#root .app .hero small,
+#root .app .hint,
+#root .app .settings-panel p,
+#root .app .voice-studio-sublead { color: var(--color-text-tertiary); }
+#root .app .settings-panel h3,
+#root .app .voice-line b,
+#root .app .voice-studio-lead,
+#root .app .voice-studio-tile { color: var(--color-text-primary); }
+#root .app .voice-studio-tile,
+#root .app .mode-option,
+#root .app .memory-list li,
+#root .app .domain-item,
+#root .app .voice-studio-header .voice-text-btn {
+  border-color: var(--color-border);
+  background: var(--color-bg-raised);
+}
+#root .app .voice-studio-tile:hover,
+#root .app .voice-studio-tile:focus-visible { border-color: var(--color-accent); background: var(--color-accent-muted); }
+
+@media (max-width: 700px) {
+  #root .app > header { padding-inline: var(--space-3); }
+  #root .app .topbar-meta { gap: var(--space-2); }
+  #root .app .brand { min-width: 0; }
+  #root .app .brand-copy small,
+  #root .app .model-status,
+  #root .app .backend { display: none; }
+  #root .app .topbar-actions { padding-left: 0; border-left: 0; }
+}
+
 /* Multiline controls retain the space their task requires. */
 :is(#root, [role="dialog"], [role="alertdialog"]) textarea.studio-script-editor {
   min-height: var(--control-editor-min-height);

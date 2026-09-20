@@ -241,9 +241,12 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
   return (
     <div className="studio-workbench" ref={workbenchRef}>
       <aside className="studio-voices-panel" aria-label="音色">
-        <div className="studio-section-heading">
-          <Icon name="mic" size={20} />
-          <div className="studio-section-tools">
+        <div className="studio-search">
+          <Label htmlFor="studio-voice-search">
+            <Icon name="search" size={16} />
+          </Label>
+          <input id="studio-voice-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索音色…" aria-label="搜索可用音色" />
+          <div className="studio-search-tools">
             <Button variant="icon" className="studio-icon-button" onClick={onOpenClone} aria-label="新建音色" title="新建音色">
               <Icon name="plus" size={18} />
             </Button>
@@ -258,10 +261,6 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
             </DropdownMenuRoot>
           </div>
         </div>
-        <Label className="studio-search" htmlFor="studio-voice-search">
-          <Icon name="search" size={16} />
-          <input id="studio-voice-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索音色…" aria-label="搜索可用音色" />
-        </Label>
         <Divider className="studio-voice-divider" />
         <ScrollAreaRoot className="studio-voice-list">
           <div className="studio-voice-list-inner">
@@ -284,7 +283,6 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
                         : friendlyVoiceName(profile)}
                     </strong>
                   </span>
-                  {active && <Icon name="check" className="studio-voice-selected" size={18} />}
                 </SpotlightCard>
               )
             })}
@@ -303,7 +301,6 @@ export default function StudioWorkbench({ open, nativeEnvironment, runtime, nati
 
       <main className="studio-editor-panel">
         <div className="studio-editor-heading">
-          <Icon name="file" size={20} />
           <div className="studio-editor-actions">
             {open && overlayHistory ? (
               <Button

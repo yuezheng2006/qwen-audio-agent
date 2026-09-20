@@ -57,7 +57,7 @@ test('status text follows the update lifecycle', () => {
 test('rail keeps agent home first and parks verticals off the home grid', () => {
   assert.deepEqual(APP_RAIL_CORE.map(item => item.id), ['home', 'conversation'])
   assert.ok(APP_RAIL_VERTICALS.some(item => item.id === 'podcast'))
-  assert.ok(!APP_RAIL_VERTICALS.some(item => ['launchpad', 'reading', 'stories'].includes(item.id)))
+  assert.ok(!APP_RAIL_VERTICALS.some(item => ['launchpad', 'reading', 'stories', 'dub'].includes(item.id)))
   assert.ok(!APP_RAIL_CORE.some(item => ['dub', 'reading', 'stories', 'transcribe'].includes(item.id)))
   assert.deepEqual(APP_RAIL_FOOTER.map(item => item.id), ['library', 'settings'])
   assert.equal(railItemIsActive('home', { showVoiceStudio: true, studioView: 'overview' }), true)
@@ -70,6 +70,6 @@ test('rail keeps agent home first and parks verticals off the home grid', () => 
     showSettings: false,
   }), true)
   assert.deepEqual(APP_RAIL_VERTICALS.map(item => item.label), [
-    '播客', '声音库', '声音设计', '声音克隆', '转录', '翻译', '歌曲', '视频配音',
+    '播客', '声音库', '声音设计', '声音克隆', '转录', '翻译', '歌曲',
   ])
 })

@@ -19,6 +19,7 @@ test('locked UI control tokens keep one scale and consume only defined design to
     '--layout-content-gap': 'var(--space-5)',
     '--layout-icon-gap': 'var(--space-3)',
     '--studio-rail-width': '64px',
+    '--studio-voices-panel-width': '12rem',
     '--icon-size-xl': '24px',
   })) assert.ok(tokens.includes(`${name}: ${value};`), name)
   const declared = new Set([...tokens.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]))

@@ -266,6 +266,7 @@ export default function useRealtimeVoice({
   const avatarRef = useRef(initialAvatarState())
   const [connectionRevision, setConnectionRevision] = useState(0)
   const [connectionBlocked, setConnectionBlocked] = useState('')
+  const takeoverRequested = useRef(false)
   const [error, setError] = useState('')
   const [visualError, setVisualError] = useState(false)
   const {
@@ -294,12 +295,14 @@ export default function useRealtimeVoice({
     analyser.getFloatTimeDomainData(samples)
     return samples
   }, [])
-  const retryConnection = useCallback(() => {
+  const retryConnection = useCallback((options = {}) => {
     setConnectionBlocked('')
     setError('')
     setVisualError(false)
+    takeoverRequested.current = options.takeover === true
     setConnectionRevision(value => value + 1)
   }, [])
+  const takeoverConnection = useCallback(() => retryConnection({ takeover: true }), [retryConnection])
   const currentTurnId = useRef('')
   const clientInstanceId = useRef(crypto.randomUUID())
   const inputSampleRate = useRef(DEFAULT_INPUT_RATE)
@@ -784,6 +787,7 @@ export default function useRealtimeVoice({
       clientLabel,
       clientInstanceId: clientInstanceId.current,
       capabilities: gatewayClientCapabilities({ clientType }),
+      takeover: takeoverRequested.current,
       locale: navigator.language,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       configure: () => {
@@ -821,6 +825,7 @@ export default function useRealtimeVoice({
         if (!currentConnection()) return
         if (status.state === 'connected') {
           setConnectionBlocked('')
+          takeoverRequested.current = false
           setError('')
           setVisualError(false)
           const connectedEvent = { type: GatewayServerEvent.GATEWAY_CONNECTED }
@@ -832,7 +837,7 @@ export default function useRealtimeVoice({
           stopPlayback()
           setConnectionBlocked('client_occupied')
           dispatchClientState({ type: GatewayServerEvent.GATEWAY_DISCONNECTED })
-          setError('语音被其他入口占用，请关闭其他客户端后重新连接。')
+          setError('语音被其他入口占用。点接手，让这个窗口占用。')
           setVisualError(true)
         } else if (status.state === 'unavailable') {
           dispatchClientState({
@@ -1194,6 +1199,7 @@ export default function useRealtimeVoice({
     activateAudio,
     readAudioSamples,
     retryConnection,
+    takeoverConnection,
     interrupt,
     wake,
     publishClientEvent,

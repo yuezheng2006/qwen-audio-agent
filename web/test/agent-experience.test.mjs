@@ -23,6 +23,7 @@ test('conversation empty stage keeps the caption and moves extras into the guide
   assert.match(CONVERSATION_LIMITS, /打断可用不等于已验收全双工/)
   const panel = readFileSync(new URL('../src/AgentExperiencePanel.jsx', import.meta.url), 'utf8')
   assert.match(panel, /点按麦克风开始说话/)
+  assert.match(panel, /voiceConnectionState !== 'occupied'/)
   assert.match(panel, /对话说明/)
   assert.doesNotMatch(panel, /样本与演示/)
   assert.doesNotMatch(panel, /CAPABILITY_ENTRIES/)

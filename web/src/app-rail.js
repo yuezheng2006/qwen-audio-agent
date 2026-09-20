@@ -12,7 +12,6 @@ export const APP_RAIL_VERTICALS = [
   { id: 'transcribe', label: '转录', view: 'transcribe' },
   { id: 'translate', label: '翻译', view: 'translate' },
   { id: 'singing', label: '歌曲', view: 'singing' },
-  { id: 'dub', label: '视频配音', view: 'dub' },
 ]
 
 export const APP_RAIL_FOOTER = [
@@ -37,5 +36,6 @@ export function railItemIsActive(id, { showVoiceStudio, showDomainLibrary, showS
   if (id === 'library') return showDomainLibrary
   if (id === 'settings') return showSettings
   if (id === 'home') return showVoiceStudio && studioView === 'overview'
+  if (id === 'transcribe') return showVoiceStudio && (studioView === 'transcribe' || studioView === 'dub')
   return showVoiceStudio && studioView === id
 }

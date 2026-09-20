@@ -54,17 +54,17 @@ export function conversationStatus({
   if (blocked === 'client_occupied') {
     return status('occupied', {
       label: '语音被占用',
-      detail: '请关闭其他客户端后再连接。',
-      action: '重新连接',
-      retry: true,
+      detail: '点接手，让这个窗口占用语音。',
+      action: '接手语音',
+      takeover: true,
     })
   }
   if (ownership === 'busy') {
     return status('occupied', {
       label: '语音被占用',
-      detail: '',
-      action: '等待语音',
-      retry: false,
+      detail: '点接手，让这个窗口占用语音。',
+      action: '接手语音',
+      takeover: true,
     })
   }
   if (connectionState === 'unavailable' || voiceState === 'error' || error) {
@@ -114,7 +114,7 @@ const CHIP_LABELS = Object.freeze({
 })
 
 const CAPTURE_HINTS = Object.freeze({
-  listening: '正在听',
+  listening: '我在听',
   thinking: '思考中',
   speaking: '正在说',
   connecting: '连接中',
@@ -134,6 +134,9 @@ export function sessionChip(status = {}) {
 
 export function captureHint(status = {}) {
   const phase = status.phase
+  if (phase === 'occupied' || phase === 'error' || phase === 'connecting') {
+    return status.label || CAPTURE_HINTS[phase] || '点按开始'
+  }
   if (CAPTURE_HINTS[phase]) return CAPTURE_HINTS[phase]
   return CAPTURE_HINTS[status.chrome] || '点按开始'
 }
@@ -143,6 +146,7 @@ export function capturePrimaryAction(status = {}, {
   voiceEnabled = false,
   waitingForVoice = false,
 } = {}) {
+  if (status.takeover) return 'takeover'
   if (status.retry) return 'retry'
   if (outputActive || status.phase === 'speaking' || status.chrome === 'speaking') return 'interrupt'
   if (voiceEnabled || waitingForVoice) return 'disable'

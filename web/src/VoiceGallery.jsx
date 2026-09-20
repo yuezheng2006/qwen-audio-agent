@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Ellipsis, Grid2X2, List, Plus, RefreshCw, Search } from 'lucide-react'
+import { Ellipsis, Plus, RefreshCw, Search } from 'lucide-react'
 import {
   filterVoicesByOrigin,
   friendlyVoiceName,
+  isRecommendedLibraryVoice,
   isStudioSynthesisProvider,
   organizeVoiceProfiles,
   previewDownloadFilename,
   previewDownloadHref,
   previewUrlFor,
   shortTechnicalId,
+  voiceCardBlurb,
   voiceOriginLabel,
 } from './voice-gallery.js'
 import VoiceAvatar, { showVoiceAvatar, voiceIdentityText } from './VoiceAvatar.jsx'
@@ -23,6 +25,9 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger,
   Icon,
+  PopoverContent,
+  PopoverRoot,
+  PopoverTrigger,
 } from './ui/index.js'
 
 function canPreviewProvider(provider, voiceCapabilities) {
@@ -183,7 +188,7 @@ export default function VoiceGallery({
   const [voiceCapabilities, setVoiceCapabilities] = useState(null)
   const [galleryQuery, setGalleryQuery] = useState('')
   const [galleryShowAll, setGalleryShowAll] = useState(false)
-  const [galleryView, setGalleryView] = useState('list')
+  const [libraryShelf, setLibraryShelf] = useState('mine')
   const [libraryOrigin, setLibraryOrigin] = useState('all')
   const [previewingId, setPreviewingId] = useState('')
   const [previewPhase, setPreviewPhase] = useState('idle') // idle | playing
@@ -293,7 +298,7 @@ export default function VoiceGallery({
     const organized = filterVoicesByOrigin(
       organizeVoiceProfiles(voiceProfiles, { showAll: galleryShowAll }),
       libraryOrigin,
-    )
+    ).filter(profile => libraryShelf !== 'favorites' || profile.favorite)
     if (libraryOrigin === 'reference') return []
     if (!query) return organized
     return organized.filter(profile => {
@@ -303,12 +308,17 @@ export default function VoiceGallery({
         profile.provider,
         profile.remote_voice_id,
         voiceOriginLabel(profile),
+        voiceCardBlurb(profile),
         ...(Array.isArray(profile.tags) ? profile.tags : []),
       ].join(' ').toLowerCase()
       return hay.includes(query)
     })
   })()
-  const curatedReferences = libraryOrigin === 'clone' || libraryOrigin === 'design'
+  const featuredVoiceProfiles = libraryShelf === 'favorites'
+    ? []
+    : visibleVoiceProfiles.filter(isRecommendedLibraryVoice)
+  const catalogVoiceProfiles = visibleVoiceProfiles.filter(profile => !isRecommendedLibraryVoice(profile))
+  const curatedReferences = libraryShelf === 'favorites' || libraryOrigin === 'clone' || libraryOrigin === 'design'
     ? []
     : filterCuratedVoiceReferences(galleryQuery, {
       hideNames: visibleVoiceProfiles.map(profile => friendlyVoiceName(profile)),
@@ -434,6 +444,20 @@ export default function VoiceGallery({
     })
   }
 
+  const toggleFavorite = async profile => {
+    await run(async () => {
+      const result = await readJson(await fetch(apiUrl(`voice/profiles/${encodeURIComponent(profile.id)}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ favorite: !profile.favorite }),
+      }))
+      const nextFavorite = Boolean(result.profile?.favorite)
+      setVoiceProfiles(items => items.map(item => (
+        item.id === profile.id ? { ...item, favorite: nextFavorite } : item
+      )))
+    })
+  }
+
   const deleteVoice = async profile => {
     const name = friendlyVoiceName(profile)
     await run(async () => {
@@ -457,6 +481,118 @@ export default function VoiceGallery({
     return currentVoiceId ? '自定义音色' : '尚未设置'
   })()
 
+  const renderVoiceCard = (profile, featured) => {
+    const isActive = activeVoice?.voice
+      && profile.remote_voice_id === activeVoice.voice
+      && profile.provider === (activeVoice.provider || profile.provider)
+    const hasPreview = Boolean(previewUrlFor(profile))
+    const canPreview = hasPreview || canPreviewProvider(profile.provider, voiceCapabilities)
+    const name = friendlyVoiceName(profile)
+    const blurb = voiceCardBlurb(profile)
+    const origin = voiceOriginLabel(profile)
+    const showBlurb = blurb && (featured || blurb !== origin)
+    const isPlaying = previewingId === profile.id && previewPhase === 'playing'
+    const isLoading = previewingId === profile.id && previewPhase === 'loading'
+    const playButton = (
+      <button
+        type="button"
+        className={[
+          'voice-icon-btn',
+          'voice-play-btn',
+          'voice-play-inline',
+          isPlaying ? 'active' : '',
+        ].filter(Boolean).join(' ')}
+        disabled={(busy && !isPlaying) || !canPreview}
+        aria-label={isLoading ? `取消加载 ${name}` : isPlaying ? '停止试听' : `试听 ${name}`}
+        aria-busy={isLoading}
+        title={canPreview ? (isPlaying ? '停止' : '试听') : '当前音色不支持试听'}
+        onClick={event => {
+          event.stopPropagation()
+          previewVoice(profile)
+        }}
+      >
+        {isLoading ? <span aria-hidden="true">…</span> : isPlaying ? (
+          <AudioBars mode="playing" />
+        ) : (
+          <Icon name="waveform" size={18} />
+        )}
+      </button>
+    )
+    return (
+      <article
+        key={profile.id}
+        className={[
+          'voice-row',
+          featured ? 'voice-row-featured' : 'voice-row-catalog',
+          isActive ? 'active' : '',
+          isPlaying ? 'previewing' : '',
+        ].filter(Boolean).join(' ')}
+        role="listitem"
+        aria-current={isActive ? 'true' : undefined}
+      >
+        <VoiceAvatar name={name} />
+        <div className="voice-row-main">
+          <div className="voice-row-name">
+            <span title={name}>{name}</span>
+          </div>
+          <div className="voice-row-copy">
+            {isLoading ? '正在读取试听，可取消或切换音色' : isPlaying ? (
+              <span className="voice-row-wave"><AudioBars mode="playing" /> 正在试听</span>
+            ) : showBlurb ? (
+              <span className="voice-style-tags" title={blurb}>{blurb}</span>
+            ) : null}
+          </div>
+        </div>
+        {!featured && <span className="voice-row-chip">{origin}</span>}
+        <div className="voice-row-actions">
+          {isActive ? (
+            <span className="voice-select-status">对话默认</span>
+          ) : (
+            <button
+              type="button"
+              className="voice-select-btn"
+              disabled={busy}
+              onClick={event => {
+                event.stopPropagation()
+                setPendingVoice(profile)
+              }}
+            >
+              设为对话音色
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          className="ui-button--icon voice-favorite-btn"
+          aria-label={profile.favorite ? `取消收藏 ${name}` : `收藏 ${name}`}
+          aria-pressed={Boolean(profile.favorite)}
+          disabled={busy}
+          onClick={event => {
+            event.stopPropagation()
+            toggleFavorite(profile)
+          }}
+        >
+          <Icon name={profile.favorite ? 'heartFill' : 'heart'} size={16} />
+        </button>
+        <VoiceCardMenu
+          profile={profile}
+          name={name}
+          busy={busy}
+          isActive={isActive}
+          canPreview={canPreview}
+          hasPreview={hasPreview}
+          downloadingId={downloadingId}
+          onUseVoice={onUseVoice ? next => { stopPreview(); onUseVoice(next) } : undefined}
+          downloadPreview={downloadPreview}
+          onDelete={setPendingDelete}
+          open={menuOpenId === profile.id}
+          onOpenChange={next => setMenuOpenId(next ? profile.id : '')}
+        />
+        {playButton}
+      </article>
+    )
+  }
+
   return (
     <div className="voice-studio-body voice-gallery">
       {pendingDelete && <section ref={confirmation} tabIndex={-1} className="history-delete-confirm" aria-label="确认删除音色"><strong>删除本机音色“{friendlyVoiceName(pendingDelete)}”？</strong><p>只删除本机音色资料，不会撤销远端服务的 Voice ID。</p><div><button type="button" disabled={busy} onClick={() => setPendingDelete(null)}>取消删除</button><button type="button" disabled={busy} onClick={() => deleteVoice(pendingDelete)}>{busy ? '删除中…' : '确认删除音色'}</button></div></section>}
@@ -479,7 +615,26 @@ export default function VoiceGallery({
       <div className="voice-gallery-heading">
         <div className="voice-gallery-heading-copy">
           <h2>声音库</h2>
-          <p className="voice-gallery-count">{visibleVoiceProfiles.length} 个音色</p>
+          <div className="voice-gallery-shelves" role="tablist" aria-label="音色分组">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryShelf === 'mine'}
+              disabled={busy}
+              onClick={() => setLibraryShelf('mine')}
+            >
+              我的音色
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryShelf === 'favorites'}
+              disabled={busy}
+              onClick={() => setLibraryShelf('favorites')}
+            >
+              收藏的音色
+            </button>
+          </div>
         </div>
         <p className="voice-gallery-meta" aria-label={currentName}>
           {showVoiceAvatar(currentName) && <VoiceAvatar name={currentName} />}
@@ -490,83 +645,32 @@ export default function VoiceGallery({
             </code>
           )}
         </p>
-        <div className="voice-gallery-heading-tools">
-          {canAddVoice && (
-            <DropdownMenuRoot>
-              <DropdownMenuTrigger className="ui-button ui-button--sm" type="button" disabled={busy}>
-                <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-                添加声音
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {onOpenDesign && (
-                  <DropdownMenuItem onSelect={() => onOpenDesign()}>
-                    <Icon name="wand" size={16} /> 声音设计
-                  </DropdownMenuItem>
-                )}
-                {onOpenClone && (
-                  <DropdownMenuItem onSelect={() => onOpenClone()}>
-                    <Icon name="fingerprint" size={16} /> 声音克隆
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenuRoot>
-          )}
-          {voiceStudioAvailable && (
-            <button
-              type="button"
-              className="ui-button--icon"
-              aria-label="刷新音色列表"
-              disabled={busy}
-              onClick={() => run(refreshVoiceProfiles)}
-            >
-              <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          )}
-          <div className="voice-gallery-view-toggle" role="group" aria-label="视图切换">
-            <button
-              type="button"
-              className="ui-button--icon"
-              aria-label="卡片视图"
-              aria-pressed={galleryView === 'grid'}
-              onClick={() => { setMenuOpenId(''); setGalleryView('grid') }}
-            >
-              <Grid2X2 size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="ui-button--icon"
-              aria-label="列表视图"
-              aria-pressed={galleryView === 'list'}
-              onClick={() => { setMenuOpenId(''); setGalleryView('list') }}
-            >
-              <List size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
       </div>
 
       {(runtime?.realtimeProvider || runtime?.frontendMode) !== 'cascade' && <p className="studio-form-hint">当前为实时语音模式；设为对话音色会切换到级联语音模式。</p>}
-      {curatedReferences.length > 0 && (
-        <p className="voice-curated-disclaimer" role="note">雷军卡在没有本机音色时仍可展示；设为对话音色需要已导入或克隆的本机资料。</p>
-      )}
-      <>
-          {!voiceStudioAvailable ? (
-            <p className="voice-studio-note">语音工作室未启用，请到「克隆」导入音色 ID。</p>
-          ) : (
-            <>
-              <div className="voice-gallery-toolbar">
-                <label className="voice-gallery-search-wrap">
-                  <Search className="voice-gallery-search-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
-                  <input
-                    className="voice-gallery-search"
-                    type="search"
-                    value={galleryQuery}
-                    disabled={busy}
-                    placeholder="搜索音色"
-                    aria-label="搜索音色"
-                    onChange={event => setGalleryQuery(event.target.value)}
-                  />
-                </label>
+      {!voiceStudioAvailable ? (
+        <p className="voice-studio-note">语音工作室未启用，请到「克隆」导入音色 ID。</p>
+      ) : (
+        <>
+          <div className="voice-gallery-toolbar">
+            <label className="voice-gallery-search-wrap">
+              <Search className="voice-gallery-search-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
+              <input
+                className="voice-gallery-search"
+                type="search"
+                value={galleryQuery}
+                disabled={busy}
+                placeholder="搜索音色"
+                aria-label="搜索音色"
+                onChange={event => setGalleryQuery(event.target.value)}
+              />
+            </label>
+            <PopoverRoot>
+              <PopoverTrigger className="ui-button ui-button--sm" type="button" disabled={busy}>
+                <Icon name="faders" size={16} />
+                筛选
+              </PopoverTrigger>
+              <PopoverContent align="end" className="voice-gallery-filter">
                 <div className="voice-gallery-origin" role="group" aria-label="按来源筛选">
                   {LIBRARY_ORIGIN_FILTERS.map(([id, label]) => (
                     <button
@@ -593,197 +697,147 @@ export default function VoiceGallery({
                 >
                   含试稿
                 </button>
-              </div>
-
-              {!visibleVoiceProfiles.length && !curatedReferences.length ? (
-                <div className="voice-gallery-scroll">
-                <div className="voice-gallery-empty" role="status">
-                  {galleryQuery.trim() ? (
-                    <p>没有匹配的音色。</p>
-                  ) : libraryOrigin === 'reference' ? (
-                    <p>没有可展示的风格参考。</p>
-                  ) : galleryShowAll ? (
-                    <>
-                      <span className="voice-gallery-empty-mark" aria-hidden="true"><Icon name="mic" size={36} /></span>
-                      <h3>从一个声音开始</h3>
-                      <p>用文字设计新音色，或导入一段 1–60 秒的参考录音。</p>
-                      {canAddVoice && (
-                        <div className="voice-gallery-empty-actions">
-                          {onOpenDesign && <Button variant="primary" onClick={() => onOpenDesign()}>声音设计</Button>}
-                          {onOpenClone && <Button onClick={() => onOpenClone()}>声音克隆</Button>}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <p>暂无定稿音色。</p>
-                      <button
-                        type="button"
-                        className="ui-button--sm"
-                        disabled={busy}
-                        onClick={() => setGalleryShowAll(true)}
-                      >
-                        打开含试稿
-                      </button>
-                    </>
+              </PopoverContent>
+            </PopoverRoot>
+            {canAddVoice && (
+              <DropdownMenuRoot>
+                <DropdownMenuTrigger className="ui-button ui-button--sm" type="button" disabled={busy}>
+                  <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+                  创建音色
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {onOpenDesign && (
+                    <DropdownMenuItem onSelect={() => onOpenDesign()}>
+                      <Icon name="wand" size={16} /> 声音设计
+                    </DropdownMenuItem>
                   )}
-                </div>
-                </div>
-              ) : (
-              <div className="voice-gallery-scroll">
-              {curatedReferences.length > 0 && (
-              <div className="voice-row-list voice-row-list-curated" role="list" aria-label="风格参考">
-                {curatedReferences.map(reference => {
-                  const linked = voiceProfiles.find(profile => friendlyVoiceName(profile) === reference.name)
-                  const isActive = Boolean(
-                    linked
-                    && activeVoice?.voice
-                    && linked.remote_voice_id === activeVoice.voice
-                    && linked.provider === (activeVoice.provider || linked.provider),
-                  )
-                  return (
-                  <article
-                    key={reference.id}
-                    className={['voice-row', 'voice-curated', isActive ? 'active' : ''].filter(Boolean).join(' ')}
-                    role="listitem"
-                    aria-current={isActive ? 'true' : undefined}
-                  >
-                    <VoiceAvatar name={reference.name} />
-                    <div className="voice-row-copy">
-                      <div className="voice-row-name">
-                        <span title={reference.name}>{reference.name}</span>
+                  {onOpenClone && (
+                    <DropdownMenuItem onSelect={() => onOpenClone()}>
+                      <Icon name="fingerprint" size={16} /> 声音克隆
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenuRoot>
+            )}
+            {voiceStudioAvailable && (
+              <button
+                type="button"
+                className="ui-button--icon"
+                aria-label="刷新音色列表"
+                disabled={busy}
+                onClick={() => run(refreshVoiceProfiles)}
+              >
+                <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {!visibleVoiceProfiles.length && !curatedReferences.length ? (
+            <div className="voice-gallery-scroll">
+              <div className="voice-gallery-empty" role="status">
+                {galleryQuery.trim() ? (
+                  <p>没有匹配的音色。</p>
+                ) : libraryShelf === 'favorites' ? (
+                  <p>还没有收藏的音色。</p>
+                ) : libraryOrigin === 'reference' ? (
+                  <p>没有可展示的风格参考。</p>
+                ) : galleryShowAll ? (
+                  <>
+                    <span className="voice-gallery-empty-mark" aria-hidden="true"><Icon name="mic" size={36} /></span>
+                    <h3>从一个声音开始</h3>
+                    <p>用文字设计新音色，或导入一段 1–60 秒的参考录音。</p>
+                    {canAddVoice && (
+                      <div className="voice-gallery-empty-actions">
+                        {onOpenDesign && <Button variant="primary" onClick={() => onOpenDesign()}>声音设计</Button>}
+                        {onOpenClone && <Button onClick={() => onOpenClone()}>声音克隆</Button>}
                       </div>
-                      <small title={reference.style}>{reference.style}</small>
-                    </div>
-                    <div className="voice-row-actions">
-                      {isActive ? (
-                        <span className="voice-select-status">对话默认</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="voice-select-btn"
-                          disabled={busy}
-                          onClick={event => {
-                            event.stopPropagation()
-                            if (linked) {
-                              setPendingVoice(linked)
-                              return
-                            }
-                            setError(`还没有本机「${reference.name}」音色，请先克隆或导入后再设为对话音色。`)
-                          }}
-                        >
-                          设为对话音色
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                  )
-                })}
-              </div>
-              )}
-              {visibleVoiceProfiles.length > 0 && (
-              <div className={`voice-row-list${galleryView === 'list' ? ' list-view' : ''}`} role="list" aria-label="本机音色">
-                {visibleVoiceProfiles.map(profile => {
-                  const isActive = activeVoice?.voice
-                    && profile.remote_voice_id === activeVoice.voice
-                    && profile.provider === (activeVoice.provider || profile.provider)
-                  const hasPreview = Boolean(previewUrlFor(profile))
-                  const canPreview = hasPreview || canPreviewProvider(profile.provider, voiceCapabilities)
-                  const name = friendlyVoiceName(profile)
-                  const isPlaying = previewingId === profile.id && previewPhase === 'playing'
-                  const isLoading = previewingId === profile.id && previewPhase === 'loading'
-                  return (
-                    <article
-                      key={profile.id}
-                      className={[
-                        'voice-row',
-                        isActive ? 'active' : '',
-                        isPlaying ? 'previewing' : '',
-                      ].filter(Boolean).join(' ')}
-                      role="listitem"
-                      aria-current={isActive ? 'true' : undefined}
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p>暂无定稿音色。</p>
+                    <button
+                      type="button"
+                      className="ui-button--sm"
+                      disabled={busy}
+                      onClick={() => setGalleryShowAll(true)}
                     >
-                      <VoiceAvatar name={name}>
-                        <button
-                          type="button"
-                          className={[
-                            'voice-icon-btn',
-                            'voice-play-btn',
-                            isPlaying ? 'active' : '',
-                          ].filter(Boolean).join(' ')}
-                          disabled={(busy && !isPlaying) || !canPreview}
-                          aria-label={isLoading ? `取消加载 ${name}` : isPlaying ? '停止试听' : `试听 ${name}`}
-                          aria-busy={isLoading}
-                          title={canPreview ? (isPlaying ? '停止' : '试听') : '当前音色不支持试听'}
-                          onClick={event => {
-                            event.stopPropagation()
-                            previewVoice(profile)
-                          }}
+                      打开含试稿
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="voice-gallery-scroll">
+              {(featuredVoiceProfiles.length > 0 || curatedReferences.length > 0) && (
+                <section className="voice-library-section">
+                  <h3>推荐音色</h3>
+                  <div className="voice-row-list voice-row-list-featured" role="list" aria-label="推荐音色">
+                    {curatedReferences.map(reference => {
+                      const linked = voiceProfiles.find(profile => friendlyVoiceName(profile) === reference.name)
+                      const isActive = Boolean(
+                        linked
+                        && activeVoice?.voice
+                        && linked.remote_voice_id === activeVoice.voice
+                        && linked.provider === (activeVoice.provider || linked.provider),
+                      )
+                      return (
+                        <article
+                          key={reference.id}
+                          className={['voice-row', 'voice-row-featured', 'voice-curated', isActive ? 'active' : ''].filter(Boolean).join(' ')}
+                          role="listitem"
+                          aria-current={isActive ? 'true' : undefined}
                         >
-                          {isLoading ? <span aria-hidden="true">…</span> : isPlaying ? (
-                            <AudioBars mode="playing" />
-                          ) : (
-                            <span className="voice-play-icon" aria-hidden="true" />
-                          )}
-                        </button>
-                      </VoiceAvatar>
-                      <div className="voice-row-main">
-                        <div className="voice-row-name">
-                          <span title={name}>{name}</span>
-                        </div>
-                        <div className="voice-row-meta">
-                          {isLoading ? '正在读取试听，可取消或切换音色' : isPlaying ? (
-                            <span className="voice-row-wave"><AudioBars mode="playing" /> 正在试听</span>
-                          ) : (
-                            <span className="voice-style-tags">
-                              {Array.isArray(profile.styleTags) && profile.styleTags.length > 0
-                                ? profile.styleTags.slice(0, 3).join(' · ')
-                                : voiceOriginLabel(profile)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <VoiceCardMenu
-                        profile={profile}
-                        name={name}
-                        busy={busy}
-                        isActive={isActive}
-                        canPreview={canPreview}
-                        hasPreview={hasPreview}
-                        downloadingId={downloadingId}
-                        onUseVoice={onUseVoice ? next => { stopPreview(); onUseVoice(next) } : undefined}
-                        downloadPreview={downloadPreview}
-                        onDelete={setPendingDelete}
-                        open={menuOpenId === profile.id}
-                        onOpenChange={next => setMenuOpenId(next ? profile.id : '')}
-                      />
-                      <div className="voice-row-actions">
-                        {isActive ? (
-                          <span className="voice-select-status">对话默认</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="voice-select-btn"
-                            disabled={busy}
-                            onClick={event => {
-                              event.stopPropagation()
-                              setPendingVoice(profile)
-                            }}
-                          >
-                            设为对话音色
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
+                          <VoiceAvatar name={reference.name} />
+                          <div className="voice-row-main">
+                            <div className="voice-row-name">
+                              <span title={reference.name}>{reference.name}</span>
+                            </div>
+                            <div className="voice-row-copy">
+                              <small title={reference.style}>{reference.style}</small>
+                            </div>
+                          </div>
+                          <div className="voice-row-actions">
+                            {isActive ? (
+                              <span className="voice-select-status">对话默认</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="voice-select-btn"
+                                disabled={busy}
+                                onClick={event => {
+                                  event.stopPropagation()
+                                  if (linked) {
+                                    setPendingVoice(linked)
+                                    return
+                                  }
+                                  setError(`还没有本机「${reference.name}」音色，请先克隆或导入后再设为对话音色。`)
+                                }}
+                              >
+                                设为对话音色
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      )
+                    })}
+                    {featuredVoiceProfiles.map(profile => renderVoiceCard(profile, true))}
+                  </div>
+                </section>
               )}
-              </div>
+              {catalogVoiceProfiles.length > 0 && (
+                <section className="voice-library-section">
+                  <h3>{libraryShelf === 'favorites' ? '收藏的音色' : '全部音色'}</h3>
+                  <div className="voice-row-list voice-row-list-catalog" role="list" aria-label={libraryShelf === 'favorites' ? '收藏的音色' : '全部音色'}>
+                    {catalogVoiceProfiles.map(profile => renderVoiceCard(profile, false))}
+                  </div>
+                </section>
               )}
-            </>
+            </div>
           )}
-      </>
+        </>
+      )}
     </div>
   )
 }

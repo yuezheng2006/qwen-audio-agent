@@ -15,42 +15,179 @@
 .app.conversation-workspace:not(.voice-studio-app) > .workspace { width: auto; max-width: none; height: auto; min-height: 0; margin: 0 0 0 var(--studio-rail-width); padding: var(--layout-page-padding-block) var(--layout-page-padding-inline) var(--layout-page-padding-block-end); display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); gap: var(--space-3); overflow: hidden; }
 .app.conversation-workspace:not(.voice-studio-app) > .workspace.workspace-settings { padding: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
 .app.conversation-workspace:not(.voice-studio-app) .workspace-heading { display: none; }
-.app.conversation-workspace:not(.voice-studio-app) .conversation-canvas { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0,1fr) auto auto; grid-template-areas: "stage" "transport" "composer"; gap: var(--space-3); min-height: 0; min-width: 0; overflow: hidden; }
-.app.conversation-workspace:not(.voice-studio-app) .messages { grid-area: stage; width: 100%; min-height: 0; margin: 0; padding: var(--space-3); overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 12px; scroll-padding: 16px; }
-.app.conversation-workspace:not(.voice-studio-app) .conversation-audio { grid-area: transport; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.app.conversation-workspace:not(.voice-studio-app) .conversation-canvas { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0,1fr) auto; grid-template-areas: "stage" "composer"; gap: var(--space-3); min-height: 0; min-width: 0; overflow: hidden; position: relative; }
+.app.conversation-workspace:not(.voice-studio-app) .messages { grid-area: stage; width: 100%; min-height: 0; margin: 0; padding: var(--space-3); overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 12px; scroll-padding: 16px; z-index: 1; background: transparent; pointer-events: none; }
+.app.conversation-workspace:not(.voice-studio-app) .conversation-audio { grid-area: stage; position: relative; isolation: isolate; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: hidden; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "timer" "hero" "dock" "extra"; pointer-events: none; }
+.app.conversation-workspace:not(.voice-studio-app) .conversation-audio :is(button, a, input, textarea, [role="status"], [role="alert"]) { pointer-events: auto; }
 .conversation-stage { display: flex; align-items: center; gap: var(--layout-icon-gap); min-height: var(--control-height-lg); }
-.conversation-transport { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: var(--space-5); min-width: 0; overflow: visible; }
-.conversation-metrics, .conversation-spectrum { min-width: 0; display: grid; gap: var(--space-2); }
-.conversation-metrics { justify-items: start; }
-.conversation-spectrum { justify-items: stretch; }
-.conversation-metric, .conversation-spectrum-heading { display: grid; gap: var(--space-1); min-width: 0; }
-.conversation-spectrum-heading { grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; }
-.conversation-metric-label, .conversation-spectrum-meta, .conversation-capture-hint { color: var(--color-text-tertiary); font-size: var(--font-size-caption); font-weight: var(--font-weight-semibold); letter-spacing: var(--letter-kicker); }
-.conversation-metric strong { font-size: var(--font-size-ui); font-variant-numeric: tabular-nums; font-weight: var(--font-weight-medium); color: var(--color-chat-ink); }
-.conversation-volume { width: min(100%, 128px); height: var(--space-2); border-radius: var(--radius-pill); background: var(--color-chat-raised); overflow: hidden; }
-.conversation-volume i { display: block; width: 100%; height: 100%; transform-origin: left center; background: var(--color-voice-in); }
-.conversation-capture-control { display: grid; justify-items: center; gap: var(--space-2); overflow: visible; padding-bottom: var(--space-3); perspective: 880px; }
-.conversation-capture {
-  width: 64px;
-  height: 64px;
-  min-width: 64px;
-  min-height: 64px;
+.conversation-call-timer,
+.conversation-caption {
+  grid-area: timer;
+  justify-self: center;
+  z-index: 2;
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-4);
+  min-height: var(--control-height-sm);
   border-radius: var(--radius-pill);
-  --tilt-depth: 12px;
+  background: var(--color-chat-raised);
+  color: var(--color-chat-ink);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--control-height-sm);
+}
+.conversation-call-hero {
+  grid-area: hero;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.conversation-canvas.is-transcript:has(.messages article) .conversation-call-hero {
+  visibility: hidden;
+}
+.conversation-audio .conversation-call-orb {
+  width: clamp(96px, 28vmin, 160px);
+  height: clamp(96px, 28vmin, 160px);
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+.conversation-call-dock {
+  grid-area: dock;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  z-index: 3;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  pointer-events: auto;
+}
+.conversation-call-btn {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--control-height-primary);
+  height: var(--control-height-primary);
+  min-width: var(--control-height-primary);
+  min-height: var(--control-height-primary);
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-chat-rule);
+  border-radius: var(--radius-pill);
+  background: var(--color-chat-raised);
+  color: var(--color-chat-ink);
+  cursor: pointer;
+  line-height: 0;
+}
+.conversation-call-btn .ui-icon {
+  display: block;
+  margin: 0;
+}
+.conversation-call-btn:disabled {
+  opacity: var(--control-disabled-opacity);
+  cursor: not-allowed;
+}
+.conversation-call-btn:focus-visible {
+  outline: var(--control-focus-width) solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.conversation-call-hangup {
+  background: var(--color-danger-muted);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-chat-rule));
+  color: var(--color-danger);
+}
+.conversation-call-btn[aria-pressed="true"] {
+  background: var(--color-accent-muted);
+  border-color: var(--color-accent);
+}
+.conversation-call-status {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 4.5rem;
+  min-height: var(--control-height-primary);
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-tight);
+}
+.conversation-call-status strong {
+  font-weight: var(--font-weight-medium);
+  color: inherit;
+}
+.conversation-call-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: var(--space-2);
+}
+.conversation-call-dots i {
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  animation: conversation-call-dot 1.2s ease-in-out infinite;
+}
+.conversation-call-dots i:nth-child(2) { animation-delay: 0.15s; }
+.conversation-call-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes conversation-call-dot {
+  0%, 80%, 100% { opacity: 0.28; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+.conversation-capture {
+  width: var(--control-height-primary);
+  height: var(--control-height-primary);
+  min-width: var(--control-height-primary);
+  min-height: var(--control-height-primary);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  filter: none;
+  perspective: none;
+  transform-style: flat;
+  --tilt-depth: 0px;
   --tilt-face: var(--color-chat-raised);
   --tilt-ring: var(--color-chat-rule);
   --tilt-icon: var(--color-chat-ink);
 }
+.conversation-call-dock .tilt-press.conversation-call-btn {
+  filter: none;
+  overflow: hidden;
+  perspective: none;
+  transform-style: flat;
+  isolation: auto;
+}
+.conversation-call-dock .tilt-press-base { display: none; }
+.conversation-call-dock .tilt-press-shell {
+  background: var(--color-chat-raised);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tilt-ring, var(--color-chat-rule)) 88%, transparent);
+  transform: none;
+  will-change: auto;
+}
+.conversation-call-dock .tilt-press-glare { opacity: 0.22; }
+.conversation-call-dock .tilt-press-icon { filter: none; }
 .conversation-capture[aria-pressed=true], .conversation-capture[data-chrome=listening] {
   --tilt-ring: var(--color-mic-listening);
   --tilt-icon: var(--color-text-primary);
 }
 .conversation-capture[data-chrome=speaking] { --tilt-ring: var(--color-mic-speaking); }
 .conversation-capture[data-chrome=thinking] { --tilt-ring: var(--color-accent); }
-.conversation-capture-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
-.conversation-stage-bars { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
-.conversation-caption { flex: 0 0 auto; margin: 0 0 var(--space-2); font-size: var(--font-size-caption); font-weight: var(--font-weight-medium); color: var(--color-text-tertiary); }
-.conversation-audio[data-phase=error] .conversation-caption { color: var(--color-chat-error); }
+.conversation-capture-actions { grid-area: extra; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); padding-bottom: var(--space-2); pointer-events: auto; }
+.conversation-call-meters {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.conversation-caption { font-weight: var(--font-weight-medium); color: var(--color-text-tertiary); }
+.conversation-audio[data-phase=error] .conversation-caption,
+.conversation-audio[data-phase=occupied] .conversation-caption,
+.conversation-audio[data-phase=error] .conversation-call-status,
+.conversation-audio[data-phase=occupied] .conversation-call-status { color: var(--color-chat-error); }
 .conversation-audio[data-chrome=listening] .conversation-stage-bars [data-channel=input] { color: var(--color-voice-in); }
 .conversation-audio[data-chrome=speaking] .conversation-stage-bars [data-channel=output] { color: var(--color-voice-out); }
 .conversation-audio[data-chrome=thinking] .conversation-stage-bars [data-channel=output] { color: var(--color-accent); }
@@ -61,11 +198,13 @@
 .conversation-capture-actions button:hover { background: var(--color-control-hover); }
 .conversation-capture-actions button:disabled { cursor: wait; opacity: var(--control-disabled-opacity); }
 .conversation-capture-actions button:focus-visible { outline: var(--control-focus-width) solid var(--color-focus-ring); outline-offset: 3px; }
-.conversation-audio-detail { margin: var(--space-1) 0 0; color: var(--color-chat-muted); font-size: var(--font-size-caption); line-height: var(--line-body); overflow-wrap: anywhere; }
+.conversation-audio-detail { grid-area: extra; margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--color-chat-muted); font-size: var(--font-size-caption); line-height: var(--line-body); overflow-wrap: anywhere; text-align: center; z-index: 2; }
 .conversation-audio-detail[role=alert] { color: var(--color-chat-error); }
-.app.conversation-workspace:not(.voice-studio-app) .messages { grid-area: stage; width: 100%; min-height: 0; margin: 0; padding: var(--space-3); overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 12px; scroll-padding: 16px; }
-.app.conversation-workspace:not(.voice-studio-app) .messages:not(:has(article)) { justify-content: safe center; }
-.app.conversation-workspace:not(.voice-studio-app) .agent-experience p.conversation-live-placeholder { font-size: var(--font-size-title); color: var(--color-text-tertiary); line-height: var(--line-tight); }
+.app.conversation-workspace:not(.voice-studio-app) .messages { grid-area: stage; width: 100%; min-height: 0; margin: 0; padding: var(--space-3); overflow-y: auto; overflow-x: clip; display: flex; flex-direction: column; gap: 12px; scroll-padding: 16px; z-index: 1; background: transparent; pointer-events: none; }
+.app.conversation-workspace:not(.voice-studio-app) .messages :is(article, button, a, input, textarea) { pointer-events: auto; }
+.app.conversation-workspace:not(.voice-studio-app) .messages:not(:has(article)) { justify-content: flex-start; align-items: center; padding-top: var(--space-5); padding-bottom: calc(var(--control-height-primary) * 2 + var(--space-8)); }
+.app.conversation-workspace:not(.voice-studio-app) .conversation-canvas:not(.is-transcript) .conversation-turn { display: none; }
+.app.conversation-workspace:not(.voice-studio-app) .agent-experience p.conversation-live-placeholder { font-size: var(--font-size-caption); color: var(--color-text-tertiary); line-height: var(--line-tight); text-align: center; }
 .app.conversation-workspace:not(.voice-studio-app) .messages article { width: fit-content; max-width: min(72%, 560px); background: transparent; border: 0; box-shadow: none; color: var(--color-chat-ink); align-self: flex-start; }
 .app.conversation-workspace:not(.voice-studio-app) .messages article.user { max-width: min(70%, 480px); align-self: flex-end; }
 .app.conversation-workspace:not(.voice-studio-app) .messages article.user.live { max-width: min(100%, 900px); align-self: center; }
@@ -75,7 +214,7 @@
 .app.conversation-workspace:not(.voice-studio-app) .messages article.user .message-body { background: var(--color-chat-accent); color: var(--color-chat-accent-ink); border-radius: var(--space-4) var(--space-4) var(--space-1) var(--space-4); box-shadow: none; }
 .app.conversation-workspace:not(.voice-studio-app) .messages article.user.live label { display: none; }
 .app.conversation-workspace:not(.voice-studio-app) .messages article.user.live .message-body { background: transparent; color: var(--color-chat-ink); text-align: center; font-size: var(--font-size-title); font-weight: var(--font-weight-medium); line-height: var(--line-tight); padding: var(--space-4); box-shadow: none; border-radius: 0; }
-.app.conversation-workspace:not(.voice-studio-app) .multimodal-composer { grid-area: composer; position: static; inset: auto; transform: none; width: 100%; max-width: none; margin: 0; z-index: auto; }
+.app.conversation-workspace:not(.voice-studio-app) .multimodal-composer { grid-area: composer; position: static; inset: auto; transform: none; width: 100%; max-width: none; margin: 0; border: 0; box-shadow: none; z-index: auto; }
 .app.conversation-workspace:not(.voice-studio-app) .session-inspector { display: none; align-self: stretch; min-height: 0; overflow: auto; border: 1px solid var(--color-chat-rule); background: var(--color-chat-panel); border-radius: 10px; padding: 16px; }
 .app.conversation-workspace:not(.voice-studio-app) .inspector-block strong { white-space: normal; overflow-wrap: anywhere; color: var(--color-chat-ink); }
 .app.conversation-workspace:not(.voice-studio-app) .inspector-block, .app.conversation-workspace:not(.voice-studio-app) .inspector-heading { border-color: var(--color-chat-rule); }
@@ -97,11 +236,7 @@
   .app.conversation-workspace:not(.voice-studio-app) .workspace-heading { display: none; }
 }
 @media (max-width: 700px) {
-  .conversation-transport { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "capture capture" "metrics spectrum"; gap: var(--space-3); }
-  .conversation-capture-control { grid-area: capture; }
-  .conversation-metrics { grid-area: metrics; }
-  .conversation-spectrum { grid-area: spectrum; }
-  .conversation-capture { width: var(--control-height-primary); height: var(--control-height-primary); min-width: var(--control-height-primary); min-height: var(--control-height-primary); }
+  .conversation-call-dock { gap: var(--space-3); padding-inline: var(--space-2); flex-wrap: nowrap; }
 }
 @media (max-height: 640px) {
   .app.conversation-workspace:not(.voice-studio-app) > .workspace { padding-top: var(--space-2); gap: var(--space-2); }
@@ -109,8 +244,7 @@
   .app.conversation-workspace:not(.voice-studio-app) .conversation-canvas { gap: 8px; }
   .app.conversation-workspace:not(.voice-studio-app) .conversation-audio { padding: 0; }
   .app.conversation-workspace:not(.voice-studio-app) .conversation-audio-controls { margin-top: 0; }
-  .conversation-capture { width: var(--control-height-primary); height: var(--control-height-primary); min-width: var(--control-height-primary); min-height: var(--control-height-primary); }
-  .conversation-capture-hint { display: none; }
+  .conversation-call-status { display: grid; }
   .audio-bar-visualizer { height: 22px; }
 }
 .conversation-audio-tracks { display: contents; }
@@ -142,6 +276,7 @@
   :is(#root, [role="dialog"]) .conversation-speaker .voice-avatar,
   :is(#root, [role="dialog"]) .message-face { transform: none; transition: none; }
   .conversation-speaker-ring, .conversation-speaker-voice i { transform: none; transition: none; }
+  .conversation-call-dots i { animation: none; opacity: 0.7; }
 }
 
 /* Explicit shrinking tracks keep the 320px conversation within its canvas. */

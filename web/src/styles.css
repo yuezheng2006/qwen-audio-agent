@@ -11,13 +11,13 @@
   width: min(880px, calc(100% - var(--space-6)));
   margin: 0 auto var(--space-5);
   padding: var(--space-2);
-  border: var(--control-border-width) solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-lg);
   background: var(--color-bg-surface);
   box-shadow: none;
 }
 
-.multimodal-composer:focus-within {
+.multimodal-composer:focus-within:has(:focus-visible) {
   outline: var(--control-focus-width) solid var(--color-focus-ring);
   outline-offset: var(--control-focus-offset);
 }
@@ -122,7 +122,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
-body { margin: 0; min-width: 320px; min-height: 100%; overflow: hidden; }
+html, body { overflow-x: clip; }
+body { margin: 0; min-width: 320px; min-height: 100%; overflow-y: hidden; }
 button { font: inherit; cursor: pointer; }
 
 html[data-desktop="orb"],
@@ -2658,8 +2659,8 @@ header select.frontend-provider option {
 .voice-studio-app .studio-workbench {
   min-height: calc(100dvh - 132px);
   display: grid;
-  grid-template-columns: minmax(180px, .72fr) minmax(0, 1.65fr) minmax(200px, .78fr);
-  gap: 26px;
+  grid-template-columns: var(--studio-voices-panel-width) minmax(0, 1fr) minmax(8rem, 0.95fr);
+  gap: var(--layout-content-gap);
   color: var(--color-text-secondary);
 }
 .voice-studio-app .studio-voices-panel,

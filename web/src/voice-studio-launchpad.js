@@ -11,6 +11,7 @@ export const VOICE_STUDIO_TILES = VOICE_WORKFLOWS.map(workflow => ({
 }))
 
 export const PODCAST_FORMS = ['solo', 'show', 'book']
+export const MEDIA_FORMS = ['transcribe', 'dub']
 
 export function defaultVoiceStudioView() {
   return 'overview'
@@ -23,10 +24,17 @@ export function podcastFormFromView(requested) {
   return ''
 }
 
+export function mediaFormFromView(requested) {
+  if (requested === 'dub') return 'dub'
+  if (requested === 'transcribe') return 'transcribe'
+  return ''
+}
+
 export function resolveVoiceStudioView(requested) {
   if (requested === 'environment') return 'catalogue'
   if (podcastFormFromView(requested) || requested === 'podcast') return 'podcast'
-  const allowed = new Set(['overview', 'gallery', 'design', 'clone', 'dub', 'transcribe', 'translate', 'singing', 'catalogue'])
+  if (mediaFormFromView(requested) || requested === 'transcribe') return 'transcribe'
+  const allowed = new Set(['overview', 'gallery', 'design', 'clone', 'translate', 'singing', 'catalogue'])
   return allowed.has(requested) ? requested : 'overview'
 }
 
@@ -70,6 +78,33 @@ export function writeStoredPodcastForm(form) {
   try {
     const resolved = PODCAST_FORMS.includes(form) ? form : 'solo'
     globalThis.sessionStorage?.setItem(PODCAST_FORM_KEY, resolved)
+  } catch {
+    // private mode
+  }
+}
+
+const MEDIA_FORM_KEY = 'lingora.media.form'
+
+export function resolveMediaForm(requested, stored) {
+  const fromView = mediaFormFromView(requested)
+  if (fromView) return fromView
+  if (MEDIA_FORMS.includes(stored)) return stored
+  return 'transcribe'
+}
+
+export function readStoredMediaForm() {
+  try {
+    const value = globalThis.sessionStorage?.getItem(MEDIA_FORM_KEY)
+    return MEDIA_FORMS.includes(value) ? value : ''
+  } catch {
+    return ''
+  }
+}
+
+export function writeStoredMediaForm(form) {
+  try {
+    const resolved = MEDIA_FORMS.includes(form) ? form : 'transcribe'
+    globalThis.sessionStorage?.setItem(MEDIA_FORM_KEY, resolved)
   } catch {
     // private mode
   }

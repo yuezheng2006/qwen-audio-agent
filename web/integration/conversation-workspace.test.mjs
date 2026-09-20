@@ -224,9 +224,12 @@ test('conversation workspace: occupied admission remains explicit and does not a
   const { browser, url } = await browserFixture(t)
   const page = await browser.newPage()
   let attempts = 0
+  const hellos = []
   await page.routeWebSocket('**/*', socket => {
     attempts += 1
-    socket.onMessage(() => {
+    socket.onMessage(data => {
+      const payload = JSON.parse(typeof data === 'string' ? data : data.toString())
+      hellos.push(payload)
       socket.send(JSON.stringify({ type: 'error', message: 'Gateway 已由另一个 Client 使用', error: { code: 'client_occupied', message: 'Gateway already has an active Client connection' } }))
       socket.close({ code: 1008, reason: 'client_occupied' })
     })
@@ -234,15 +237,31 @@ test('conversation workspace: occupied admission remains explicit and does not a
   await page.goto(url);await page.getByRole("button", { name: "对话", exact: true }).click();
   const panel = page.getByRole('region', { name: '语音连接与波形' })
   await panel.getByRole('status').filter({ hasText: '语音被占用' }).waitFor()
+  const dock = await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll('.conversation-call-dock .conversation-call-btn')]
+    const boxes = buttons.map(button => button.getBoundingClientRect())
+    return {
+      count: buttons.length,
+      tops: boxes.map(box => Math.round(box.top)),
+      heights: boxes.map(box => Math.round(box.height)),
+      glow: Boolean(document.querySelector('.voice-glow')),
+    }
+  })
+  assert.ok(dock.count >= 4, JSON.stringify(dock))
+  assert.ok(Math.max(...dock.tops) - Math.min(...dock.tops) < 2, JSON.stringify(dock))
+  assert.ok(dock.heights.every(height => height === 44), JSON.stringify(dock))
+  assert.equal(dock.glow, true)
   const before = attempts
   await page.waitForTimeout(700)
   assert.equal(attempts, before)
   assert.equal(await panel.getByText('实时语音连接中断，正在重连', { exact: true }).count(), 0)
+  assert.notEqual(hellos[0]?.connection?.takeover, true)
   await page.getByRole('button', { name: '说明', exact: true }).click();
   await page.getByRole('dialog', { name: '对话说明' }).getByText('其他入口占用', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog', { name: '对话说明' }).waitFor({ state: 'hidden' })
-  await panel.getByRole('button', { name: '重新连接', exact: true }).click()
+  await panel.getByRole('button', { name: '接手语音', exact: true }).click()
   await panel.getByRole('status').filter({ hasText: '语音被占用' }).waitFor()
   assert.equal(attempts, before + 1)
+  assert.equal(hellos.at(-1)?.connection?.takeover, true)
 })

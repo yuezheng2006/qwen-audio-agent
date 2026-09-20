@@ -61,6 +61,7 @@ export function reduceTranslateLog(log, event) {
         source: String(event.text || ''),
         translation: existing?.translation || '',
         side: event.side || existing?.side || current.side,
+        speaker: event.speaker || existing?.speaker || '',
       }],
     }
   }
@@ -68,7 +69,13 @@ export function reduceTranslateLog(log, event) {
     return {
       ...current,
       turns: current.turns.map(turn => (
-        turn.id === event.sourceId ? { ...turn, translation: String(event.text || '') } : turn
+        turn.id === event.sourceId
+          ? {
+              ...turn,
+              translation: String(event.text || ''),
+              speaker: event.speaker || turn.speaker || '',
+            }
+          : turn
       )),
     }
   }

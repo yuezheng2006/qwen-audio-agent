@@ -1,3 +1,5 @@
+import { normalizeDashScopeTtsModel } from '../../shared/cascade-tts-plugins.mjs'
+
 const SERVICES = {
   dashscope: { label: '通义语音', key: 'DASHSCOPE_API_KEY', description: '可用录音创建音色。' },
   fish: { label: 'Fish Audio', key: 'FISH_API_KEY', description: '导入已有音色 ID。' },
@@ -18,4 +20,63 @@ export function cloneProviderOptions(ids) {
     const info = cloneProviderInfo(id)
     return { value: id, label: info.label }
   })
+}
+
+const MODELS = {
+  dashscope: [
+    { value: 'qwen-audio-3.0-tts-flash', label: 'Flash' },
+    { value: 'qwen-audio-3.0-tts-plus', label: 'Plus' },
+  ],
+  fish: [
+    { value: 's2.1-pro-free', label: 'S2.1 免费' },
+    { value: 's2.1-pro', label: 'S2.1' },
+    { value: 's2-pro', label: 'S2' },
+    { value: 's1', label: 'S1' },
+  ],
+  minimax: [
+    { value: 'speech-02-turbo', label: 'Turbo' },
+  ],
+  listenhub: [
+    { value: 'flowtts', label: 'FlowTTS' },
+  ],
+}
+
+export function normalizeCloneModel(provider, raw) {
+  const value = String(raw || '').trim()
+  if (provider === 'dashscope') return normalizeDashScopeTtsModel(value)
+  return value
+}
+
+function isCatalogModel(provider, value) {
+  return (MODELS[provider] || []).some(item => item.value === value)
+}
+
+function isForeignCloneModel(provider, value) {
+  const raw = String(value || '').trim()
+  if (!raw) return false
+  return Object.entries(MODELS).some(([id, list]) => (
+    id !== provider && list.some(item => item.value === raw || item.value === normalizeCloneModel(id, raw))
+  ))
+}
+
+export function resolveCloneModel(provider, current) {
+  const catalog = MODELS[provider] || []
+  const normalized = normalizeCloneModel(provider, current)
+  if (isCatalogModel(provider, normalized)) return normalized
+  if (normalized && !isForeignCloneModel(provider, current)) return normalized
+  return catalog[0]?.value || ''
+}
+
+export function cloneModelOptions(provider, current) {
+  const catalog = MODELS[provider] || []
+  const resolved = resolveCloneModel(provider, current)
+  if (resolved && !isCatalogModel(provider, resolved)) {
+    return [...catalog, { value: resolved, label: resolved }]
+  }
+  return catalog
+}
+
+export function cloneModelLabel(provider, current) {
+  const value = resolveCloneModel(provider, current)
+  return cloneModelOptions(provider, current).find(item => item.value === value)?.label || value
 }

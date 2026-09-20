@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from './ui/icons.jsx'
 
 let stopActivePreview = null
 
 // Uploaded samples stay in this WebView; no upload is needed just to audition them.
-export default function NativeSamplePreview({ blob, src, open, label = '当前样本' }) {
+export default function NativeSamplePreview({ blob, src, open, label = '当前样本', compact = false }) {
   const active = useRef(null)
   const [playing, setPlaying] = useState(false)
   const [error, setError] = useState('')
@@ -44,5 +45,13 @@ export default function NativeSamplePreview({ blob, src, open, label = '当前�
       stop(); setError(`无法播放音频：${reason.message || '请重新选择音频'}`)
     }
   }
-  return <div><button type="button" onClick={playing ? stop : play}>{playing ? `停止试听${label === '当前样本' ? '样本' : label}` : `试听${label}`}</button>{error && <p role="alert">{error}</p>}</div>
+  const name = playing ? `停止试听${label === '当前样本' ? '样本' : label}` : `试听${label}`
+  return (
+    <div className={compact ? 'native-sample-preview is-compact' : undefined}>
+      <button type="button" aria-label={name} title={name} onClick={playing ? stop : play}>
+        {compact ? <Icon name={playing ? 'x' : 'play'} size={20} /> : name}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  )
 }

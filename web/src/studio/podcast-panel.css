@@ -4,7 +4,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-3);
+  gap: 0;
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -13,24 +13,26 @@
 }
 
 #root .podcast-hero {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
   flex: 0 0 auto;
-  padding: var(--space-2) 0;
-  text-align: center;
+  min-height: var(--control-height-md);
+  padding-block: var(--space-2);
+  padding-inline: 0;
+  gap: 0;
 }
 
 #root .podcast-form-toggle {
   display: flex;
   flex-wrap: nowrap;
   gap: var(--space-1);
-  justify-content: center;
+  justify-content: flex-start;
   min-width: 0;
   padding: var(--space-1);
-  border: var(--control-border-width) solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-bg-canvas);
+  background: color-mix(in srgb, var(--color-text-primary) 8%, var(--color-bg-surface));
 }
 
 #root .podcast-form-toggle .ui-toggle-item {
@@ -51,21 +53,8 @@
 
 #root .podcast-form-toggle .ui-toggle-item[data-state="on"] {
   color: var(--color-text-primary);
-  background: var(--color-bg-surface);
-}
-
-#root .podcast-hero h2 {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: var(--font-size-title);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-tight);
-}
-
-#root .podcast-hero p {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-secondary);
+  background: color-mix(in srgb, var(--color-text-primary) 16%, var(--color-bg-surface));
+  box-shadow: var(--shadow-inset);
 }
 
 #root .podcast-stage {
@@ -607,10 +596,6 @@
 }
 
 @media (max-width: 700px) {
-  #root .podcast-hero {
-    padding-top: var(--space-2);
-  }
-
   #root .podcast-voice-grid,
   .podcast-voice-popover .podcast-voice-grid,
   #root .podcast-works .studio-history-list {

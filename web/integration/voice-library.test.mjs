@@ -17,7 +17,8 @@ test('voice library: hidden profile stays out of selectors and explicit default 
  assert.equal(await page.locator('.studio-voice-list').getByText('雷军',{exact:true}).count(),1);assert.equal(await page.locator('.voice-row-name').getByText('雷军',{exact:true}).count(),0);
  await openStudioView(page,'声音库');
  await page.getByRole('listitem').filter({hasText:'清朗旁白'}).waitFor();
- for (const label of ['卡片视图','列表视图']) assert.ok(await page.getByRole('button',{name:label,exact:true}).locator('svg').evaluate(el=>el.getBoundingClientRect().width>=14),'view icon must remain legible');
+ await page.getByRole('tab',{name:'我的音色',exact:true}).waitFor();
+ await page.getByRole('button',{name:'创建音色',exact:true}).waitFor();
  assert.equal(await page.locator('.voice-row-name').getByText('雷军',{exact:true}).count(),1);
  await page.getByRole('listitem').filter({has: page.locator('.voice-row-name').getByText('雷军',{exact:true})}).getByRole('button',{name:'设为对话音色',exact:true}).waitFor();
  await page.locator('.voice-row-name').getByText('雷军民',{exact:true}).waitFor();
@@ -49,7 +50,7 @@ test('voice library: hidden profile stays out of selectors and explicit default 
   await page.getByRole('dialog',{name:'语音设置',exact:true}).getByRole('option',{name:'雷军民'}).waitFor();
   await page.keyboard.press('Escape');
   await openStudioView(page,'声音库');
-  await page.getByRole('button',{name:'列表视图'}).click();
+  await page.getByRole('button',{name:'筛选',exact:true}).click();
  await page.getByRole('switch',{name:'显示试稿样本',exact:true}).check();assert.equal(await page.locator('.voice-row-name').getByText('雷军',{exact:true}).count(),1);
  await page.getByRole('listitem').filter({hasText:'温暖叙事'}).getByRole('button',{name:'更多操作 温暖叙事',exact:true}).click();
  await page.getByRole('menuitem',{name:'删除 温暖叙事'}).click();

@@ -110,7 +110,9 @@
   --control-textarea-min-height: 96px;
   --control-editor-min-height: 240px;
   --studio-voice-row-min-height: 64px;
+  --voice-tile-size: 64px;
   --studio-rail-width: 64px;
+  --studio-voices-panel-width: 12rem;
   --studio-editor-min-height: 320px;
   --studio-voice-list-max-height: 232px;
   --control-composer-min-height: 44px;

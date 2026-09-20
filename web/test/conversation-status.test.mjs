@@ -38,8 +38,12 @@ test('conversation status distinguishes ownership, connecting, capture, playback
   const occupied = conversationStatus({ connectionState: 'unavailable', error: 'network', blocked: 'client_occupied' })
   assert.equal(occupied.phase, 'occupied')
   assert.equal(occupied.label, '语音被占用')
-  assert.equal(occupied.retry, true)
+  assert.equal(occupied.takeover, true)
+  assert.equal(occupied.action, '接手语音')
+  assert.equal(capturePrimaryAction(occupied), 'takeover')
   assert.equal(conversationStatus({ ...connected, ownership: 'busy' }).phase, 'occupied')
+  assert.equal(conversationStatus({ ...connected, ownership: 'busy' }).takeover, true)
+  assert.equal(conversationStatus({ ...connected, ownership: 'busy' }).action, '接手语音')
   assert.equal(conversationStatus({ connectionState: 'connecting' }).disabled, true)
   assert.equal(conversationStatus({ connectionState: 'hidden' }).chrome, 'idle')
   assert.equal(conversationStatus({
@@ -65,7 +69,11 @@ test('session chip and capture hint follow chrome without duplicating mic copy',
   assert.equal(sessionChip(conversationStatus({ connectionState: 'connected', outputActive: true })).tone, 'speaking')
   assert.equal(sessionChip(conversationStatus({ connectionState: 'unavailable' })).tone, 'error')
   assert.equal(captureHint(conversationStatus({ connectionState: 'hidden' })), '点按开始')
-  assert.equal(captureHint(conversationStatus({ connectionState: 'connected', enabled: true })), '正在听')
+  assert.equal(captureHint(conversationStatus({ connectionState: 'connected', enabled: true })), '我在听')
+  assert.equal(captureHint(conversationStatus({
+    connectionState: 'unavailable',
+    blocked: 'client_occupied',
+  })), '语音被占用')
   assert.equal(formatElapsed(0), '00:00')
   assert.equal(formatElapsed(125000), '02:05')
   assert.equal(formatElapsed(-12), '00:00')
@@ -94,4 +102,15 @@ test('conversation messages hug content as raised bubbles, not full-width bars',
   assert.match(css, /article\.user \.message-body \{[^}]*border-radius: var\(--space-4\) var\(--space-4\) var\(--space-1\) var\(--space-4\)/s)
   assert.doesNotMatch(css, /article\.companion \{ width: min\(100%/)
   assert.doesNotMatch(css, /\.messages article \{[^}]*background: var\(--color-chat-panel\)/s)
+})
+
+test('occupied voice offers an explicit session takeover instead of waiting', () => {
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  const voice = readFileSync(new URL('../src/realtime/useRealtimeVoice.js', import.meta.url), 'utf8')
+  const panel = readFileSync(new URL('../src/ConversationAudioPanel.jsx', import.meta.url), 'utf8')
+  assert.match(app, /action === 'takeover'/)
+  assert.match(app, /takeoverConnection/)
+  assert.match(voice, /takeover: takeoverRequested/)
+  assert.match(voice, /takeoverConnection/)
+  assert.match(panel, /status\.phase === 'occupied'/)
 })

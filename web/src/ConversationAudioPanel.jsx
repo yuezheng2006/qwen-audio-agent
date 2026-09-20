@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import ConversationWaveform from './ConversationWaveform.jsx'
-import { audioStageControls, sampleRms } from './audio-ui/visualizer.js'
+import { audioStageControls, headerMicAgentState, sampleRms } from './audio-ui/visualizer.js'
+import AudioOrb from './audio-ui/AudioOrb.jsx'
+import VoiceGlow from './audio-ui/VoiceGlow.jsx'
 import LiveAvatarPanel from './LiveAvatarPanel.jsx'
 import { avatarSessionOpen, avatarStatusMessage, showLiveAvatarEntry } from './realtime/avatar-state.js'
 import { captureHint, formatElapsed } from './conversation-status.js'
@@ -18,7 +20,10 @@ export default function ConversationAudioPanel({
   waitingForReply = status.chrome === 'thinking' || status.phase === 'thinking',
   readSamples,
   onAction,
+  onHangup,
   onStopPlayback,
+  transcriptOpen = true,
+  onToggleTranscript,
   avatar,
   avatarMuted = false,
   onStartAvatar,
@@ -30,6 +35,7 @@ export default function ConversationAudioPanel({
   const showCaption = CAPTION_PHASES.has(status.phase) && status.label
   const inputLive = Boolean(microphoneEnabled)
   const outputLive = Boolean(outputActive && !outputMuted)
+  const inCall = inputLive || outputLive
   const avatarOpen = avatarSessionOpen(avatar)
   const showAvatar = showLiveAvatarEntry(avatar)
   const avatarMessage = showAvatar ? avatarStatusMessage(avatar) : ''
@@ -53,84 +59,112 @@ export default function ConversationAudioPanel({
     return () => clearInterval(timer)
   }, [inputLive])
   useEffect(() => {
-    if (!inputLive) {
+    if (!inCall) {
       setVolume(0)
       return undefined
     }
-    const tick = () => setVolume(sampleRms(readSamples?.('input')))
+    const tick = () => setVolume(sampleRms(readSamples?.(outputLive ? 'output' : 'input')))
     tick()
     const timer = setInterval(tick, 32)
     return () => clearInterval(timer)
-  }, [inputLive, readSamples])
+  }, [inCall, outputLive, readSamples])
   const captureLabel = status.action || '开始说话'
+  const hint = captureHint(status)
+  const hangup = () => {
+    if (onHangup) onHangup()
+    else onAction?.()
+  }
   return (
     <section className="conversation-audio" aria-label="语音连接与波形" data-phase={status.phase} data-chrome={chrome}>
       {showAvatar && avatar?.room && <LiveAvatarPanel avatar={avatar} muted={avatarMuted || outputMuted} onReady={onAvatarReady} onStop={onStopAvatar} />}
-      {showCaption && <strong className="conversation-caption" role="status">{status.label}</strong>}
-      <div className="conversation-transport">
-        <div className="conversation-metrics">
-          <div className="conversation-metric">
-            <span className="conversation-metric-label">时长</span>
-            <strong>{formatElapsed(elapsedMs)}</strong>
-          </div>
-          <div className="conversation-metric">
-            <span className="conversation-metric-label">音量</span>
-            <div
-              className="conversation-volume"
-              role="meter"
-              aria-label="输入音量"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(volume * 100)}
-            >
-              <i style={{ transform: `scaleX(${Math.max(0.04, volume)})` }} />
-            </div>
-          </div>
+      <VoiceGlow
+        className="voice-glow conversation-voice-glow"
+        level={inCall ? Math.max(volume, inputLive ? 0.16 : 0.08) : 0.07}
+        processing={Boolean(waitingForReply)}
+        active
+      />
+      {inCall && (
+        <p className="conversation-call-timer" aria-label="通话时长">{formatElapsed(elapsedMs)}</p>
+      )}
+      <div className="conversation-call-hero">
+        <AudioOrb
+          className="conversation-call-orb"
+          size={160}
+          state={headerMicAgentState(chrome)}
+          getVolume={() => volume}
+        />
+      </div>
+      <div className="conversation-call-dock">
+        <button
+          type="button"
+          className="conversation-call-btn conversation-call-hangup ui-structural-button"
+          aria-label="结束通话"
+          disabled={!inCall || status.disabled}
+          onClick={hangup}
+        >
+          <Icon name="x" size={20} />
+        </button>
+        <button
+          type="button"
+          className="conversation-call-btn ui-structural-button"
+          aria-label="对话记录"
+          aria-pressed={Boolean(transcriptOpen)}
+          onClick={() => onToggleTranscript?.()}
+        >
+          <Icon name="listLines" size={20} />
+        </button>
+        <p className="conversation-call-status conversation-capture-hint" role="status">
+          {chrome === 'listening' && !showCaption && (
+            <span className="conversation-call-dots" aria-hidden="true">
+              <i /><i /><i />
+            </span>
+          )}
+          <strong>{showCaption ? status.label : hint}</strong>
+        </p>
+        <button
+          type="button"
+          className="conversation-call-btn live-avatar-toggle ui-structural-button"
+          aria-label={avatarOpen ? '关闭数字人' : '数字人'}
+          aria-pressed={Boolean(avatarOpen)}
+          disabled={!showAvatar || !avatar?.available || avatar.state === 'stopping' || (!avatarOpen && ['connecting', 'occupied', 'error'].includes(status.phase))}
+          title={showAvatar ? avatarTitle : '数字人暂不可用'}
+          onClick={() => {
+            if (!showAvatar) return
+            if (avatarOpen) onStopAvatar()
+            else onStartAvatar()
+          }}
+        >
+          <Icon name="camera" size={20} />
+        </button>
+        <TiltPressButton
+          className="ui-structural-button conversation-capture conversation-call-btn"
+          aria-label={captureLabel}
+          aria-pressed={inputLive}
+          data-chrome={chrome}
+          disabled={status.disabled}
+          maxTilt={0}
+          onClick={onAction}
+        >
+          <Icon name={inputLive ? 'mic' : 'micOff'} size={20} />
+        </TiltPressButton>
+      </div>
+      {showStopPlayback && (
+        <div className="conversation-capture-actions">
+          <button type="button" onClick={onStopPlayback || onAction}>停止播报</button>
         </div>
-        <div className="conversation-capture-control">
-          <TiltPressButton
-            className="ui-structural-button conversation-capture"
-            aria-label={captureLabel}
-            aria-pressed={inputLive}
-            data-chrome={chrome}
-            disabled={status.disabled}
-            onClick={onAction}
-          >
-            <Icon name={inputLive || outputLive ? 'pause' : 'mic'} size={24} />
-          </TiltPressButton>
-          <span className="conversation-capture-hint">{captureHint(status)}</span>
-          <div className="conversation-capture-actions">
-            {showStopPlayback && (
-              <button type="button" onClick={onStopPlayback || onAction}>停止播报</button>
-            )}
-            {showAvatar && <button
-              type="button"
-              className="live-avatar-toggle"
-              aria-pressed={Boolean(avatarOpen)}
-              disabled={!avatar.available || avatar.state === 'stopping' || (!avatarOpen && ['connecting', 'occupied', 'error'].includes(status.phase))}
-              title={avatarTitle}
-              onClick={() => avatarOpen ? onStopAvatar() : onStartAvatar()}
-            >{avatarOpen ? '关闭数字人' : '数字人'}</button>}
-          </div>
-        </div>
-        <div className="conversation-spectrum">
-          <div className="conversation-spectrum-heading">
-            <span className="conversation-metric-label">频谱</span>
-            <span className="conversation-spectrum-meta">PCM · 16 kHz</span>
-          </div>
-          <div className="conversation-stage-bars">
-            <ConversationWaveform channel="input" active={inputLive} readSamples={readSamples} />
-            <ConversationWaveform
-              channel="output"
-              active={outputLive}
-              processing={Boolean(waitingForReply && !outputLive)}
-              readSamples={readSamples}
-            />
-          </div>
-        </div>
+      )}
+      <div className="conversation-stage-bars conversation-call-meters">
+        <ConversationWaveform channel="input" active={inputLive} readSamples={readSamples} />
+        <ConversationWaveform
+          channel="output"
+          active={outputLive}
+          processing={Boolean(waitingForReply && !outputLive)}
+          readSamples={readSamples}
+        />
       </div>
       {avatarMessage && <p className="conversation-audio-detail" role="status">{avatarMessage}</p>}
       {status.phase === 'error' && status.detail && <p className="conversation-audio-detail" role="alert">{status.detail}</p>}
+      {status.phase === 'occupied' && status.detail && <p className="conversation-audio-detail" role="status">{status.detail}</p>}
     </section>
   )
 }

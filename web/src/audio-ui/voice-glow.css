@@ -1,0 +1,154 @@
+/* Bottom-edge voice glow after Libraries.dev VoiceBeam.
+ * Compact colour pool + 1px stroke + GPU bloom. Token colours, then saturate. */
+
+@property --vg-hue {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+.voice-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 140px;
+  width: 100%;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  --vg-glow: 0.4;
+  --vg-scale: 1;
+  --vg-cx: 0px;
+  --vg-x0: 0px;
+  --vg-x1: -36px;
+  --vg-x2: 36px;
+  --vg-x3: -72px;
+  --vg-x4: 72px;
+  --vg-x5: -108px;
+  --vg-x6: 108px;
+  --vg-l0: 1;
+  --vg-l1: 1;
+  --vg-l2: 1;
+  --vg-l3: 1;
+  --vg-l4: 1;
+  --vg-l5: 1;
+  --vg-l6: 1;
+  --vg-warp: none;
+  --vg-hue: 0deg;
+}
+
+.voice-glow-bloom,
+.voice-glow-inner,
+.voice-glow-stroke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.voice-glow-bloom {
+  z-index: 1;
+  opacity: calc(var(--vg-glow) * 0.89);
+  background:
+    radial-gradient(ellipse calc(55px * var(--vg-scale)) calc(86px * var(--vg-l0) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x0)) 100%, var(--color-accent) 0%, transparent 77%),
+    radial-gradient(ellipse calc(40px * var(--vg-scale)) calc(75px * var(--vg-l1) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x1)) 100%, var(--color-info) 0%, transparent 77%),
+    radial-gradient(ellipse calc(40px * var(--vg-scale)) calc(75px * var(--vg-l2) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x2)) 100%, var(--color-ref-ouhe) 0%, transparent 77%),
+    radial-gradient(ellipse calc(36px * var(--vg-scale)) calc(60px * var(--vg-l3) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x3)) 100%, var(--color-voice-in) 0%, transparent 77%),
+    radial-gradient(ellipse calc(36px * var(--vg-scale)) calc(60px * var(--vg-l4) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x4)) 100%, var(--color-voice-out) 0%, transparent 77%),
+    radial-gradient(ellipse calc(31px * var(--vg-scale)) calc(49px * var(--vg-l5) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x5)) 100%, var(--color-success) 0%, transparent 77%),
+    radial-gradient(ellipse calc(31px * var(--vg-scale)) calc(49px * var(--vg-l6) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x6)) 100%, var(--color-focus-ring) 0%, transparent 77%);
+  mask: radial-gradient(ellipse calc(150px * var(--vg-scale)) calc(104px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, white 0%, rgb(255 255 255 / 0.5) 35%, transparent 100%);
+  -webkit-mask: radial-gradient(ellipse calc(150px * var(--vg-scale)) calc(104px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, white 0%, rgb(255 255 255 / 0.5) 35%, transparent 100%);
+  filter: blur(8px) saturate(1.85) brightness(1.15) hue-rotate(var(--vg-hue));
+}
+
+.voice-glow-inner {
+  z-index: 2;
+  opacity: calc(var(--vg-glow) * 0.47);
+  background:
+    radial-gradient(ellipse calc(43px * var(--vg-scale)) calc(52px * var(--vg-l0) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x0)) 100%, color-mix(in srgb, var(--color-accent) 46%, transparent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(32px * var(--vg-scale)) calc(45px * var(--vg-l1) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x1)) 100%, color-mix(in srgb, var(--color-info) 46%, transparent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(32px * var(--vg-scale)) calc(45px * var(--vg-l2) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x2)) 100%, color-mix(in srgb, var(--color-ref-ouhe) 46%, transparent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(28px * var(--vg-scale)) calc(36px * var(--vg-l3) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x3)) 100%, color-mix(in srgb, var(--color-voice-in) 46%, transparent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(28px * var(--vg-scale)) calc(36px * var(--vg-l4) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x4)) 100%, color-mix(in srgb, var(--color-voice-out) 46%, transparent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(25px * var(--vg-scale)) calc(29px * var(--vg-l5) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x5)) 100%, color-mix(in srgb, var(--color-success) 46%, transparent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(25px * var(--vg-scale)) calc(29px * var(--vg-l6) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x6)) 100%, color-mix(in srgb, var(--color-focus-ring) 46%, transparent) 0%, transparent 75%);
+  mask: radial-gradient(ellipse calc(128px * var(--vg-scale)) calc(64px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, white 0%, rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0.3) 85%, transparent 100%);
+  -webkit-mask: radial-gradient(ellipse calc(128px * var(--vg-scale)) calc(64px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, white 0%, rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0.3) 85%, transparent 100%);
+  filter: saturate(1.65) brightness(1.12) hue-rotate(var(--vg-hue)) var(--vg-warp);
+}
+
+.voice-glow-stroke {
+  z-index: 3;
+  opacity: calc(var(--vg-glow) * 0.9);
+  background:
+    radial-gradient(ellipse calc(30px * var(--vg-scale)) calc(30px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, color-mix(in srgb, var(--color-primary) 45%, transparent) 0%, color-mix(in srgb, var(--color-primary) 14%, transparent) 30%, transparent 65%),
+    radial-gradient(ellipse calc(48px * var(--vg-scale)) calc(58px * var(--vg-l0) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x0)) 100%, var(--color-accent) 0%, transparent 75%),
+    radial-gradient(ellipse calc(35px * var(--vg-scale)) calc(50px * var(--vg-l1) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x1)) 100%, var(--color-info) 0%, transparent 75%),
+    radial-gradient(ellipse calc(35px * var(--vg-scale)) calc(50px * var(--vg-l2) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x2)) 100%, var(--color-ref-ouhe) 0%, transparent 75%),
+    radial-gradient(ellipse calc(31px * var(--vg-scale)) calc(40px * var(--vg-l3) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x3)) 100%, var(--color-voice-in) 0%, transparent 75%),
+    radial-gradient(ellipse calc(31px * var(--vg-scale)) calc(40px * var(--vg-l4) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x4)) 100%, var(--color-voice-out) 0%, transparent 75%),
+    radial-gradient(ellipse calc(27px * var(--vg-scale)) calc(33px * var(--vg-l5) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x5)) 100%, var(--color-success) 0%, transparent 75%),
+    radial-gradient(ellipse calc(27px * var(--vg-scale)) calc(33px * var(--vg-l6) * var(--vg-scale)) at calc(50% + var(--vg-cx) + var(--vg-x6)) 100%, var(--color-focus-ring) 0%, transparent 75%);
+  mask: radial-gradient(ellipse calc(128px * var(--vg-scale)) calc(64px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, white 0%, rgb(255 255 255 / 0.5) 40%, transparent 72%);
+  -webkit-mask: radial-gradient(ellipse calc(128px * var(--vg-scale)) calc(64px * var(--vg-scale)) at calc(50% + var(--vg-cx)) 100%, white 0%, rgb(255 255 255 / 0.5) 40%, transparent 72%);
+  filter: saturate(1.85) brightness(1.18) hue-rotate(var(--vg-hue));
+}
+
+.voice-glow-band {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  pointer-events: none;
+  z-index: 4;
+  filter: saturate(1.55) brightness(1.12) hue-rotate(var(--vg-hue));
+}
+
+[data-theme="light"] .voice-glow-bloom {
+  opacity: calc(var(--vg-glow) * 0.5);
+  filter: blur(6px) saturate(2) brightness(0.98) hue-rotate(var(--vg-hue));
+}
+
+[data-theme="light"] .voice-glow-inner {
+  opacity: calc(var(--vg-glow) * 0.85);
+  filter: saturate(1.8) brightness(0.96) hue-rotate(var(--vg-hue)) var(--vg-warp);
+}
+
+[data-theme="light"] .voice-glow-stroke {
+  opacity: calc(var(--vg-glow) * 0.9);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-glow {
+    animation: voice-glow-hue 12s linear infinite;
+  }
+}
+
+@keyframes voice-glow-hue {
+  0%, 100% { --vg-hue: -8deg; }
+  50% { --vg-hue: 10deg; }
+}
+
+@media (max-height: 560px) {
+  .voice-glow { height: 96px; }
+}
+
+.conversation-audio .voice-glow {
+  grid-area: 1 / 1 / -1 / -1;
+  align-self: end;
+  justify-self: stretch;
+}
+
+#root .clone-workbench {
+  position: relative;
+  isolation: isolate;
+}
+
+#root .clone-workbench .voice-glow {
+  z-index: 1;
+}

@@ -3,8 +3,10 @@ import test from 'node:test'
 import {
   VOICE_STUDIO_TILES,
   defaultVoiceStudioView,
+  mediaFormFromView,
   podcastFormFromView,
   readStoredStudioView,
+  resolveMediaForm,
   resolvePodcastForm,
   resolveVoiceStudioView,
 } from '../src/voice-studio-launchpad.js'
@@ -29,6 +31,7 @@ test('voice studio view defaults and resolves safely', () => {
   assert.equal(resolveVoiceStudioView('podcast'), 'podcast')
   assert.equal(resolveVoiceStudioView('design'), 'design')
   assert.equal(resolveVoiceStudioView('transcribe'), 'transcribe')
+  assert.equal(resolveVoiceStudioView('dub'), 'transcribe')
   assert.equal(resolveVoiceStudioView('translate'), 'translate')
   assert.equal(resolveVoiceStudioView('singing'), 'singing')
   assert.equal(VOICE_STUDIO_TILES.find(item => item.id === 'audiobook').view, 'podcast')
@@ -38,4 +41,9 @@ test('voice studio view defaults and resolves safely', () => {
   assert.equal(podcastFormFromView('reading'), 'book')
   assert.equal(resolvePodcastForm('podcast', 'show'), 'show')
   assert.equal(resolvePodcastForm('stories', 'solo'), 'show')
+  assert.equal(mediaFormFromView('dub'), 'dub')
+  assert.equal(mediaFormFromView('transcribe'), 'transcribe')
+  assert.equal(resolveMediaForm('dub', 'transcribe'), 'dub')
+  assert.equal(resolveMediaForm('gallery', 'dub'), 'dub')
+  assert.equal(resolveMediaForm('transcribe', 'dub'), 'transcribe')
 })

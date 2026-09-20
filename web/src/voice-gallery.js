@@ -1,6 +1,7 @@
 /** Curated celebrity clones (denoise finals). Non-denoise variants are drafts. */
 import { apiUrl } from './app-paths.js'
 import { nativeGatewayOrigin } from './desktop-bridge.js'
+import { voiceTrainingFromLabel } from '../../shared/voice-persona-training.mjs'
 
 export { isStudioReadyProfile, isStudioSynthesisProvider } from '../../shared/studio-synthesis.mjs'
 
@@ -164,6 +165,21 @@ export function voiceOrigin(profile) {
 
 export function voiceOriginLabel(profile) {
   return voiceOrigin(profile) === 'design' ? '声音设计' : '声音克隆'
+}
+
+export function isRecommendedLibraryVoice(profile) {
+  const name = celebNameFromLabel(profile?.label)
+  if (name && DEMOTED_CELEB_NAMES.includes(name)) return false
+  return Boolean(voiceTrainingFromLabel(profile?.label, profile?.remote_voice_id || profile?.remoteId))
+}
+
+export function voiceCardBlurb(profile) {
+  const training = voiceTrainingFromLabel(profile?.label, profile?.remote_voice_id || profile?.remoteId)
+  if (training?.blurb) return training.blurb
+  if (Array.isArray(profile?.styleTags) && profile.styleTags.length) {
+    return profile.styleTags.slice(0, 3).join(' · ')
+  }
+  return voiceOriginLabel(profile)
 }
 
 export function filterVoicesByOrigin(profiles = [], origin = 'all') {

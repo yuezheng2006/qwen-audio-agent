@@ -3,28 +3,34 @@ import PodcastPanel from './studio/PodcastPanel.jsx'
 import VoiceGallery from './VoiceGallery.jsx'
 import VoiceAvatar from './VoiceAvatar.jsx'
 import './clone-story.css'
-import { cloneProviderInfo, cloneProviderOptions } from './clone-provider-labels.js'
-import { Button, Icon, Select } from './ui/index.js'
+import { cloneModelLabel, cloneModelOptions, cloneProviderInfo, cloneProviderOptions, resolveCloneModel } from './clone-provider-labels.js'
+import AudioOrb from './audio-ui/AudioOrb.jsx'
+import VoiceGlow from './audio-ui/VoiceGlow.jsx'
+import { cloneCallHint, cloneOrbState, CLONE_GUIDE_TIPS, CLONE_PAGE_SUMMARY, formatCloneTimer } from './clone-call.js'
+import { Button, CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, Icon, Select, ToggleGroupItem, ToggleGroupRoot } from './ui/index.js'
 import VoiceDesignPanel from './VoiceDesignPanel.jsx'
-import TranscriptionPanel from './TranscriptionPanel.jsx'
+import MediaPanel from './studio/MediaPanel.jsx'
 import LiveTranslatePanel from './LiveTranslatePanel.jsx'
 import SingingPanel from './SingingPanel.jsx'
 import StudioOverview from './StudioOverview.jsx'
 import NativeSamplePreview from './NativeSamplePreview.jsx'
 import { isNativeClient, synthesizeNativeSpeech } from './desktop-bridge.js'
 import { acquireMicrophoneStream } from './audio-devices.js'
-import MediaWorkspacePanel from './MediaWorkspacePanel.jsx'
 import ModelCataloguePanel from './ModelCataloguePanel.jsx'
 import {
   friendlyVoiceName,
 } from './voice-gallery.js'
 import {
   defaultVoiceStudioView,
+  mediaFormFromView,
   podcastFormFromView,
+  readStoredMediaForm,
   readStoredPodcastForm,
   readStoredStudioView,
+  resolveMediaForm,
   resolvePodcastForm,
   resolveVoiceStudioView,
+  writeStoredMediaForm,
   writeStoredPodcastForm,
   writeStoredStudioView,
 } from './voice-studio-launchpad.js'
@@ -35,17 +41,15 @@ const STUDIO_TABS = [
   ['gallery', '声音库', 'books'],
   ['design', '声音设计', 'wand'],
   ['clone', '声音克隆', 'fingerprint'],
-  ['transcribe', '转录与字幕', 'file'],
+  ['transcribe', '转录', 'file'],
   ['translate', '实时翻译', 'translate'],
   ['singing', '歌曲创作', 'music'],
-  ['dub', '视频配音', 'film'],
   ['catalogue', '模型与配置', 'faders'],
 ]
 import {
   blobToDataUrl,
   clampClipRange,
   decodeAudioClip,
-  formatRecordingTime,
   selectRecorderMimeType,
 } from './voice-recorder.js'
 import { apiUrl } from './app-paths.js'
@@ -86,7 +90,16 @@ function providerCapabilities(voiceCapabilities, provider) {
   return voiceCapabilities?.providers?.find(item => item.id === provider) || null
 }
 
-function RecordingClipEditor({ open, disabled = false, onSampleReady, tips = [] }) {
+function cloneTtsDraft(runtime) {
+  const provider = runtime?.cascade?.ttsProvider || 'dashscope'
+  return {
+    provider,
+    model: resolveCloneModel(provider, runtime?.cascade?.tts),
+    voice: runtime?.cascade?.voice || runtime?.realtimeVoice || '',
+  }
+}
+
+function RecordingClipEditor({ open, disabled = false, onSampleReady }) {
   const [recording, setRecording] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -192,6 +205,7 @@ function RecordingClipEditor({ open, disabled = false, onSampleReady, tips = [] 
 
   const startRecording = async () => {
     if (busy || disabled || !openRef.current) return
+    setSourceMode('record')
     setError('')
     if (!globalThis.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
       setError('当前浏览器不支持录音，请使用最新版 Chrome、Safari 或 Edge。')
@@ -297,80 +311,174 @@ function RecordingClipEditor({ open, disabled = false, onSampleReady, tips = [] 
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
 
+  const resetSample = () => {
+    if (recording) {
+      stopRecording()
+      return
+    }
+    sampleRevision.current += 1
+    previewAudioRef.current?.pause()
+    setRawBlob(null)
+    setRawUrl('')
+    setClipUrl('')
+    setSampleBlob(null)
+    setDuration(0)
+    setClip({ start: 0, end: 0 })
+    onSampleReady?.(null)
+  }
+
+  const hasSample = Boolean(rawBlob)
+  const hint = cloneCallHint({ recording, busy, sourceMode, hasSample })
+  const showUpload = sourceMode === 'upload' && !rawBlob && !recording
+  const nativePreview = isNativeClient() && hasSample && !recording
+  const showGuide = sourceMode === 'record' && !recording && !hasSample
+
   return (
-    <section className="voice-recorder" aria-label="录制声音样本">
-      <div className="voice-clone-card-head">
-        <strong><Icon name="mic" size={16} />样本</strong>
-        <p className={recording ? 'recording-indicator live' : 'recording-indicator'}>
-          {recording ? formatRecordingTime(elapsed) : duration ? formatRecordingTime(duration) : '5–15 秒'}
-        </p>
-      </div>
-      {!rawBlob && !recording && (
-        <div className="voice-source-switch" role="tablist" aria-label="声音样本来源">
-          <button type="button" role="tab" aria-selected={sourceMode === 'record'} className={sourceMode === 'record' ? 'active' : ''} onClick={() => setSourceMode('record')}><Icon name="mic" size={14} />录音</button>
-          <button type="button" role="tab" aria-selected={sourceMode === 'upload'} className={sourceMode === 'upload' ? 'active' : ''} onClick={() => setSourceMode('upload')}><Icon name="upload" size={14} />上传音频</button>
-        </div>
-      )}
-      {sourceMode === 'record' && (
-        <div className="voice-recorder-actions">
-          <Button
-            variant={recording ? 'danger' : 'primary'}
-            className="voice-clone-submit"
-            disabled={busy || disabled}
-            onClick={recording ? stopRecording : startRecording}
-          >
-            <span className="record-dot" aria-hidden="true" />
-            {recording ? '停止录音' : busy ? '准备中…' : '开始录音'}
-          </Button>
-        </div>
-      )}
+    <section className="voice-recorder clone-capture" aria-label="录制声音样本">
       {recording && (
-        <div className="voice-recording-live" role="status" aria-live="polite">
-          <div className="voice-recording-wave" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} style={{ '--wave-delay': `${index * 55}ms`, '--wave-height': `${10 + ((index * 7) % 18)}px` }} />)}</div>
-          <div><strong>录音中</strong><span>自然说话即可</span></div>
-          <output aria-label="录音时长">{formatRecordingTime(elapsed)}</output>
-        </div>
+        <VoiceGlow
+          level={0.46}
+          processing={busy}
+          active
+        />
       )}
-      {sourceMode === 'upload' && !rawBlob && (
-        <label className="voice-upload-dropzone">
-          <input type="file" disabled={busy || disabled} accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac,.webm" onChange={ingestAudioFile} />
-          <Icon name="upload" size={22} />
-          <strong>选择文件</strong>
-          <span>WAV · MP3 · M4A · FLAC</span>
-        </label>
-      )}
-      {rawBlob && !recording && <Button variant="quiet" disabled={busy || disabled} onClick={() => { sampleRevision.current += 1; previewAudioRef.current?.pause(); setRawBlob(null); setRawUrl(''); setClipUrl(''); setSampleBlob(null); setDuration(0); onSampleReady?.(null) }}>重选</Button>}
-      {rawBlob && rawUrl && (isNativeClient() ? <NativeSamplePreview blob={sampleBlob || rawBlob} open={open} /> : <audio ref={previewAudioRef} className="voice-recorded-audio" controls src={clipUrl || rawUrl} />)}
-      {duration > 0 && !recording && (
-        <div className="voice-clip-editor">
-          <div className="voice-clip-track" aria-hidden="true">
-            <span style={{ left: `${(clip.start / duration) * 100}%`, right: `${100 - (clip.end / duration) * 100}%` }} />
-          </div>
-          <label>
-            起点 <input disabled={busy || disabled} type="range" min="0" max={duration} step="0.01" value={clip.start} onChange={event => setClipValue('start', event.target.value)} />
-            <output>{clip.start.toFixed(1)}s</output>
+      <div className="clone-capture-tabs" role="tablist" aria-label="声音样本来源">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sourceMode === 'record'}
+          disabled={busy || disabled || recording}
+          onClick={() => setSourceMode('record')}
+        >
+          <Icon name="mic" size={16} />
+          录音
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sourceMode === 'upload'}
+          aria-label="上传音频"
+          disabled={busy || disabled || recording}
+          onClick={() => { stopRecording(); setSourceMode('upload') }}
+        >
+          <Icon name="upload" size={16} />
+          上传
+        </button>
+      </div>
+      <div className="clone-capture-panel">
+        {showUpload ? (
+          <label className="voice-upload-dropzone">
+            <input type="file" disabled={busy || disabled} accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac,.webm" onChange={ingestAudioFile} />
+            <Icon name="upload" size={22} />
+            <strong>选择或拖入音频</strong>
+            <span>WAV · MP3 · M4A，建议 5–15 秒</span>
           </label>
-          <label>
-            终点 <input disabled={busy || disabled} type="range" min="0" max={duration} step="0.01" value={clip.end} onChange={event => setClipValue('end', event.target.value)} />
-            <output>{clip.end.toFixed(1)}s</output>
-          </label>
-          <div className="voice-clip-actions">
-            <Button disabled={busy || disabled || clip.end <= clip.start} onClick={previewClip}>
-              {busy ? '处理中…' : '应用裁剪'}
-            </Button>
-            <Button variant="quiet" disabled={busy || disabled || !sampleBlob || clip.end <= clip.start} onClick={downloadClip}>下载 WAV</Button>
-          </div>
-        </div>
-      )}
-      {!!tips.length && (
-        <details className="voice-tips-fold">
-          <summary><Icon name="info" size={14} />录音建议<Icon name="caretDown" size={12} /></summary>
-          <ul>
-            {tips.map(tip => (
-              <li key={tip}>{tip}</li>
-            ))}
-          </ul>
-        </details>
+        ) : (
+          <>
+            {showGuide && (
+              <ul className="clone-capture-tips">
+                {CLONE_GUIDE_TIPS.map(tip => (
+                  <li key={tip.title}>
+                    <span className="clone-capture-tip-icon" aria-hidden="true">
+                      <Icon name={tip.icon} size={20} />
+                    </span>
+                    <strong>{tip.title}</strong>
+                    <p>{tip.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(recording || hasSample) && (
+              <>
+                {(recording || duration > 0) && (
+                  <p className="clone-call-timer" aria-label="录音时长">{formatCloneTimer(recording ? elapsed : duration)}</p>
+                )}
+                <div className="clone-call-hero">
+                  <AudioOrb
+                    className="clone-call-orb"
+                    size={160}
+                    state={cloneOrbState({ recording, busy, hasSample })}
+                    getVolume={() => (recording ? 0.28 : hasSample ? 0.12 : 0)}
+                  />
+                </div>
+                <p className="clone-call-script">
+                  {recording ? '用自然的声音继续说' : hasSample ? '裁剪后即可提取' : CLONE_PAGE_SUMMARY}
+                </p>
+              </>
+            )}
+            {duration > 0 && !recording && (
+              <div className="voice-clip-editor">
+                <div className="voice-clip-track" aria-hidden="true">
+                  <span style={{ left: `${(clip.start / duration) * 100}%`, right: `${100 - (clip.end / duration) * 100}%` }} />
+                </div>
+                <label>
+                  起点 <input disabled={busy || disabled} type="range" min="0" max={duration} step="0.01" value={clip.start} onChange={event => setClipValue('start', event.target.value)} />
+                  <output>{clip.start.toFixed(1)}s</output>
+                </label>
+                <label>
+                  终点 <input disabled={busy || disabled} type="range" min="0" max={duration} step="0.01" value={clip.end} onChange={event => setClipValue('end', event.target.value)} />
+                  <output>{clip.end.toFixed(1)}s</output>
+                </label>
+                <div className="voice-clip-actions">
+                  <Button disabled={busy || disabled || clip.end <= clip.start} onClick={previewClip}>
+                    {busy ? '处理中…' : '应用裁剪'}
+                  </Button>
+                  <Button variant="quiet" disabled={busy || disabled || !sampleBlob || clip.end <= clip.start} onClick={downloadClip}>下载 WAV</Button>
+                </div>
+              </div>
+            )}
+            <div className="clone-capture-toolbar">
+              {(recording || hasSample) && (
+                <p className="clone-call-status" role="status">
+                  {recording && (
+                    <span className="clone-call-dots" aria-hidden="true">
+                      <i /><i /><i />
+                    </span>
+                  )}
+                  <strong>{hint}</strong>
+                </p>
+              )}
+              <div className="clone-capture-actions">
+                {(recording || hasSample) && (
+                  <button
+                    type="button"
+                    className="clone-call-btn clone-call-hangup ui-structural-button"
+                    aria-label="重选"
+                    disabled={busy || disabled}
+                    onClick={resetSample}
+                  >
+                    <Icon name="x" size={20} />
+                  </button>
+                )}
+                {nativePreview ? (
+                  <NativeSamplePreview compact blob={sampleBlob || rawBlob} open={open} />
+                ) : hasSample ? (
+                  <button
+                    type="button"
+                    className="clone-call-btn ui-structural-button"
+                    aria-label="试听当前样本"
+                    disabled={busy || disabled || recording}
+                    onClick={() => previewAudioRef.current?.play()}
+                  >
+                    <Icon name="play" size={20} />
+                  </button>
+                ) : null}
+                <Button
+                  variant="primary"
+                  className="clone-capture-record"
+                  disabled={busy || disabled}
+                  aria-pressed={recording}
+                  onClick={recording ? stopRecording : startRecording}
+                >
+                  {recording ? '停止录音' : '开始录音'}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+      {rawBlob && rawUrl && !isNativeClient() && (
+        <audio ref={previewAudioRef} className="voice-recorded-audio" src={clipUrl || rawUrl} />
       )}
       {error && <p className="settings-error" role="alert">{error}</p>}
     </section>
@@ -385,11 +493,7 @@ function ClonePage({
   onRuntimeChange,
   onModeSwitching,
 }) {
-  const [ttsDraft, setTtsDraft] = useState({
-    provider: runtime?.cascade?.ttsProvider || 'dashscope',
-    model: runtime?.cascade?.tts || '',
-    voice: runtime?.cascade?.voice || runtime?.realtimeVoice || '',
-  })
+  const [ttsDraft, setTtsDraft] = useState(() => cloneTtsDraft(runtime))
   const [voiceCapabilities, setVoiceCapabilities] = useState(null)
   const [busy, setBusy] = useState(false)
   const [pendingAction, setPendingAction] = useState('')
@@ -398,6 +502,7 @@ function ClonePage({
   const [sampleReady, setSampleReady] = useState(false)
   const [success, setSuccess] = useState('')
   const [label, setLabel] = useState('我的声音')
+  const [showOptions, setShowOptions] = useState(false)
 
   const refreshCaps = useCallback(async () => {
     const res = await fetch(apiUrl('voice/capabilities'))
@@ -410,11 +515,7 @@ function ClonePage({
 
   useEffect(() => {
     if (!open || !serviceReady) return undefined
-    setTtsDraft({
-      provider: runtime?.cascade?.ttsProvider || 'dashscope',
-      model: runtime?.cascade?.tts || '',
-      voice: runtime?.cascade?.voice || runtime?.realtimeVoice || '',
-    })
+    setTtsDraft(cloneTtsDraft(runtime))
     setError('')
     let cancelled = false
     refreshCaps().catch(err => {
@@ -517,57 +618,87 @@ function ClonePage({
   }
 
   const providerInfo = cloneProviderInfo(ttsDraft.provider, nativeEnvironment?.services)
+  const optionsSummary = `${providerInfo.label}${ttsDraft.model ? ` · ${cloneModelLabel(ttsDraft.provider, ttsDraft.model)}` : ''}`
+  const modelOptions = cloneModelOptions(ttsDraft.provider, ttsDraft.model)
 
   return (
     <div className="voice-studio-body voice-clone-body">
-      <header className="clone-heading">
-        <h2>声音克隆</h2>
-        <p>先准备 5–15 秒样本，再提取成可复用音色。</p>
-      </header>
+      <CollapsibleRoot className="clone-setup" open={showOptions} onOpenChange={setShowOptions}>
+        <header className="clone-heading">
+          <div className="clone-heading-copy">
+            <h2>声音克隆</h2>
+            <p className="clone-heading-summary">{CLONE_PAGE_SUMMARY}</p>
+          </div>
+          {!showOptions && <p className="clone-options-summary">{optionsSummary}</p>}
+          <CollapsibleTrigger className="clone-options-toggle ui-structural-button" aria-expanded={showOptions} aria-label={showOptions ? '收起选项' : '选项'}>
+            <span>{showOptions ? '收起选项' : '选项'}</span>
+            <Icon name={showOptions ? 'caretUp' : 'caretDown'} size={14} />
+          </CollapsibleTrigger>
+        </header>
+        <CollapsibleContent className="clone-options">
+          <div className="clone-shared-settings">
+            <ToggleGroupRoot
+              className="clone-provider-toggle"
+              type="single"
+              value={ttsDraft.provider}
+              disabled={busy}
+              onValueChange={provider => {
+                if (!provider) return
+                setTtsDraft(current => ({
+                  ...current,
+                  provider,
+                  model: resolveCloneModel(provider, current.model),
+                }))
+              }}
+              aria-label="语音服务"
+            >
+              {cloneProviderOptions(cloneProviders).map(item => (
+                <ToggleGroupItem key={item.value} value={item.value} disabled={busy}>
+                  {item.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroupRoot>
+            <div className="clone-model-field">
+              <span>模型</span>
+              <Select
+                className="clone-model-select"
+                aria-label="模型"
+                value={resolveCloneModel(ttsDraft.provider, ttsDraft.model)}
+                disabled={busy}
+                onValueChange={model => {
+                  if (model) setTtsDraft(current => ({ ...current, model }))
+                }}
+                options={modelOptions}
+              />
+            </div>
+            {providerInfo.configured === false && (
+              <small className="voice-field-hint"><Icon name="info" size={14} />到设置 → 账号与密钥申请开通后再提取。</small>
+            )}
+            {activeProvider?.sample_transport === 'public_url_required' && (
+              <p className="voice-field-hint" role="status">
+                <Icon name="info" size={14} />需要公网录音地址，请设置 <code>VOICE_SAMPLE_PUBLIC_BASE_URL</code>。
+              </p>
+            )}
+            {!!tips.length && (
+              <details className="voice-tips-fold">
+                <summary><Icon name="info" size={14} />录音建议<Icon name="caretDown" size={12} /></summary>
+                <ul>
+                  {tips.map(tip => (
+                    <li key={tip}>{tip}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        </CollapsibleContent>
+      </CollapsibleRoot>
       {success && <p className="studio-success" role="status">{success}</p>}
       {error && <p className="settings-error" role="alert">{error}</p>}
-
-      <div className="clone-shared-settings">
-        <div className="voice-field">
-          <span>服务</span>
-          <Select
-            aria-label="语音服务"
-            value={ttsDraft.provider}
-            disabled={busy}
-            onValueChange={provider => setTtsDraft(current => ({ ...current, provider }))}
-            options={cloneProviderOptions(cloneProviders)}
-          />
-        </div>
-        <div className="voice-field">
-          <span>模型</span>
-          <input
-            aria-label="模型 ID"
-            value={ttsDraft.model}
-            disabled={busy}
-            onChange={event => setTtsDraft(current => ({
-              ...current,
-              model: event.target.value,
-            }))}
-            placeholder="默认"
-            title={ttsDraft.model}
-            spellCheck={false}
-          />
-        </div>
-        {providerInfo.configured === false && (
-          <small className="voice-field-hint"><Icon name="info" size={14} />到设置 → 账号与密钥申请开通后再提取。</small>
-        )}
-        {activeProvider?.sample_transport === 'public_url_required' && (
-          <p className="voice-field-hint" role="status">
-            <Icon name="info" size={14} />需要公网录音地址，请设置 <code>VOICE_SAMPLE_PUBLIC_BASE_URL</code>。
-          </p>
-        )}
-      </div>
 
       <div className="clone-workbench">
         <RecordingClipEditor
           open={open}
           disabled={busy}
-          tips={tips}
           onSampleReady={(blob) => {
             setSampleBlob(blob)
             setSampleReady(Boolean(blob))
@@ -576,9 +707,6 @@ function ClonePage({
         />
 
         <div className="voice-clone-form voice-recorded-clone-form">
-          <div className="voice-clone-card-head">
-            <strong><Icon name="fingerprint" size={16} />提取</strong>
-          </div>
           <label className="voice-field">
             <span>名称</span>
             <input value={label} disabled={busy} onChange={event => setLabel(event.target.value)} />
@@ -591,7 +719,6 @@ function ClonePage({
           >
             {pendingAction === 'clone' ? '提取中…' : '开始提取音色'}
           </Button>
-          {!sampleReady && <small className="voice-field-hint">先完成样本，再应用裁剪。</small>}
           {!activeProvider && <small className="voice-field-hint">当前服务无法克隆，请换一个。</small>}
           {activeProvider && !activeProvider.can_enroll && (
             <small className="voice-field-hint">此服务只支持导入音色 ID。</small>
@@ -649,15 +776,22 @@ export default function VoiceStudioPanel({
 }) {
   const [view, setViewState] = useState(() => resolveVoiceStudioView(readStoredStudioView() || initialView))
   const [podcastForm, setPodcastForm] = useState(() => resolvePodcastForm(initialView, readStoredPodcastForm()))
+  const [mediaForm, setMediaForm] = useState(() => resolveMediaForm(initialView, readStoredMediaForm()))
   const applyPodcastForm = form => {
     writeStoredPodcastForm(form)
     setPodcastForm(form)
+  }
+  const applyMediaForm = form => {
+    writeStoredMediaForm(form)
+    setMediaForm(form)
   }
   const setView = next => {
     const resolved = resolveVoiceStudioView(next)
     writeStoredStudioView(resolved)
     const form = podcastFormFromView(next)
     if (form) applyPodcastForm(form)
+    const nextMedia = mediaFormFromView(next)
+    if (nextMedia) applyMediaForm(nextMedia)
     setViewState(resolved)
   }
   const [preferredProfile, setPreferredProfile] = useState(null)
@@ -670,10 +804,13 @@ export default function VoiceStudioPanel({
     const source = viewEpoch ? initialView : (readStoredStudioView() || initialView)
     const resolved = resolveVoiceStudioView(source)
     const form = resolvePodcastForm(initialView, readStoredPodcastForm())
+    const nextMedia = resolveMediaForm(initialView, readStoredMediaForm())
     writeStoredStudioView(resolved)
     writeStoredPodcastForm(form)
+    writeStoredMediaForm(nextMedia)
     setViewState(resolved)
     setPodcastForm(form)
+    setMediaForm(nextMedia)
   }, [open, initialView, viewEpoch])
 
   useEffect(() => {
@@ -767,10 +904,17 @@ export default function VoiceStudioPanel({
             onModeSwitching={onModeSwitching}
           />
         </section>
-        <section role="tabpanel" id="studio-panel-transcribe" aria-labelledby="studio-tab-transcribe" hidden={view !== 'transcribe'}><TranscriptionPanel open={open && view === 'transcribe'} /></section>
+        <section role="tabpanel" id="studio-panel-transcribe" aria-labelledby="studio-tab-transcribe" hidden={view !== 'transcribe'}>
+          <MediaPanel
+            open={open && view === 'transcribe'}
+            form={mediaForm}
+            onFormChange={applyMediaForm}
+            needsCloudSetup={needsCloudSetup}
+            onOpenSettings={onOpenSettings}
+          />
+        </section>
         <section role="tabpanel" id="studio-panel-translate" aria-labelledby="studio-tab-translate" hidden={view !== 'translate'}><LiveTranslatePanel open={open && view === 'translate'} /></section>
         <section role="tabpanel" id="studio-panel-singing" aria-labelledby="studio-tab-singing" hidden={view !== 'singing'}><SingingPanel open={open && view === 'singing'} onOpenSettings={onOpenSettings || (() => setView('catalogue'))} /></section>
-        <section role="tabpanel" id="studio-panel-dub" aria-labelledby="studio-tab-dub" hidden={view !== 'dub'}><MediaWorkspacePanel open={open && view === 'dub' && !needsCloudSetup} /></section>
         <section role="tabpanel" id="studio-panel-catalogue" aria-labelledby="studio-tab-catalogue" hidden={view !== 'catalogue'}>
           <button type="button" className="voice-text-btn" onClick={onOpenSettings}>全局设置：本地 Agent 与服务配置 →</button>
           <ModelCataloguePanel key={runtime?.gatewayInstanceId || (runtime?.ok ? 'ready' : 'offline')} showHeading={false} environment={nativeEnvironment} connect={!needsCloudSetup} />

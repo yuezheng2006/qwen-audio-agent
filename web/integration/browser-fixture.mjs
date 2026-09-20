@@ -75,11 +75,12 @@ const STUDIO_RAIL_LABEL = {
   故事: "播客",
   有声读物: "播客",
   转录与字幕: "转录",
+  转录: "转录",
   音频转录: "转录",
   实时翻译: "翻译",
   翻译: "翻译",
   歌曲创作: "歌曲",
-  视频配音: "视频配音",
+  视频配音: "转录",
 };
 
 const STUDIO_PANEL = {
@@ -92,11 +93,12 @@ const STUDIO_PANEL = {
   故事: "studio-panel-podcast",
   有声读物: "studio-panel-podcast",
   转录与字幕: "studio-panel-transcribe",
+  转录: "studio-panel-transcribe",
   音频转录: "studio-panel-transcribe",
   实时翻译: "studio-panel-translate",
   翻译: "studio-panel-translate",
   歌曲创作: "studio-panel-singing",
-  视频配音: "studio-panel-dub",
+  视频配音: "studio-panel-transcribe",
   模型与配置: "studio-panel-catalogue",
 };
 
@@ -110,11 +112,12 @@ const STUDIO_TAB = {
   故事: "studio-tab-podcast",
   有声读物: "studio-tab-podcast",
   转录与字幕: "studio-tab-transcribe",
+  转录: "studio-tab-transcribe",
   音频转录: "studio-tab-transcribe",
   实时翻译: "studio-tab-translate",
   翻译: "studio-tab-translate",
   歌曲创作: "studio-tab-singing",
-  视频配音: "studio-tab-dub",
+  视频配音: "studio-tab-transcribe",
   模型与配置: "studio-tab-catalogue",
 };
 
@@ -122,6 +125,13 @@ const PODCAST_FORM = {
   合成: { label: "单人", locator: page => page.getByRole("textbox", { name: "文稿", exact: true }) },
   故事: { label: "播客", locator: page => page.getByLabel("话题") },
   有声读物: { label: "有声书", locator: page => page.getByRole("tablist", { name: "有声读物功能" }) },
+};
+
+const MEDIA_FORM = {
+  音频转录: { label: "字幕", locator: page => page.getByLabel("选择转录媒体") },
+  转录与字幕: { label: "字幕", locator: page => page.getByLabel("选择转录媒体") },
+  转录: { label: "字幕", locator: page => page.getByLabel("选择转录媒体") },
+  视频配音: { label: "配音", locator: page => page.getByLabel("选择配音媒体") },
 };
 
 async function dismissStudioHistory(page) {
@@ -141,6 +151,17 @@ async function selectPodcastForm(page, name) {
   await form.locator(page).waitFor();
 }
 
+async function selectMediaForm(page, name) {
+  const form = MEDIA_FORM[name];
+  if (!form) return;
+  const group = page.locator(".media-form-toggle");
+  await group.waitFor({ state: "visible" });
+  const chip = group.locator(".ui-toggle-item").filter({ hasText: new RegExp(`^${form.label}$`) });
+  await chip.waitFor();
+  if ((await chip.getAttribute("data-state")) !== "on") await chip.evaluate(el => el.click());
+  await form.locator(page).waitFor();
+}
+
 /** App rail on desktop; in-page studio tabs only when the labeled rail hides verticals. */
 export async function openStudioView(page, name) {
   const panel = STUDIO_PANEL[name];
@@ -151,6 +172,7 @@ export async function openStudioView(page, name) {
       await rail.click();
       if (panel) await page.locator(`#${panel}:not([hidden])`).waitFor();
       await selectPodcastForm(page, name);
+      await selectMediaForm(page, name);
       return;
     }
   }
@@ -161,6 +183,7 @@ export async function openStudioView(page, name) {
   else await tab.evaluate((element) => element.click());
   if (panel) await page.locator(`#${panel}:not([hidden])`).waitFor();
   await selectPodcastForm(page, name);
+  await selectMediaForm(page, name);
 }
 
 export async function openStudio(page, url) {

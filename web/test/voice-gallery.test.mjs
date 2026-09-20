@@ -116,7 +116,7 @@ test('business selectors recommend one ready version per provider and name witho
 })
 
 test('library origin separates design from clone and keeps unknown as clone', async () => {
- const { filterVoicesByOrigin, voiceOrigin, voiceOriginLabel } = await import('../src/voice-gallery.js')
+ const { filterVoicesByOrigin, voiceOrigin, voiceOriginLabel, voiceCardBlurb, isRecommendedLibraryVoice } = await import('../src/voice-gallery.js')
  const voices = [
   { id: 'a', label: '克隆旁白', source: 'clone' },
   { id: 'b', label: '设计旁白', source: 'design' },
@@ -129,6 +129,10 @@ test('library origin separates design from clone and keeps unknown as clone', as
  assert.deepEqual(filterVoicesByOrigin(voices, 'clone').map(item => item.id), ['a', 'c'])
  assert.equal(filterVoicesByOrigin(voices, 'all').length, 3)
  assert.equal(filterVoicesByOrigin(voices, 'reference').length, 3)
+ assert.equal(voiceCardBlurb({ label: '刘震云·北大·降噪' }), '克制清醒，家常里带一点冷幽默。')
+ assert.equal(voiceCardBlurb({ label: '自定义', source: 'design', styleTags: ['温暖', '陪伴'] }), '温暖 · 陪伴')
+ assert.equal(isRecommendedLibraryVoice({ label: '雷军·年度演讲·降噪' }), true)
+ assert.equal(isRecommendedLibraryVoice({ label: '我的克隆' }), false)
 })
 
 test('design service caption stays visible and uses friendly names', () => {

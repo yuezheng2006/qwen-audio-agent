@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   LIVE_TRANSLATE_ENGINES,
   LIVE_TRANSLATE_PACING_IDS,
+  LIVE_TRANSLATE_SCENARIOS,
   isNativeLiveTranslateEngine,
+  resolveLiveTranslateScenario,
   sourceLanguages,
+  speakerCaption,
   targetLanguages,
 } from '../../shared/live-translate.mjs'
 import { apiUrl } from './app-paths.js'
@@ -14,7 +17,7 @@ import {
   translationLines,
   translationScript,
 } from './live-translate.js'
-import { Button, Icon, Select, ToggleGroupItem, ToggleGroupRoot } from './ui/index.js'
+import { Button, Icon, Select, ToggleGroupItem, ToggleGroupRoot, CollapsibleRoot, CollapsibleTrigger, CollapsibleContent } from './ui/index.js'
 import { useLiveTranslate } from './use-live-translate.js'
 import './live-translate.css'
 
@@ -44,6 +47,7 @@ function ChipGroup({ label, value, onChange, items, disabled }) {
 export default function LiveTranslatePanel({ open }) {
   const [mode, setMode] = useState('one-way')
   const [engine, setEngine] = useState('qwen3.8')
+  const [scenario, setScenario] = useState('bilingual')
   const [sourceLanguage, setSourceLanguage] = useState('en')
   const [targetLanguage, setTargetLanguage] = useState('zh-CN')
   const [pacing, setPacing] = useState('balanced')
@@ -51,12 +55,16 @@ export default function LiveTranslatePanel({ open }) {
   const [listen, setListen] = useState('always')
   const [speakingId, setSpeakingId] = useState('')
   const [speakError, setSpeakError] = useState('')
+  const [showDemo, setShowDemo] = useState(false)
+  const [showOptions, setShowOptions] = useState(false)
   const audioRef = useRef(null)
   const speakTokenRef = useRef(0)
   const session = useLiveTranslate({ open })
   const live = session.status === 'live' || session.status === 'connecting'
-  const lines = translationLines(session.log)
-  const script = translationScript(session.log)
+  const preset = resolveLiveTranslateScenario(scenario)
+  const log = session.log
+  const lines = translationLines(log)
+  const script = translationScript(log)
 
   const stopSpeak = useCallback(() => {
     speakTokenRef.current += 1
@@ -73,8 +81,11 @@ export default function LiveTranslatePanel({ open }) {
   useEffect(() => () => stopSpeak(), [stopSpeak])
 
   useEffect(() => {
-    if (!open || session.status === 'connecting') stopSpeak()
-  }, [open, session.status, stopSpeak])
+    if (!open || session.status === 'connecting' || live) {
+      stopSpeak()
+      setShowDemo(false)
+    }
+  }, [open, session.status, live, stopSpeak])
 
   const speak = useCallback(async (text, id) => {
     if (speakingId === id) {
@@ -124,6 +135,16 @@ export default function LiveTranslatePanel({ open }) {
   const targetOptions = targetLanguages().map(item => ({ value: item.id, label: t(item.label) }))
   const sourceLabel = sourceOptions.find(item => item.value === sourceLanguage)?.label || t('自动识别')
   const targetLabel = targetOptions.find(item => item.value === targetLanguage)?.label || t('中文')
+  const applyScenario = id => {
+    const next = resolveLiveTranslateScenario(id)
+    setScenario(next.id)
+    setEngine(next.engine)
+    setMode(next.mode)
+    setListen(next.listen)
+    setOutput(next.output)
+    setSourceLanguage(next.sourceLanguage)
+    setTargetLanguage(next.targetLanguage)
+  }
   const swap = () => {
     if (sourceLanguage === 'auto') return
     const nextSource = targetLanguage
@@ -132,6 +153,9 @@ export default function LiveTranslatePanel({ open }) {
   }
   const settings = {
     engine,
+    scenario: preset.id,
+    clone: preset.clone,
+    phrases: preset.phrases,
     mode,
     sourceLanguage,
     targetLanguage,
@@ -140,13 +164,23 @@ export default function LiveTranslatePanel({ open }) {
     listen: mode === 'conversation' ? 'tap' : listen,
   }
   const native = isNativeLiveTranslateEngine(engine)
+  const scenarioLabel = t(preset.label)
+  const engineLabel = t(LIVE_TRANSLATE_ENGINES.find(item => item.id === engine)?.label || engine)
+  const outputLabel = output === 'text' ? t('只显示文字') : t('语音加字幕')
+  const optionsSummary = [
+    scenarioLabel,
+    engineLabel,
+    !native ? t(PACING_LABEL[pacing] || pacing) : '',
+    outputLabel,
+    mode === 'one-way' && listen === 'tap' ? t('按住说话') : '',
+  ].filter(Boolean).join(' · ')
 
   return (
     <section className="voice-studio-body live-translate-panel">
       <header className="live-translate-heading">
         <div>
           <h2>{t('实时翻译')}</h2>
-          <p>{mode === 'conversation' ? t('两个人不共享一种语言时，按住各自一侧说话。') : t('听不懂的语音，译成你能听懂的语言。')}</p>
+          <p>{mode === 'conversation' ? t('两个人不共享一种语言时，按住各自一侧说话。') : t(preset.caption)}</p>
         </div>
         <div className="live-translate-modes" role="group" aria-label={t('翻译方式')}>
           <button type="button" className="live-translate-mode ui-structural-button" aria-label={t('单向听译')} aria-pressed={mode === 'one-way'} disabled={live} onClick={() => setMode('one-way')}>
@@ -173,85 +207,139 @@ export default function LiveTranslatePanel({ open }) {
 
       {session.error && <p className="settings-error" role="alert">{session.error}</p>}
 
-      <div className="live-translate-setup">
-        <div className="live-translate-languages">
-          <label className="live-translate-field">
-            <span>{t('源语言')}</span>
-            <Select aria-label={t('源语言')} value={sourceLanguage} disabled={live} onValueChange={setSourceLanguage} options={sourceOptions} />
-          </label>
-          <button type="button" className="ui-button--icon" aria-label={t('交换语言')} disabled={live || sourceLanguage === 'auto'} onClick={swap}>
-            <Icon name="refresh" size={16} />
-          </button>
-          <label className="live-translate-field">
-            <span>{t('目标语言')}</span>
-            <Select aria-label={t('目标语言')} value={targetLanguage} disabled={live} onValueChange={setTargetLanguage} options={targetOptions} />
-          </label>
+      <CollapsibleRoot className="live-translate-setup" open={showOptions} onOpenChange={setShowOptions}>
+        <div className="live-translate-setup-primary">
+          <div className="live-translate-languages">
+            <label className="live-translate-field">
+              <span>{t('源语言')}</span>
+              <Select aria-label={t('源语言')} value={sourceLanguage} disabled={live} onValueChange={setSourceLanguage} options={sourceOptions} />
+            </label>
+            <button type="button" className="ui-button--icon" aria-label={t('交换语言')} disabled={live || sourceLanguage === 'auto'} onClick={swap}>
+              <Icon name="refresh" size={16} />
+            </button>
+            <label className="live-translate-field">
+              <span>{t('目标语言')}</span>
+              <Select aria-label={t('目标语言')} value={targetLanguage} disabled={live} onValueChange={setTargetLanguage} options={targetOptions} />
+            </label>
+          </div>
+          {!showOptions && <p className="live-translate-options-summary">{optionsSummary}</p>}
+          <CollapsibleTrigger className="live-translate-options-toggle ui-structural-button" aria-expanded={showOptions} aria-label={showOptions ? t('收起选项') : t('选项')}>
+            <span>{showOptions ? t('收起选项') : t('选项')}</span>
+            <Icon name={showOptions ? 'caretUp' : 'caretDown'} size={14} />
+          </CollapsibleTrigger>
         </div>
-        <ChipGroup
-          label={t('同传模型')}
-          value={engine}
-          onChange={setEngine}
-          disabled={live}
-          items={LIVE_TRANSLATE_ENGINES.map(item => ({ value: item.id, label: t(item.label) }))}
-        />
-        {!native && (
+        <CollapsibleContent className="live-translate-options">
           <ChipGroup
-            label={t('语速')}
-            value={pacing}
-            onChange={setPacing}
+            label={t('翻译场景')}
+            value={scenario}
+            onChange={applyScenario}
             disabled={live}
-            items={LIVE_TRANSLATE_PACING_IDS.map(id => ({ value: id, label: t(PACING_LABEL[id]) }))}
+            items={LIVE_TRANSLATE_SCENARIOS.map(item => ({ value: item.id, label: t(item.label) }))}
           />
-        )}
-        <ChipGroup
-          label={t('输出')}
-          value={output}
-          onChange={setOutput}
-          disabled={live}
-          items={[{ value: 'voice', label: t('语音加字幕') }, { value: 'text', label: t('只显示文字') }]}
-        />
-        {mode === 'one-way' && (
           <ChipGroup
-            label={t('收音')}
-            value={listen}
-            onChange={setListen}
+            label={t('同传模型')}
+            value={engine}
+            onChange={setEngine}
             disabled={live}
-            items={[{ value: 'always', label: t('一直听') }, { value: 'tap', label: t('按住说话') }]}
+            items={LIVE_TRANSLATE_ENGINES.map(item => ({ value: item.id, label: t(item.label) }))}
           />
-        )}
-      </div>
+          {!native && (
+            <ChipGroup
+              label={t('语速')}
+              value={pacing}
+              onChange={setPacing}
+              disabled={live}
+              items={LIVE_TRANSLATE_PACING_IDS.map(id => ({ value: id, label: t(PACING_LABEL[id]) }))}
+            />
+          )}
+          <ChipGroup
+            label={t('输出')}
+            value={output}
+            onChange={setOutput}
+            disabled={live}
+            items={[{ value: 'voice', label: t('语音加字幕') }, { value: 'text', label: t('只显示文字') }]}
+          />
+          {mode === 'one-way' && (
+            <ChipGroup
+              label={t('收音')}
+              value={listen}
+              onChange={setListen}
+              disabled={live}
+              items={[{ value: 'always', label: t('一直听') }, { value: 'tap', label: t('按住说话') }]}
+            />
+          )}
+        </CollapsibleContent>
+      </CollapsibleRoot>
 
       <div className="live-translate-meta">
         <ol className="live-translate-pipeline" aria-label={t('翻译管线')}>
           {PIPELINE.map(([id, label], index) => (
-            <li key={id} data-active={session.log.pipeline === id || (!live && id === 'mic') ? 'true' : undefined}>
+            <li key={id} data-active={log.pipeline === id || (!live && id === 'mic') ? 'true' : undefined}>
               {index > 0 && <span aria-hidden="true">→</span>}
               <strong>{t(label)}</strong>
             </li>
           ))}
         </ol>
         <p className="studio-form-hint">
-          {session.knobs
-            ? pacingCaption(
-              session.knobs,
-              t('{chunking} · 切句 {words} · 等待 {delay} ms · {speed}×'),
-              { chunking: session.knobs.chunking === 'live' ? t('边说边译') : t('整句再译') },
-            )
-            : native
-              ? t('端到端同传，源语识别和译文由同一个模型给出。')
-              : t('切句按标点和字数上限，同一句原文永远在同一处切开。译什么由模型决定。')}
+          {showDemo && !live
+            ? t('官方精彩演示，不会打开麦克风。')
+            : session.knobs
+              ? pacingCaption(
+                session.knobs,
+                t('{chunking} · 切句 {words} · 等待 {delay} ms · {speed}×'),
+                { chunking: session.knobs.chunking === 'live' ? t('边说边译') : t('整句再译') },
+              )
+              : native
+                ? scenario === 'speakers'
+                  ? t('端到端同传，多人发言时译文尽量保留原声。')
+                  : scenario === 'context'
+                    ? t('端到端同传，人名和术语按热词翻译。')
+                    : t('端到端同传，源语识别和译文由同一个模型给出。')
+                : t('切句按标点和字数上限，同一句原文永远在同一处切开。译什么由模型决定。')}
         </p>
+        {!live && (
+          <button
+            type="button"
+            className="live-translate-speak ui-structural-button"
+            aria-pressed={showDemo}
+            onClick={() => {
+              stopSpeak()
+              setShowDemo(visible => !visible)
+            }}
+          >
+            <Icon name="play" size={14} />
+            {showDemo ? t('关闭示例') : t('加载官方示例')}
+          </button>
+        )}
       </div>
 
+      {showDemo && !live ? (
+        <figure className="live-translate-official">
+          <video
+            key={preset.demoVideo}
+            src={preset.demoVideo}
+            controls
+            playsInline
+            autoPlay
+            aria-label={t(preset.demoTitle)}
+          />
+          <figcaption>{t('官方精彩演示')} · {t(preset.demoTitle)}</figcaption>
+        </figure>
+      ) : (
       <div className="live-translate-stage">
         <section className="live-translate-column" aria-label={sourceLabel}>
           <h3>{sourceLabel}</h3>
           <div className="live-translate-script">
-            {session.log.turns.map(turn => (
-              <p key={`${turn.id}-src`} data-side={turn.side}>{turn.source}</p>
+            {log.turns.map(turn => (
+              <p key={`${turn.id}-src`} data-side={turn.side}>
+                {speakerCaption(turn.speaker) && <span className="live-translate-speaker">{speakerCaption(turn.speaker)}</span>}
+                <span>{turn.source}</span>
+              </p>
             ))}
-            {session.log.sourceDraft && <p className="is-draft">{session.log.sourceDraft}</p>}
-            {!session.log.turns.length && !session.log.sourceDraft && <p className="is-empty">{live ? t('正在听…') : t('开始后，原文会出现在这里。')}</p>}
+            {log.sourceDraft && <p className="is-draft">{log.sourceDraft}</p>}
+            {!log.turns.length && !log.sourceDraft && (
+              <p className="is-empty">{live ? t('正在听…') : scenario === 'speakers' ? t('开始后，每句话会标出说话人。') : scenario === 'context' ? t('先说人名或术语，后面的同音词会按前文来译。') : t('开始后，原文会出现在这里。')}</p>
+            )}
           </div>
         </section>
         <section className="live-translate-column is-target" aria-label={targetLabel}>
@@ -269,9 +357,12 @@ export default function LiveTranslatePanel({ open }) {
             </button>
           </div>
           <div className="live-translate-script">
-            {session.log.turns.map(turn => (
+            {log.turns.map(turn => (
               <div key={`${turn.id}-tgt`} className="live-translate-line" data-side={turn.side}>
-                <p>{turn.translation}</p>
+                <p>
+                  {speakerCaption(turn.speaker) && <span className="live-translate-speaker">{speakerCaption(turn.speaker)}</span>}
+                  <span>{turn.translation}</span>
+                </p>
                 {String(turn.translation || '').trim() && (
                   <button
                     type="button"
@@ -292,6 +383,7 @@ export default function LiveTranslatePanel({ open }) {
           </div>
         </section>
       </div>
+      )}
 
       {live && settings.listen === 'tap' && (
         <div className="live-translate-talk" role="group" aria-label={t('按住说话')}>

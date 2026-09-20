@@ -25,8 +25,8 @@ export default function PodcastPanel({
   return (
     <div className="podcast-panel">
       <header className="podcast-hero">
-        <h2>播客</h2>
-        <p>输入话题，选人，生成一期节目</p>
+        <h2 className="ui-sr-only">播客</h2>
+        <p className="ui-sr-only">输入话题，选人，生成一期节目</p>
         <ToggleGroupRoot
           className="podcast-form-toggle"
           type="single"
