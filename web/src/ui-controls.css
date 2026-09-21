@@ -136,6 +136,7 @@
 }
 #root .app .brand em,
 #root .app .lingora-wordmark em { color: var(--color-accent); }
+#root .app .lingora-mark > svg { filter: drop-shadow(0 0 8px var(--color-accent-muted)); }
 #root .app .brand small,
 #root .app .backend,
 #root .app .status,
