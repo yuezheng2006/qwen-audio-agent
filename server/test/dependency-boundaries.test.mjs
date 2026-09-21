@@ -28,6 +28,7 @@ const allowedDependencies = {
     'knowledge-entry',
     'media',
     'optional-module-assembly',
+    'orchestration',
     'plugins',
     'providers',
     'resources',
@@ -43,7 +44,7 @@ const allowedDependencies = {
   core: new Set(['avatar', 'core', 'shared']),
   frontend: new Set([
     'client', 'conversation', 'core', 'frontend', 'optional-frontend-assembly',
-    'tool-support', 'shared', 'task',
+    'tool-support', 'shared', 'task', 'orchestration',
   ]),
   'frontend-provider': new Set(['core', 'frontend', 'frontend-provider', 'shared']),
   'tool-support': new Set(['tool-support']),
@@ -71,12 +72,13 @@ const allowedDependencies = {
   resources: new Set(['core', 'resources', 'shared']),
   singing: new Set(['core', 'shared', 'singing', 'voice']),
   external: new Set(['external', 'shared']),
-  client: new Set(['client', 'delivery', 'shared', 'task']),
+  client: new Set(['client', 'delivery', 'shared', 'task', 'orchestration']),
+  orchestration: new Set(['orchestration', 'backend', 'core', 'shared', 'task', 'delivery']),
   delivery: new Set(['delivery']),
   conversation: new Set(['conversation', 'core', 'shared']),
   session: new Set(['session', 'shared']),
   task: new Set(['agent', 'backend', 'core', 'session', 'task']),
-  transport: new Set(['shared', 'task', 'transport']),
+  transport: new Set(['client', 'conversation', 'core', 'shared', 'task', 'transport']),
   voice: new Set([
     'avatar',
     'capabilities',
@@ -86,6 +88,7 @@ const allowedDependencies = {
     'delivery',
     'frontend',
     'knowledge-entry',
+    'orchestration',
     'plugins',
     'shared',
     'task',
@@ -211,6 +214,10 @@ test('domain grouping keeps provider implementations behind their contracts', ()
     ['frontend/frontend-tools.mjs', 'knowledge/tools.mjs'],
     ['frontend/tools/tool-call-handler.mjs', 'voice/realtime-provider.mjs'],
     ['frontend/tools/tool-call-handler.mjs', 'backend/adapters/acp/backend-adapter.mjs'],
+    ['orchestration/task-operations.mjs', 'voice/realtime-provider.mjs'],
+    ['orchestration/task-operations.mjs', 'transport/gateway-client-protocol-session.mjs'],
+    ['orchestration/task-operations.mjs', 'client/client-command-runtime.mjs'],
+    ['orchestration/task-operations.mjs', 'backend/adapters/acp/backend-adapter.mjs'],
   ]
   for (const [consumer, implementation] of cases) {
     const sourceLayer = layerFor(resolve(sourceRoot, consumer))
@@ -220,11 +227,43 @@ test('domain grouping keeps provider implementations behind their contracts', ()
   }
 })
 
+test('task orchestration has no transport, provider SDK or model receipt dependency', () => {
+  const files = sourceFiles(resolve(sourceRoot, 'orchestration'))
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(source, /(?:from\s+|import\s*\(\s*)['"](?:ws|express|(?:node:)?https?|@agentclientprotocol\/|@a2a-js\/)/u)
+    assert.doesNotMatch(source, /\b(?:sendOutput|response_id|call_id|tool_choice|WebSocket|GatewayClientProtocolEvent)\b/u)
+  }
+  for (const path of ['frontend/tools/agent-task-runtime.mjs', 'client/client-command-runtime.mjs']) {
+    const source = readFileSync(resolve(sourceRoot, path), 'utf8')
+    assert.doesNotMatch(source, /taskManager\.create\(|backendRuntime\.(?:run|cancel)\(|permissionPolicy\.(?:applyDecision|forwardBackendEvent)\(/u)
+  }
+})
+
+test('Realtime wiring delegates Task subscription and request/claim policy to orchestration', () => {
+  const gateway = readFileSync(resolve(sourceRoot, 'transport/gateway-client-transport.mjs'), 'utf8')
+  assert.doesNotMatch(gateway, /taskManager\.(?:subscribe|claimNotifications|markNotificationsDelivered|releaseNotificationClaims)\(/u)
+  assert.doesNotMatch(gateway, /announcedPermissions|announcedInputs|<permission_request>|<backend_input_request>/u)
+  const presentation = readFileSync(resolve(sourceRoot, 'voice/realtime-task-presentation.mjs'), 'utf8')
+  assert.doesNotMatch(presentation, /taskManager|backendRuntime|WebSocket|TaskDomainEvent/u)
+})
+
+test('Gateway transport does not assemble frontend state and frontend runtime owns no connection protocol', () => {
+  const gateway = readFileSync(resolve(sourceRoot, 'transport/gateway-client-transport.mjs'), 'utf8')
+  assert.doesNotMatch(gateway, /new (?:RealtimeProviderSession|RealtimeTurnState|ToolCallHandler|TurnTranscripts|SessionTaskCoordinator|PresenceController)\b/u)
+  assert.doesNotMatch(gateway, /response\.function_call_arguments\.done|response\.done|sessionAssistantProfile|sessionOutputVoice/u)
+  assert.doesNotMatch(gateway, /frontendToolSources|SessionObservers|createRealtimeSessionRuntime|realtimeProviderRegistry/u)
+  const runtime = readFileSync(resolve(sourceRoot, 'voice/realtime-session-runtime.mjs'), 'utf8')
+  assert.doesNotMatch(runtime, /from ['"](?:ws|express|[^'"]*\/transport\/)/u)
+  assert.doesNotMatch(runtime, /\b(?:WebSocket|GatewayClientProtocolSession|GatewayClientProtocolEvent|activeClientLeases|clientProtocol|identityManager)\b/u)
+  assert.doesNotMatch(runtime, /JSON\.parse|\.readyState|\.handleUpgrade\(/u)
+})
+
 test('Gateway Work consumers use BackendPort instead of ACP coordinator APIs', () => {
   const consumers = [
     resolve(sourceRoot, 'backend/backend-work-runtime.mjs'),
     resolve(sourceRoot, 'app/gateway-application.mjs'),
-    resolve(sourceRoot, 'voice/realtime-gateway.mjs'),
+    resolve(sourceRoot, 'transport/gateway-client-transport.mjs'),
     resolve(sourceRoot, 'frontend/tools/tool-call-handler.mjs'),
   ]
   const privateAcpApi = /\b(?:runCoordinator|cancelWork|queryDelegatedWork|coordinatorUsesMcpInstructions)\b|from\s+['"][^'"]*acp-/

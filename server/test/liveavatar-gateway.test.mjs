@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import WebSocket from 'ws'
-import { attachRealtimeGateway } from '../src/voice/realtime-gateway.mjs'
+import { attachTestGateway } from './fixtures/gateway-runtime.mjs'
 import { createLiveAvatarOutputFactory } from '../src/avatar/liveavatar-output.mjs'
 import { GatewayClient } from '../../shared/gateway-client-sdk.mjs'
 import { GatewayClientCapability as Capability } from '../../shared/gateway-client-protocol.mjs'
@@ -45,7 +45,7 @@ async function harness(t, { avatarCapability = true } = {}) {
     createSocket: () => { socket = new MediaSocket(); return socket },
   })
   const server = createServer()
-  const gateway = attachRealtimeGateway(server, {
+  const gateway = attachTestGateway(server, {
     identityManager: { resolveUpgrade: () => ({ ownerId: 'avatar-test-owner' }) },
     memoryService: { list: () => [] }, notesStore: null, backendRuntime: null,
     backendAvailability: { snapshot: () => ({ configured: false, ok: false, known: true }) },

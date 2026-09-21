@@ -14,7 +14,7 @@ Object.assign(process.env, {
   QWEN_AUDIO_AGENT_RUNTIME_ROOT: join(directory, 'runtime'), AGENT_PROTOCOL: 'none',
   QWEN_AUDIO_WEB_SEARCH_PROVIDER: 'none', DASHSCOPE_API_KEY: '', QWEN_AUDIO_MEMORY_API_KEY: '',
 })
-const { attachRealtimeGateway } = await import('../src/voice/realtime-gateway.mjs')
+const { attachTestGateway } = await import('./fixtures/gateway-runtime.mjs')
 const { taskManager, taskSessionJournal } = await import('../src/task/task-manager.mjs')
 const { conversationSync } = await import('../src/conversation/conversation-sync.mjs')
 const { SessionConversationHistory } = await import('../src/app/session-conversation-history.mjs')
@@ -38,10 +38,12 @@ test('real Gateway reconnect claims only its own session tasks and leaves new co
   const identities = new IdentityManager({ secret: 'isolated-gateway-notification-secret-12345' })
   // Only the audio provider is replaced. Real Gateway transport, notification
   // leases, task completion and durable conversation projection run unchanged.
-  const gateway = attachRealtimeGateway(server, {
+  const gateway = attachTestGateway(server, {
     identityManager: identities, memoryService: { list: () => [] }, notesStore: null,
     backendRuntime: null, backendAvailability: { snapshot: () => ({ configured: false, ok: false, known: true }) },
     respondAuthorization: async () => ({}), permissionPolicy: { resolveDecision: () => null, rememberDecision: () => {} },
+    taskManager,
+    conversationSync,
     realtimeFrontendFactory: ({ providerRegistry, providerName }) => ({
       ready: true, provider: providerRegistry.resolve(providerName),
       connect: async () => {}, close() {}, cancel() {}, updateAgentContext() {},

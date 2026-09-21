@@ -9,6 +9,7 @@ import { resolve } from 'path'
 import { agent as defaultAgent } from '../agent/agent-client.mjs'
 import { BackendAvailability } from '../agent/backend-availability.mjs'
 import { BackendWorkRuntime } from '../backend/backend-work-runtime.mjs'
+import { TaskOperations } from '../orchestration/task-operations.mjs'
 import { config as defaultConfig } from '../core/config.mjs'
 import { logger as defaultLogger, runWithLogContext } from '../core/logger.mjs'
 import { conversationSync as defaultConversationSync } from '../conversation/conversation-sync.mjs'
@@ -44,7 +45,8 @@ import {
   GATEWAY_CAPABILITIES,
   GATEWAY_PROTOCOL_VERSION,
 } from '../core/gateway-protocol.mjs'
-import { attachRealtimeGateway } from '../voice/realtime-gateway.mjs'
+import { attachGatewayClientTransport } from '../transport/gateway-client-transport.mjs'
+import { createFrontendRuntime } from './frontend-runtime.mjs'
 import { registerWebRtcIngress } from '../transport/webrtc/routes.mjs'
 import {
   defaultRealtimeProviderRegistry,
@@ -98,6 +100,7 @@ import {
 } from '../client/client-event-router.mjs'
 import { registerVoiceRoutes } from './voice-routes.mjs'
 import { registerLiveTranslateRoutes } from '../voice/translate/routes.mjs'
+import { handleLiveTranslateUpgrade } from '../voice/translate/gateway.mjs'
 import { registerSingingRoutes } from '../singing/routes.mjs'
 import { registerStudioReadinessRoutes } from './studio-readiness.mjs'
 import { registerMediaRoutes } from './media-routes.mjs'
@@ -146,6 +149,8 @@ export function createGatewayApplication({
   frontendKnowledge = null,
   frontendMcp = undefined,
   frontendOpenApi = undefined,
+  frontendToolSources: additionalToolSources = [],
+  clientActionNames = [],
   sessionJournal = null,
   conversationHistory = null,
   taskAnnouncementFactory = undefined,
@@ -163,6 +168,20 @@ const localResources = new LocalResources({ directory: resolve(config.dataDirect
 const resourceToolsSupported = agent.setLocalResources?.(localResources) === true
 const workBackend = backendRuntime || new BackendWorkRuntime({ backend: agent })
 const sessionJournalRuntime = sessionJournal || defaultTaskSessionJournal
+const respondAuthorization = (taskId, id, decision, options) => (
+  agent.respondAuthorization(taskId, id, decision, options)
+)
+const permissionPolicy = new SessionPermissionPolicy({
+  ttlMs: config.conversationSessionTtlMs,
+  maxSessions: config.maxConversationSessions,
+})
+const taskOperations = new TaskOperations({
+  taskManager,
+  backendRuntime: workBackend,
+  permissionPolicy,
+  respondAuthorization,
+  respondInput: (taskId, id, response, options) => agent.respondInput(taskId, id, response, options),
+})
 const conversationHistoryRuntime = conversationHistory || new SessionConversationHistory({
   conversationSync,
   sessionJournal: sessionJournalRuntime,
@@ -227,6 +246,7 @@ const unsubscribeSessionTaskJournal = taskManager.subscribe(event => {
 const frontendToolSources = [
   frontendMcpRuntime,
   frontendOpenApiRuntime,
+  ...additionalToolSources,
 ].filter(Boolean).map(source => assertFrontendToolSource(source))
 const identityManager = new IdentityManager({
   secret: config.authSecret,
@@ -308,16 +328,7 @@ const frontendMemoryRuntime = frontendMemory || (memoryProviderRuntime
 // Restored scheduled tasks submit the same self-contained Work input as live
 // requests. Frontend conversation history and memory stay at the frontend.
 taskManager.configureScheduledTaskRunner(
-  async (objective, context) => workBackend.run({
-    objective,
-  }, {
-    ownerId: context.ownerId,
-    sessionId: context.sessionId,
-    turnId: context.turnId,
-    taskId: context.taskId,
-    signal: context.signal,
-    onEvent: context.onEvent,
-  }),
+  (objective, context) => taskOperations.runScheduled(objective, context),
 )
 // ReminderScheduler: setTimeout-driven, no polling. Handles overdue
 // stagger on restart and re-arming after each fire.
@@ -590,21 +601,10 @@ function enqueueDomainConversion({ ownerId, sourcePath, target }) {
     },
   })
 }
-const permissionPolicy = new SessionPermissionPolicy({
-  ttlMs: config.conversationSessionTtlMs,
-  maxSessions: config.maxConversationSessions,
-})
 const runtimeCommands = clientCommandRuntime || new GatewayClientCommandRuntime({
   taskManager,
-  backendRuntime: workBackend,
+  taskOperations,
   conversationHistory: conversationHistoryRuntime,
-  respondAuthorization: (taskId, id, decision, options) => (
-    agent.respondAuthorization(taskId, id, decision, options)
-  ),
-  respondInput: (taskId, id, response, options) => (
-    agent.respondInput(taskId, id, response, options)
-  ),
-  permissionPolicy,
   voiceStudioService,
   logger,
 })
@@ -727,6 +727,7 @@ registerCapabilityRoutes(app, {
 })
 
 let realtimeGateway
+let frontendRuntime
 
 app.get('/livez', (req, res) => {
   res.json({ ok: true, status: 'live' })
@@ -1198,10 +1199,7 @@ const backendAvailability = new BackendAvailability({
   },
 })
 backendAvailability.refresh()
-realtimeGateway = attachRealtimeGateway(server, {
-  avatarOutputFactory,
-  voiceDiagnostics,
-  identityManager,
+frontendRuntime = createFrontendRuntime({
   memoryService: frontendMemoryRuntime,
   memoryExtractor,
   preferencePromoter,
@@ -1210,6 +1208,7 @@ realtimeGateway = attachRealtimeGateway(server, {
   sessionSummariser,
   domainLibrary,
   notesStore,
+  taskOperations,
   backendRuntime: workBackend,
   backendAvailability,
   respondAuthorization: (taskId, id, decision, options) => (
@@ -1220,19 +1219,42 @@ realtimeGateway = attachRealtimeGateway(server, {
   ),
   permissionPolicy,
   inputAssets: inputAssetRegistry,
-  inputArbitration,
   realtimeProviderRegistry,
-  defaultRealtimeProvider: () => realtimeProvider,
+  defaultRealtimeProvider: realtimeProvider,
   frontendRetrieval: retrievalRuntime,
   frontendKnowledge: frontendKnowledgeRuntime,
   frontendToolSources,
   spawnThinkingDescription,
   taskAnnouncementFactory,
-  clientCommandRuntime: runtimeCommands,
-  clientEventRouter: gatewayEventRouter,
+  taskManager,
+  conversationSync,
+  avatarOutputFactory,
   contentStore,
   readerProgressByOwner,
   readerSessionsByOwner,
+  config,
+  logger,
+})
+realtimeGateway = attachGatewayClientTransport(server, {
+  identityManager,
+  frontendRuntime,
+  inputArbitration,
+  clientActionNames,
+  clientCommandRuntime: runtimeCommands,
+  clientEventRouter: gatewayEventRouter,
+  avatarOutputFactory,
+  supportInboundToken: process.env.SUPPORT_INBOUND_TOKEN,
+  beforeUpgrade: ({ request, socket, head, url }) => handleLiveTranslateUpgrade({
+    request,
+    socket,
+    head,
+    url,
+    identityManager,
+    supportInboundToken: process.env.SUPPORT_INBOUND_TOKEN,
+    cascadeConfig: config.cascade,
+    log: message => logger.info('live-translate', { message }),
+  }),
+  logger,
 })
 const start = ({ host = config.host, port = config.port } = {}) => {
   if (server.listening) return server
@@ -1287,11 +1309,13 @@ const close = () => {
     inputArbitration.close()
     await webRtcIngress?.close()
     await realtimeGateway?.close?.()
+    await frontendRuntime.close()
     await frontendMcpRuntime?.close?.()
     await frontendOpenApiRuntime?.close?.()
     await frontendKnowledgeRuntime?.close?.()
     await frontendMemoryRuntime?.close?.()
     if (realtimeProvider === 'cascade' || cascadeEndpointPrepared) stopCascadeServer()
+    for (const source of additionalToolSources) await source.close()
     unsubscribeSessionTaskJournal?.()
     conversationHistoryRuntime.close?.()
     await sessionJournalRuntime.flush()
@@ -1342,6 +1366,7 @@ return {
     preferencePromoter,
     profileObserver,
     realtimeGateway,
+    frontendRuntime,
     webRtcIngress,
     sessionDigests,
     sessionSummariser,

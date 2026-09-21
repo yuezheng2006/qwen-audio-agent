@@ -11,6 +11,9 @@ Agent Core 与 Platform Core 的职责边界、平台能力插件契约和跨端
 Gateway 契约：Agent 使用本仓库现有的会话与消息边界，语音输入、播报、转写、音色和
 设备能力由可替换的 Platform 插件提供。
 
+这里的 Gateway 指框架的服务宿主，不等于编排运行时这个逻辑组件，也不是协议名。
+本索引分别列出客户端通信、宿主管理和可嵌入应用接口；核心职责划分见[架构总览](architecture/overview.zh.md)。
+
 ## 协议版本与能力位
 
 `GET /api/health` 返回 `protocolVersion` 与 `capabilities`。客户端应按能力位

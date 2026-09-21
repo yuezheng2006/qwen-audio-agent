@@ -250,6 +250,7 @@ export default function useRealtimeVoice({
   onEvent,
   onInputError,
   onClientAction,
+  additionalCapabilities = [],
   onWakeWordAudio,
 }) {
   const workspace = String(connectExtras.workspace || '').trim()
@@ -267,6 +268,8 @@ export default function useRealtimeVoice({
   const [connectionRevision, setConnectionRevision] = useState(0)
   const [connectionBlocked, setConnectionBlocked] = useState('')
   const takeoverRequested = useRef(false)
+  const [imageBufferAvailable, setImageBufferAvailable] = useState(false)
+  const additionalCapabilitiesSignature = JSON.stringify(additionalCapabilities)
   const [error, setError] = useState('')
   const [visualError, setVisualError] = useState(false)
   const {
@@ -786,7 +789,7 @@ export default function useRealtimeVoice({
       clientType,
       clientLabel,
       clientInstanceId: clientInstanceId.current,
-      capabilities: gatewayClientCapabilities({ clientType }),
+      capabilities: [...new Set([...gatewayClientCapabilities({ clientType }), ...JSON.parse(additionalCapabilitiesSignature)])],
       takeover: takeoverRequested.current,
       locale: navigator.language,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -879,6 +882,7 @@ export default function useRealtimeVoice({
     }
   }, [
     connectionRevision,
+    additionalCapabilitiesSignature,
     updateAvatar,
     clientLabel,
     clientStatesSignature,

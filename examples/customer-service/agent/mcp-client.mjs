@@ -73,6 +73,23 @@ export class ServiceMcpTools {
     return this.definitions
   }
 
+  async context({ signal } = {}) {
+    const url = new URL('/api/service/context', this.origin)
+    const response = await fetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)].filter(Boolean)),
+    })
+    if (!response.ok) throw new Error(`Customer service context unavailable (${response.status})`)
+    return response.json()
+  }
+
+  // Reset/new-customer replaces this ID. Do not carry a previous customer's
+  // model history into the freshly initialized business session.
+  async conversationId({ signal } = {}) {
+    const context = await this.context({ signal })
+    if (!context.conversationId) throw new Error('Customer service context is missing')
+    return context.conversationId
+  }
+
   async call(name, args = {}, { signal, sessionId } = {}) {
     await this.start({ sessionId })
     const client = this.clients.get(sessionKey(sessionId, this.defaultSessionId))
@@ -101,5 +118,14 @@ export class ServiceMcpTools {
     this.connecting.clear()
     this.definitions = null
     await Promise.all(clients.map(client => client.close()))
+  }
+
+  async revokeApproval(token) {
+    const url = new URL('/api/service/approvals/revoke', this.origin)
+    const response = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }), signal: AbortSignal.timeout(5_000),
+    })
+    if (!response.ok) throw new Error('Failed to revoke customer service approval')
   }
 }
