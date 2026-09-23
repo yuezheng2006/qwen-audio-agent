@@ -27,6 +27,7 @@ import {
 } from '../src/voice/reader/ingest/import-content.mjs'
 import { MarkdownContentStore } from '../src/voice/reader/content-store.mjs'
 import { createLocalKnowledgeProvider } from '../src/knowledge/local-provider.mjs'
+import { zipStore } from '../src/voice/reader/chapter-audio.mjs'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const IMPORT_CLI = join(REPO_ROOT, 'scripts/import-content.mjs')
@@ -132,7 +133,7 @@ test('parse strategy routes text vs mineru vs unsupported', () => {
   assert.equal(resolveParseStrategy('a.PDF'), 'mineru')
   assert.equal(resolveParseStrategy('a.docx'), 'mineru')
   assert.equal(resolveParseStrategy('a.png'), 'mineru')
-  assert.equal(resolveParseStrategy('a.epub'), 'unsupported')
+  assert.equal(resolveParseStrategy('a.epub'), 'epub')
 })
 
 test('extract plaintext and reject missing or unsupported sources', async () => {
@@ -147,12 +148,62 @@ test('extract plaintext and reject missing or unsupported sources', async () => 
   )
 
   const root = mkdtempSync(join(tmpdir(), 'qwaudio-unsup-'))
-  const epub = join(root, 'x.epub')
-  writeFileSync(epub, 'fake')
+  const bin = join(root, 'x.bin')
+  writeFileSync(bin, 'fake')
   await assert.rejects(
-    () => extractMarkdownFromSource(epub),
+    () => extractMarkdownFromSource(bin),
     /暂不支持/,
   )
+})
+
+test('extracts spine chapters from a minimal EPUB', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'qwaudio-epub-'))
+  const epub = join(root, 'night.epub')
+  writeFileSync(epub, zipStore([
+    { name: 'mimetype', data: Buffer.from('application/epub+zip') },
+    {
+      name: 'META-INF/container.xml',
+      data: Buffer.from('<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
+    },
+    {
+      name: 'OEBPS/content.opf',
+      data: Buffer.from(`<?xml version="1.0"?>
+<package>
+  <metadata><dc:title>灯亮之前</dc:title></metadata>
+  <manifest>
+    <item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="c1"/>
+    <itemref idref="c2"/>
+  </spine>
+</package>`),
+    },
+    {
+      name: 'OEBPS/ch1.xhtml',
+      data: Buffer.from('<html><body><h1>第一章 开端</h1><p>天黑了。风很大。</p></body></html>'),
+    },
+    {
+      name: 'OEBPS/ch2.xhtml',
+      data: Buffer.from('<html><body><h1>第二章 远行</h1><p>他走了。再也没回来。</p></body></html>'),
+    },
+  ]))
+  const extracted = await extractMarkdownFromSource(epub)
+  assert.equal(extracted.parser, 'epub')
+  assert.equal(extracted.title, '灯亮之前')
+  assert.match(extracted.markdown, /# 灯亮之前/)
+  assert.match(extracted.markdown, /# 第一章 开端/)
+  assert.match(extracted.markdown, /天黑了/)
+  assert.match(extracted.markdown, /# 第二章 远行/)
+
+  const imported = await importContentDocument({
+    contentDir: join(root, 'lib'),
+    title: '灯亮之前',
+    fileName: 'night.epub',
+    fileBytes: readFileSync(epub),
+  })
+  assert.ok(imported.chapters.length >= 2)
 })
 
 test('extract via MinerU API mock payloads and errors', async () => {

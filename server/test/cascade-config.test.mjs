@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   DEFAULT_CASCADE_DASHSCOPE_WS_URL,
+  DEFAULT_R2T2_ASR_URL,
   resolveCascadeConfig,
   resolveCascadeDashScopeWsUrl,
 } from '../src/core/config.mjs'
@@ -85,9 +86,9 @@ test('the realtime override key also feeds cascade stages', () => {
 
 test('vad settings are numeric, clamped and default sensibly', () => {
   const defaults = resolveCascadeConfig({})
-  assert.equal(defaults.vad.threshold, 0.04)
-  assert.equal(defaults.vad.minSpeechMs, 320)
-  assert.equal(defaults.vad.silenceMs, 650)
+  assert.equal(defaults.vad.threshold, 0.012)
+  assert.equal(defaults.vad.minSpeechMs, 180)
+  assert.equal(defaults.vad.silenceMs, 1100)
   assert.equal(defaults.vad.maxSpeechMs, 12000)
   const custom = resolveCascadeConfig({
     CASCADE_VAD_THRESHOLD: '0.03',
@@ -127,4 +128,30 @@ test('turn context stays disabled unless a provider is explicitly configured', (
   assert.equal(custom.turnContext.apiKey, 'turn-key')
   assert.equal(custom.turnContext.minChars, 10)
   assert.equal(custom.turnContext.deadlineMs, 180)
+})
+
+test('R2T2 is an optional streaming sidecar and does not inherit the DashScope key', () => {
+  const defaults = resolveCascadeConfig({ DASHSCOPE_API_KEY: 'shared-key' })
+  assert.equal(defaults.stt.provider, 'dashscope')
+  assert.equal(defaults.stt.url, '')
+  const r2t2 = resolveCascadeConfig({
+    DASHSCOPE_API_KEY: 'shared-key',
+    CASCADE_STT_PROVIDER: 'r2t2',
+    CASCADE_STT_CONTEXT: '发送,先别发送',
+  })
+  assert.equal(r2t2.stt.provider, 'r2t2')
+  assert.equal(r2t2.stt.model, 'netease-youdao/Confucius4-R2T2')
+  assert.equal(r2t2.stt.url, DEFAULT_R2T2_ASR_URL)
+  assert.equal(r2t2.stt.apiKey, '')
+  assert.equal(r2t2.stt.language, 'Chinese')
+  assert.equal(r2t2.stt.context, '发送,先别发送')
+  const keyed = resolveCascadeConfig({
+    CASCADE_STT_PROVIDER: 'R2T2',
+    R2T2_SECRET_KEY: 'sidecar-secret',
+    R2T2_ASR_URL: 'ws://gpu.local:8272/asr_stream_api_v1',
+    CASCADE_STT_LANGUAGE: 'English',
+  })
+  assert.equal(keyed.stt.apiKey, 'sidecar-secret')
+  assert.equal(keyed.stt.url, 'ws://gpu.local:8272/asr_stream_api_v1')
+  assert.equal(keyed.stt.language, 'English')
 })

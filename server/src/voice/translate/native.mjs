@@ -4,6 +4,7 @@ import {
   isNativeLiveTranslateEngine,
   liveTranslateLanguageCode,
   resolveLiveTranslateEngine,
+  resolveLiveTranslateScenario,
 } from '../../../../shared/live-translate.mjs'
 import { encodePcmBase64 } from '../cascade/pcm.mjs'
 
@@ -16,14 +17,31 @@ function realtimeUrl(baseUrl, model) {
   return `${root}${separator}model=${encodeURIComponent(model)}`
 }
 
+function cleanPhraseMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const phrases = {}
+  for (const [key, val] of Object.entries(value)) {
+    const from = String(key || '').trim()
+    const to = String(val || '').trim()
+    if (from && to) phrases[from] = to
+  }
+  return Object.keys(phrases).length ? phrases : undefined
+}
+
 export function buildLiveTranslateSessionUpdate({
   engine,
   sourceLanguage = 'auto',
   targetLanguage = 'zh-CN',
   output = 'voice',
   listen = 'always',
+  scenario,
+  phrases,
+  clone,
 } = {}) {
   const resolved = resolveLiveTranslateEngine(engine)
+  const preset = resolveLiveTranslateScenario(scenario)
+  const cloneMode = ['once', 'always', 'never'].includes(clone) ? clone : preset.clone
+  const phraseMap = cleanPhraseMap(phrases) || cleanPhraseMap(preset.phrases)
   const target = liveTranslateLanguageCode(targetLanguage) || 'zh'
   const source = liveTranslateLanguageCode(sourceLanguage)
   const modalities = output === 'text' ? ['text'] : ['text', 'audio']
@@ -31,17 +49,30 @@ export function buildLiveTranslateSessionUpdate({
     ...(resolved.id === 'qwen3.5' ? { model: QWEN3_ASR_REALTIME } : {}),
     ...(source ? { language: source } : {}),
   }
+  const translation = {
+    language: target,
+    ...(phraseMap ? { corpus: { phrases: phraseMap } } : {}),
+  }
   if (resolved.id === 'qwen3.8') {
+    const cloneAudio = Boolean(cloneMode) && modalities.includes('audio')
     return {
       output_modalities: modalities,
-      translation: { language: target },
-      ...(modalities.includes('audio') ? { voice: 'Tina' } : {}),
+      translation,
+      ...(modalities.includes('audio')
+        ? cloneAudio
+          ? {
+              voice: 'default',
+              enable_voice_clone: true,
+              voice_clone_options: { frequency: cloneMode },
+            }
+          : { voice: 'Tina' }
+        : {}),
       ...(Object.keys(transcription).length ? { input_audio_transcription: transcription } : {}),
     }
   }
   return {
     modalities,
-    translation: { language: target },
+    translation,
     input_audio_transcription: transcription,
     ...(listen === 'tap' ? { turn_detection: null } : {}),
   }
@@ -59,6 +90,16 @@ function itemId(event, fallback = '') {
   return String(event?.item_id || event?.item?.id || event?.response_id || fallback || '')
 }
 
+function eventSpeaker(event, mapper = {}) {
+  const speaker = String(event?.speaker || event?.speaker_id || event?.item?.speaker || mapper.speaker || '').trim()
+  if (speaker) mapper.speaker = speaker
+  return speaker
+}
+
+function withSpeaker(payload, speaker) {
+  return speaker ? { ...payload, speaker } : payload
+}
+
 export function mapNativeTranslateEvent(event, mapper = {}, { side = 'source' } = {}) {
   const type = event?.type
   if (!type) return []
@@ -74,7 +115,12 @@ export function mapNativeTranslateEvent(event, mapper = {}, { side = 'source' } 
     out.push({ type: 'pipeline', stage: 'stt' })
     out.push({ type: 'source.partial', text: mapper.source || '', side })
     if (mapper.sourceId) {
-      out.push({ type: 'source.committed', id: mapper.sourceId, text: mapper.source || '', side })
+      out.push(withSpeaker({
+        type: 'source.committed',
+        id: mapper.sourceId,
+        text: mapper.source || '',
+        side,
+      }, eventSpeaker(event, mapper)))
     }
     return out
   }
@@ -82,7 +128,12 @@ export function mapNativeTranslateEvent(event, mapper = {}, { side = 'source' } 
     mapper.sourceId = itemId(event, mapper.sourceId)
     mapper.source = eventText(event) || mapper.source
     out.push({ type: 'source.partial', text: mapper.source || '', side })
-    out.push({ type: 'source.committed', id: mapper.sourceId, text: mapper.source || '', side })
+    out.push(withSpeaker({
+      type: 'source.committed',
+      id: mapper.sourceId,
+      text: mapper.source || '',
+      side,
+    }, eventSpeaker(event, mapper)))
     return out
   }
   if (
@@ -97,20 +148,20 @@ export function mapNativeTranslateEvent(event, mapper = {}, { side = 'source' } 
       : eventText(event) || mapper.translation
     if (!mapper.sourceCommitted) {
       mapper.sourceCommitted = true
-      out.push({
+      out.push(withSpeaker({
         type: 'source.committed',
         id: mapper.sourceId,
         text: mapper.source || '',
         side,
-      })
+      }, eventSpeaker(event, mapper)))
     }
     out.push({ type: 'pipeline', stage: 'llm' })
-    out.push({
+    out.push(withSpeaker({
       type: 'translation.partial',
       sourceId: mapper.sourceId,
       text: mapper.translation || '',
       side,
-    })
+    }, eventSpeaker(event, mapper)))
     return out
   }
   if (
@@ -120,12 +171,12 @@ export function mapNativeTranslateEvent(event, mapper = {}, { side = 'source' } 
   ) {
     if (type !== 'response.done' && eventText(event)) mapper.translation = eventText(event)
     if (mapper.sourceId && mapper.translation) {
-      out.push({
+      out.push(withSpeaker({
         type: 'translation.committed',
         sourceId: mapper.sourceId,
         text: mapper.translation,
         side,
-      })
+      }, eventSpeaker(event, mapper)))
     }
     if (type === 'response.done') {
       out.push({ type: 'audio.done' })
@@ -133,6 +184,7 @@ export function mapNativeTranslateEvent(event, mapper = {}, { side = 'source' } 
       mapper.source = ''
       mapper.translation = ''
       mapper.sourceCommitted = false
+      mapper.speaker = ''
     }
     return out
   }
@@ -171,7 +223,7 @@ export class NativeLiveTranslate {
     this.connect = connect
     this.dashscope = dashscope
     this.log = log
-    this.mapper = { sourceId: '', source: '', translation: '', sourceCommitted: false }
+    this.mapper = { sourceId: '', source: '', translation: '', sourceCommitted: false, speaker: '' }
     this.ws = null
     this.open = false
     this.accepting = session.listen !== 'tap'

@@ -17,6 +17,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
+import { extractEpubMarkdown } from './epub.mjs'
 
 const DIRECT_TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.text'])
 const MINERU_EXT = new Set([
@@ -27,6 +28,7 @@ const MINERU_EXT = new Set([
 export function resolveParseStrategy(filePath) {
   const ext = extname(filePath || '').toLowerCase()
   if (DIRECT_TEXT_EXT.has(ext)) return 'plaintext'
+  if (ext === '.epub') return 'epub'
   if (MINERU_EXT.has(ext)) return 'mineru'
   return 'unsupported'
 }
@@ -49,9 +51,18 @@ export async function extractMarkdownFromSource(sourcePath, {
       strategy,
     }
   }
+  if (strategy === 'epub') {
+    const extracted = extractEpubMarkdown(readFileSync(absolute))
+    return {
+      markdown: extracted.markdown,
+      parser: extracted.parser,
+      strategy,
+      title: extracted.title,
+    }
+  }
   if (strategy === 'unsupported') {
     throw new Error(
-      `暂不支持 ${extname(absolute) || '未知'}；请用 PDF/DOCX/PPTX/XLSX/图片，或先转为 Markdown。推荐 MinerU：https://github.com/opendatalab/MinerU`,
+      `暂不支持 ${extname(absolute) || '未知'}；请用 EPUB/PDF/DOCX/PPTX/XLSX/图片，或先转为 Markdown。推荐 MinerU：https://github.com/opendatalab/MinerU`,
     )
   }
 

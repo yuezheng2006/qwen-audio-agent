@@ -6,12 +6,19 @@
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { pcm16ToWav } from '../studio/preview.mjs'
+
+const execFileAsync = promisify(execFile)
 
 export const AUDIO_DIR_NAME = '.audio'
 export const DEFAULT_JOIN_PAUSE_MS = 280
@@ -259,6 +266,9 @@ export function collectGeneratedChapters(book, contentDir) {
 }
 
 export function exportBookAudio(book, contentDir, { format = 'zip' } = {}) {
+  if (format === 'm4b') {
+    throw new Error('M4B 导出请使用 exportBookM4b')
+  }
   const generated = collectGeneratedChapters(book, contentDir)
   if (!generated.length) throw new Error('还没有已生成的章节音频')
   const slug = String(book.slug || book.title || 'audiobook')
@@ -275,5 +285,79 @@ export function exportBookAudio(book, contentDir, { format = 'zip' } = {}) {
     mime: 'application/zip',
     body: zipStore(generated.map(item => ({ name: item.filename, data: item.wav }))),
     count: generated.length,
+  }
+}
+
+export function wavDurationMs(wav) {
+  const { pcm, sampleRate } = readWavPcm16(wav)
+  return Math.round((pcm.length / 2) * 1000 / sampleRate)
+}
+
+function escapeFfmeta(value) {
+  return String(value || '').replace(/\\/g, '\\\\').replace(/[=;#\n]/g, '\\$&')
+}
+
+export function buildAudiobookFfmetadata(book, chapters, { joinPauseMs = DEFAULT_JOIN_PAUSE_MS } = {}) {
+  const lines = [';FFMETADATA1', `title=${escapeFfmeta(book?.title || book?.slug || '有声读物')}`]
+  const pause = Math.max(0, Math.min(1200, Number(joinPauseMs) || DEFAULT_JOIN_PAUSE_MS))
+  let cursor = 0
+  ;(chapters || []).forEach((chapter, index) => {
+    const duration = wavDurationMs(chapter.wav)
+    const start = cursor
+    const end = start + duration
+    lines.push(
+      '[CHAPTER]',
+      'TIMEBASE=1/1000',
+      `START=${start}`,
+      `END=${end}`,
+      `title=${escapeFfmeta(chapter.title || `第${index + 1}章`)}`,
+    )
+    cursor = end + (index < chapters.length - 1 ? pause : 0)
+  })
+  return `${lines.join('\n')}\n`
+}
+
+export async function exportBookM4b(book, contentDir, {
+  runCommand = (command, args) => execFileAsync(command, args),
+  ffmpegPath = process.env.FFMPEG_BIN || 'ffmpeg',
+  workDir,
+} = {}) {
+  const generated = collectGeneratedChapters(book, contentDir)
+  if (!generated.length) throw new Error('还没有已生成的章节音频')
+  const slug = String(book.slug || book.title || 'audiobook')
+  const wav = concatChapterWavs(generated.map(item => item.wav))
+  const metadata = buildAudiobookFfmetadata(book, generated)
+  const root = workDir || mkdtempSync(join(tmpdir(), 'qwaudio-m4b-'))
+  const wavPath = join(root, 'book.wav')
+  const metaPath = join(root, 'ffmetadata.txt')
+  const outPath = join(root, `${slug}.m4b`)
+  writeFileSync(wavPath, wav)
+  writeFileSync(metaPath, metadata)
+  try {
+    await runCommand(ffmpegPath, [
+      '-y', '-i', wavPath, '-i', metaPath,
+      '-map_metadata', '1',
+      '-c:a', 'aac', '-b:a', '64k',
+      '-movflags', '+faststart',
+      '-f', 'ipod',
+      outPath,
+    ])
+    if (!existsSync(outPath)) throw new Error('ffmpeg 未写出 M4B 文件')
+    return {
+      filename: `${slug}.m4b`,
+      mime: 'audio/mp4',
+      body: readFileSync(outPath),
+      count: generated.length,
+    }
+  } catch (error) {
+    const message = String(error?.message || error)
+    if (/ENOENT|not found|spawn ffmpeg/i.test(message)) {
+      throw new Error('导出 M4B 需要本机 ffmpeg。也可以先下载 ZIP 或整书 WAV。')
+    }
+    throw new Error(message.includes('导出 M4B') ? message : `导出 M4B 失败：${message.slice(0, 240)}`)
+  } finally {
+    if (!workDir) {
+      try { rmSync(root, { recursive: true, force: true }) } catch { /* ignore */ }
+    }
   }
 }

@@ -6,6 +6,8 @@ import {
   isNativeLiveTranslateEngine,
   liveTranslateLanguageCode,
   resolveLiveTranslateEngine,
+  resolveLiveTranslateScenario,
+  speakerCaption,
 } from '../../shared/live-translate.mjs'
 import {
   buildLiveTranslateSessionUpdate,
@@ -25,6 +27,26 @@ test('live translate catalog names both DashScope simultaneous models', () => {
   assert.equal(liveTranslateLanguageCode('auto'), '')
 })
 
+test('live translate scenarios follow the Qwen3.8 speaker, bilingual, and term cases', () => {
+  assert.deepEqual(
+    ['speakers', 'bilingual', 'context'].map(id => resolveLiveTranslateScenario(id).id),
+    ['speakers', 'bilingual', 'context'],
+  )
+  assert.equal(resolveLiveTranslateScenario('').id, 'bilingual')
+  const speakers = resolveLiveTranslateScenario('speakers')
+  assert.equal(speakers.engine, 'qwen3.8')
+  assert.equal(speakers.clone, 'always')
+  assert.equal(speakers.phrases.悟空, 'Wukong')
+  const context = resolveLiveTranslateScenario('context')
+  assert.equal(context.phrases.齐天大圣, 'Great Sage Equal to Heaven')
+  assert.equal(speakerCaption('spk_0'), '说话人 1')
+  assert.equal(speakerCaption('悟空'), '悟空')
+  assert.match(speakers.demoVideo, /demo_speaker_clone_v3\.mp4$/)
+  assert.match(resolveLiveTranslateScenario('bilingual').demoVideo, /demo_long_context_v3\.mp4$/)
+  assert.match(context.demoVideo, /demo_visual_disambiguation_v3\.mp4$/)
+  assert.equal(speakers.demoTitle, '说话人归属与音色克隆')
+})
+
 test('qwen3.8 session.update uses output_modalities and a DashScope language code', () => {
   const session = buildLiveTranslateSessionUpdate({
     engine: 'qwen3.8',
@@ -38,6 +60,42 @@ test('qwen3.8 session.update uses output_modalities and a DashScope language cod
   assert.equal(session.voice, 'Tina')
   assert.equal(session.input_audio_transcription.language, 'en')
   assert.equal(session.input_audio_transcription.model, undefined)
+})
+
+test('qwen3.8 speakers clone each talker and context injects Journey to the West terms', () => {
+  const speakers = buildLiveTranslateSessionUpdate({
+    engine: 'qwen3.8',
+    scenario: 'speakers',
+    sourceLanguage: 'zh-CN',
+    targetLanguage: 'en',
+    output: 'voice',
+  })
+  assert.equal(speakers.enable_voice_clone, true)
+  assert.equal(speakers.voice, 'default')
+  assert.equal(speakers.voice_clone_options.frequency, 'always')
+  assert.equal(speakers.translation.corpus.phrases.悟空, 'Wukong')
+
+  const bilingual = buildLiveTranslateSessionUpdate({
+    engine: 'qwen3.8',
+    scenario: 'bilingual',
+    sourceLanguage: 'en',
+    targetLanguage: 'zh-CN',
+    output: 'voice',
+  })
+  assert.equal(bilingual.enable_voice_clone, undefined)
+  assert.equal(bilingual.voice, 'Tina')
+  assert.equal(bilingual.translation.corpus, undefined)
+
+  const context = buildLiveTranslateSessionUpdate({
+    engine: 'qwen3.8',
+    scenario: 'context',
+    sourceLanguage: 'zh-CN',
+    targetLanguage: 'en',
+    output: 'text',
+  })
+  assert.equal(context.voice, undefined)
+  assert.equal(context.enable_voice_clone, undefined)
+  assert.equal(context.translation.corpus.phrases.齐天大圣, 'Great Sage Equal to Heaven')
 })
 
 test('qwen3.5 session.update enables ASR and switches to manual commit when tapping', () => {
@@ -83,6 +141,14 @@ test('native events map source transcript and translation onto the frontend log 
   }, mapper)
   assert.equal(sourceDone.find(item => item.type === 'source.committed').id, 'item_1')
   assert.equal(sourceDone.find(item => item.type === 'source.committed').text, 'Hello there.')
+
+  const withSpeaker = mapNativeTranslateEvent({
+    type: 'conversation.item.input_audio_transcription.completed',
+    item_id: 'item_spk',
+    transcript: '大师兄，我们走吧。',
+    speaker: 'spk_1',
+  }, { sourceId: '', source: '', translation: '' })
+  assert.equal(withSpeaker.find(item => item.type === 'source.committed').speaker, 'spk_1')
 
   const translated = mapNativeTranslateEvent({
     type: 'response.audio_transcript.delta',

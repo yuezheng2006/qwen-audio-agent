@@ -71,7 +71,7 @@ test(
       mimeType: "application/octet-stream",
       buffer: Buffer.from("no"),
     });
-    await p.getByText("请选择 Markdown、TXT、PDF 或 DOCX 文件。").waitFor();
+    await p.getByText("请选择 Markdown、TXT、PDF、DOCX 或 EPUB 文件。").waitFor();
     assert.equal(imports.length, 0);
     await p.getByRole("button", { name: "导入粘贴", exact: true }).click();
     await p.getByText("中文整书测试", { exact: true }).waitFor();

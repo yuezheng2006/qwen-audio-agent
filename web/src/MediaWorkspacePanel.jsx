@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { friendlyVoiceName, recommendedVoiceProfiles } from './voice-gallery.js'
 import { apiUrl } from './app-paths.js'
 import { nativeGatewayOrigin } from './desktop-bridge.js'
+import { dataBoundaryCopy } from './clone-provider-labels.js'
 
 const PHASE_LABELS = {
   inspect: '检查媒体',
@@ -12,6 +13,13 @@ const PHASE_LABELS = {
   fit_timing: '适配时间轴',
   remux: '合成视频',
 }
+
+const DUB_ENGINES = [
+  { value: 'macos-say', label: '本机系统语音', boundary: 'local' },
+  { value: 'piper', label: 'Piper（本地）', boundary: 'local' },
+  { value: 'voicebox', label: 'VoiceBox（本地）', boundary: 'local' },
+  { value: 'dashscope', label: '通义语音（云端）', boundary: 'remote-explicit' },
+]
 
 function readJson(response) {
   return response.json().catch(() => ({})).then(payload => {
@@ -159,7 +167,7 @@ export default function MediaWorkspacePanel({ open }) {
             setFile(next); setJob(null); setError('')
           }} />
           <span>{file ? file.name : '选择视频或音频文件'}</span>
-          <small>支持 MP4、MOV、MKV、WebM、AVI、MP3、WAV、M4A、OGG，最大 256 MB。文件会上传到当前连接的服务；所选云端引擎会处理相应音频。</small>
+          <small>支持 MP4、MOV、MKV、WebM、AVI、MP3、WAV、M4A、OGG，最大 256 MB。{dataBoundaryCopy(DUB_ENGINES.find(item => item.value === ttsProvider)?.boundary).label}。</small>
         </label>
         <div className="media-job-fields">
           <label className="voice-field"><span>原始语言</span>
@@ -181,14 +189,14 @@ export default function MediaWorkspacePanel({ open }) {
           </label>
           <label className="voice-field"><span>配音引擎</span>
             <select value={ttsProvider} onChange={event => setTtsProvider(event.target.value)}>
-              <option value="piper">Piper 中文男性音色（本地）</option>
-              <option value="voicebox">VoiceBox（本地音色）</option>
-              <option value="dashscope">Qwen 云端语音</option>
+              {DUB_ENGINES.map(engine => (
+                <option key={engine.value} value={engine.value}>{engine.label}</option>
+              ))}
             </select>
           </label>
         </div>
         </fieldset>
-        <p className="studio-form-hint">选择引擎不代表已配置可用，识别、翻译与合成以实际运行结果为准。</p>
+        <p className="studio-form-hint">{dataBoundaryCopy(DUB_ENGINES.find(item => item.value === ttsProvider)?.boundary).label}。选择引擎不代表已配置可用，识别、翻译与合成以实际运行结果为准。</p>
         {!selectedVoiceId && <p className="studio-form-hint">暂无可用音色，请先到「声音库」确认音色，或到「克隆」创建。</p>}
         <button className="voice-primary-btn" type="submit" disabled={taskActive || !file || !selectedVoiceId}>
           {busy ? '准备任务…' : taskActive ? '配音进行中…' : '开始配音'}

@@ -5,6 +5,7 @@ import {
   fireRedAsrPlugin,
   hojoAsrPlugin,
 } from '../../../plugins/builtin/local-http-asr.mjs'
+import { createR2t2Plugin } from '../../../plugins/builtin/r2t2.mjs'
 import { createStreamingTranscriptionAdapter } from './audio-adapter.mjs'
 
 export const STT_CAPABILITIES = Object.freeze({
@@ -12,6 +13,7 @@ export const STT_CAPABILITIES = Object.freeze({
   'faster-whisper': { languages: ['多语言'], stream: false, longform: true },
   firered: { languages: ['zh', 'en'], stream: false, longform: true },
   hojo: { languages: ['zh', 'en'], stream: false },
+  r2t2: { languages: ['zh', 'en'], stream: true, stablePrefix: true },
 })
 
 // Streaming STT adapter contract: one recognizer per utterance.
@@ -138,9 +140,11 @@ const sttPluginHost = createPluginHost({
 sttPluginHost.register(createFasterWhisperPlugin())
 sttPluginHost.register(fireRedAsrPlugin)
 sttPluginHost.register(hojoAsrPlugin)
+sttPluginHost.register(createR2t2Plugin())
 void sttPluginHost.activate('qwaudio.stt.faster-whisper')
 void sttPluginHost.activate('qwaudio.stt.firered')
 void sttPluginHost.activate('qwaudio.stt.hojo')
+void sttPluginHost.activate('qwaudio.stt.r2t2')
 
 export function createRecognizer(cascadeConfig, handlers) {
   const factory = STT_PROVIDERS[cascadeConfig.stt.provider]
@@ -148,6 +152,15 @@ export function createRecognizer(cascadeConfig, handlers) {
     throw new Error(`不支持的级联 STT 供应商：${cascadeConfig.stt.provider}`)
   }
   return factory(cascadeConfig, handlers)
+}
+
+function isLoopbackSttUrl(raw) {
+  try {
+    const url = new URL(raw)
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+  } catch {
+    return false
+  }
 }
 
 export function createSttAudioAdapter(cascadeConfig) {
@@ -159,10 +172,22 @@ export function createSttAudioAdapter(cascadeConfig) {
     capabilities: STT_CAPABILITIES[key] || {},
     sampleRate: cascadeConfig.stt.sampleRate || 16000,
     create: handlers => factory(cascadeConfig, handlers),
-    check: async () => ({
-      status: key === 'dashscope' && !cascadeConfig.stt.apiKey ? 'missing' : 'unverified',
-      detail: key === 'dashscope' && !cascadeConfig.stt.apiKey ? '缺少 STT API Key' : '识别服务配置待运行时验证',
+    check: async () => {
+      if (key === 'dashscope' && !cascadeConfig.stt.apiKey) {
+        return { status: 'missing', detail: '缺少 STT API Key' }
+      }
+      if (key === 'r2t2' && !cascadeConfig.stt.url) {
+        return { status: 'missing', detail: '缺少 R2T2 WebSocket 地址' }
+      }
+      return { status: 'unverified', detail: '识别服务配置待运行时验证' }
+    },
+    provenance: () => ({
+      provider: key,
+      runtime: key === 'dashscope'
+        ? 'cloud'
+        : key === 'r2t2' && !isLoopbackSttUrl(cascadeConfig.stt.url)
+          ? 'remote'
+          : 'local-or-sidecar',
     }),
-    provenance: () => ({ provider: key, runtime: key === 'dashscope' ? 'cloud' : 'local-or-sidecar' }),
   })
 }

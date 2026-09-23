@@ -4,6 +4,7 @@ import { importContentDocument } from '../voice/reader/ingest/import-content.mjs
 import {
   decorateBookCatalog,
   exportBookAudio,
+  exportBookM4b,
   hashChapterText,
   loadChapterAudio,
   saveChapterAudio,
@@ -16,6 +17,13 @@ import {
 } from '../voice/reader/weread/speak.mjs'
 import { resolveCascadeConfig } from '../core/config.mjs'
 import { verifySupportToken, workspaceOwnerId } from '../conversation/workspace.mjs'
+import { config } from '../core/config.mjs'
+import { personasDir, resolveActivePersona } from '../conversation/persona.mjs'
+import {
+  listImportedPersons,
+  loadPersonBundle,
+  savePersonBundle,
+} from '../conversation/person-store.mjs'
 
 const MEMORY_WRITE_SCOPES = new Set(['profile', 'long_term', 'rules', 'user', 'memory'])
 const REMINDER_KINDS = new Set(['reminder', 'scheduled_task'])
@@ -57,6 +65,8 @@ export function registerCapabilityRoutes(app, {
   readerProgressStore = null,
   supportInboundToken = process.env.SUPPORT_INBOUND_TOKEN || '',
   memoryBasePath = '/api/memory',
+  personsDir = config.personsDir,
+  bundledPersonasDir = personasDir(),
 } = {}) {
   const weread = wereadClient || createWereadClient()
   const memoryRoute = suffix => `${memoryBasePath}${suffix}`
@@ -153,6 +163,55 @@ export function registerCapabilityRoutes(app, {
       res.json({ ok: true, removed })
     } catch (error) {
       res.status(503).json({ error: error.message })
+    }
+  })
+
+  app.get('/api/persons', (_req, res) => {
+    try {
+      res.json({ persons: listImportedPersons(personsDir) })
+    } catch (error) {
+      res.status(503).json({ error: error.message })
+    }
+  })
+
+  app.get('/api/persons/active', async (req, res) => {
+    try {
+      const active = resolveActivePersona()
+      const bundle = loadPersonBundle(active.id, {
+        personsDir,
+        bundledDir: bundledPersonasDir,
+      })
+      if (req.query.memory === '1' && memoryStore) {
+        const memories = await maybeAwait(memoryStore.list(getOwnerId(req), { scope: 'all', limit: 64 }))
+        bundle.memory = {
+          documents: (memories || [])
+            .filter(item => item?.scope && item?.content)
+            .map(item => ({ scope: item.scope, content: String(item.content) })),
+        }
+      }
+      res.json(bundle)
+    } catch (error) {
+      res.status(404).json({ error: error.message })
+    }
+  })
+
+  app.get('/api/persons/:id', (req, res) => {
+    try {
+      res.json(loadPersonBundle(req.params.id, {
+        personsDir,
+        bundledDir: bundledPersonasDir,
+      }))
+    } catch (error) {
+      res.status(404).json({ error: error.message })
+    }
+  })
+
+  app.post('/api/persons/import', (req, res) => {
+    try {
+      const saved = savePersonBundle(personsDir, req.body?.bundle || req.body)
+      res.status(201).json({ ok: true, person: saved.person })
+    } catch (error) {
+      res.status(400).json({ error: error.message })
     }
   })
 
@@ -464,7 +523,7 @@ export function registerCapabilityRoutes(app, {
     }
   })
 
-  app.post('/api/content/export', (req, res) => {
+  app.post('/api/content/export', async (req, res) => {
     try {
       const slug = String(req.body?.slug || req.body?.bookSlug || '').trim()
       const format = String(req.body?.format || 'zip').trim() || 'zip'
@@ -473,13 +532,15 @@ export function registerCapabilityRoutes(app, {
       const book = catalog.books?.find(item => item.slug === slug)
         || (slug === '_loose' ? { slug: '_loose', title: '未分章', chapters: catalog.loose || [] } : null)
       if (!book) return res.status(404).json({ error: '找不到这本书' })
-      const exported = exportBookAudio(book, contentStore.contentDir, { format })
+      const exported = format === 'm4b'
+        ? await exportBookM4b(book, contentStore.contentDir)
+        : exportBookAudio(book, contentStore.contentDir, { format })
       res.setHeader('Content-Type', exported.mime)
       res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(exported.filename)}`)
       res.setHeader('X-Export-Count', String(exported.count))
       res.send(exported.body)
     } catch (error) {
-      const status = /还没有已生成|找不到/.test(error.message) ? 400 : 503
+      const status = /还没有已生成|找不到|需要本机 ffmpeg/.test(error.message) ? 400 : 503
       res.status(status).json({ error: error.message })
     }
   })

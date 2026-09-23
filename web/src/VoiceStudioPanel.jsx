@@ -3,7 +3,7 @@ import PodcastPanel from './studio/PodcastPanel.jsx'
 import VoiceGallery from './VoiceGallery.jsx'
 import VoiceAvatar from './VoiceAvatar.jsx'
 import './clone-story.css'
-import { cloneModelLabel, cloneModelOptions, cloneProviderInfo, cloneProviderOptions, resolveCloneModel } from './clone-provider-labels.js'
+import { cloneModelLabel, cloneModelOptions, cloneProviderInfo, cloneProviderOptions, dataBoundaryCopy, resolveCloneModel } from './clone-provider-labels.js'
 import AudioOrb from './audio-ui/AudioOrb.jsx'
 import VoiceGlow from './audio-ui/VoiceGlow.jsx'
 import { cloneCallHint, cloneOrbState, CLONE_GUIDE_TIPS, CLONE_PAGE_SUMMARY, formatCloneTimer } from './clone-call.js'
@@ -673,6 +673,11 @@ function ClonePage({
             </div>
             {providerInfo.configured === false && (
               <small className="voice-field-hint"><Icon name="info" size={14} />到设置 → 账号与密钥申请开通后再提取。</small>
+            )}
+            {activeProvider?.leaves_device && (
+              <p className="voice-field-hint" role="status">
+                <Icon name="info" size={14} />{dataBoundaryCopy(activeProvider.data_boundary).label}。配音和朗读可改用本机 Piper / 系统语音。
+              </p>
             )}
             {activeProvider?.sample_transport === 'public_url_required' && (
               <p className="voice-field-hint" role="status">

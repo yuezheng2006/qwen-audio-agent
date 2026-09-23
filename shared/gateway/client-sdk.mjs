@@ -47,6 +47,21 @@ function decodeMessage(raw) {
   return JSON.parse(typeof value === 'string' ? value : value.toString())
 }
 
+function admissionStateFromEvent(event) {
+  const code = String(event?.error?.code || '')
+  if (code === 'client_occupied') return 'occupied'
+  if (code === 'client_replaced') return 'replaced'
+  if (code === 'client_revoked') return 'revoked'
+  return ''
+}
+
+function admissionStateFromClose(closeCode, reason) {
+  if (closeCode === GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE || reason === 'client_occupied') return 'occupied'
+  if (closeCode === GATEWAY_CLIENT_REVOKED_CLOSE_CODE || reason === 'client_revoked') return 'revoked'
+  if (closeCode === GATEWAY_CLIENT_REPLACED_CLOSE_CODE || reason === 'client_replaced') return 'replaced'
+  return ''
+}
+
 function connectionConfiguration(value = {}) {
   if (!value || typeof value !== 'object') return undefined
   return {
@@ -318,10 +333,13 @@ export class GatewayClient {
     })
     addSocketListener(socket, 'message', raw => {
       if (this.socket !== socket || this.stopped) return
+      let decoded
       let event
       try {
-        event = parseGatewayServerProtocolMessage(decodeMessage(raw))
+        decoded = decodeMessage(raw)
+        event = parseGatewayServerProtocolMessage(decoded)
       } catch {
+        if (admissionStateFromEvent(decoded)) this.#stopAdmission(admissionStateFromEvent(decoded))
         return
       }
       this.#receive(event)
@@ -341,21 +359,15 @@ export class GatewayClient {
       const closeCode = typeof eventOrCode === 'number'
         ? eventOrCode
         : Number(eventOrCode?.code)
-      if (
-        closeCode === GATEWAY_CLIENT_REPLACED_CLOSE_CODE
-        || closeCode === GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE
-        || closeCode === GATEWAY_CLIENT_REVOKED_CLOSE_CODE
-      ) {
+      const closeReason = typeof eventOrCode === 'object'
+        ? String(eventOrCode?.reason || '')
+        : ''
+      const admission = admissionStateFromClose(closeCode, closeReason)
+      if (admission) {
         // Retrying an occupied or superseded socket would either hammer the
         // active Client or make two instances evict each other forever.
         this.stopped = true
-        this.onStatus?.({
-          state: closeCode === GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE
-            ? 'occupied'
-            : closeCode === GATEWAY_CLIENT_REVOKED_CLOSE_CODE
-              ? 'revoked'
-              : 'replaced',
-        })
+        this.onStatus?.({ state: admission })
         return
       }
       this.onStatus?.({ state: 'disconnected' })
@@ -396,7 +408,25 @@ export class GatewayClient {
     this.#scheduleReconnect()
   }
 
+  #stopAdmission(state) {
+    if (this.stopped) return
+    this.stopped = true
+    this.#clearConnectionTimers()
+    const socket = this.socket
+    this.socket = null
+    this.ready = false
+    this.negotiatedCapabilities = []
+    this.#rejectPending(state, `Gateway ${state}`)
+    this.onStatus?.({ state })
+    try { socket?.close?.() } catch { /* Admission denial must not throw. */ }
+  }
+
   #receive(event) {
+    const admission = admissionStateFromEvent(event)
+    if (admission) {
+      this.#stopAdmission(admission)
+      return
+    }
     if (event.type === GatewayClientProtocolEvent.SESSION_READY) {
       clearTimeout(this.handshakeTimer)
       this.handshakeTimer = null

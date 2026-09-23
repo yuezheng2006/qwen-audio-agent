@@ -30,6 +30,7 @@ const REGISTERED_MODEL_CATALOG = [
   },
   { id: 'asr:dashscope', name: 'Qwen Audio ASR', model: 'qwen-audio-3.0-asr-flash-streaming', category: 'asr', integrated: true, serviceKey: 'DASHSCOPE_API_KEY', detail: '流式识别，向级联对话提供中间文本与最终转写。' },
   { id: 'asr:qwen-audio-3.1-next', name: 'Qwen Audio 3.1 ASR-Next', model: 'qwen-audio-3.1-asr-flash-filetrans', category: 'asr', integrated: false, serviceKey: 'DASHSCOPE_API_KEY', scenarios: ['longform'], realtime: '文件转写模型，不替换当前级联流式 ASR。', deployment: '云端能力已公布；接入前需确认正式 API 契约。', dialect: '支持多语言与方言，具体覆盖按正式模型文档核验。', limitation: '当前仅登记能力，尚未接入文件转写和音频问答适配器。', evidence: 'Qwen Audio 3.1 发布说明 · 2026-09-18', detail: '面向文件转写与音频理解，支持说话人、时间戳、声音事件和音频问答；当前级联流式协议不能直接替换为该模型。' },
+  { id: 'asr:r2t2', name: '有道 Confucius4-R2T2', model: 'netease-youdao/Confucius4-R2T2', category: 'asr', integrated: true, local: true, detail: '网易有道开源真流式 ASR：人还在说时持续出字，已提交文本只增不改，适合交给 Agent / 工具。' },
   { id: 'asr:whisper', name: 'faster-whisper', category: 'asr', integrated: true, local: true, detail: '通过本地 HTTP 服务识别，具体 Whisper 模型由服务配置。' },
   { id: 'asr:firered', name: 'FireRedASR', model: 'FireRedASR2-AED', category: 'asr', integrated: true, local: true, detail: '面向中文、方言和英文识别，已接入本地服务适配器。' },
   { id: 'asr:hojo', name: 'Hojo-ASR-Multi-V1', model: 'HojoAI/Hojo-ASR-Multi-V1', category: 'asr', integrated: true, local: true, detail: '多语言识别；此前调研重点关注方言、噪声与中英混说场景。' },

@@ -19,5 +19,8 @@
 | [liuzhao1225/YouDub-webui](https://github.com/liuzhao1225/YouDub-webui) | [YouDub](./youdub-webui-reference.zh.md) | 媒体任务阶段、失败恢复、输出意图先行 | 整套 Python 媒体栈、独立账号体系 |
 | [k2-fsa/OmniVoice](https://github.com/k2-fsa/OmniVoice) | [OmniVoice](./omnivoice-reference.zh.md) | 克隆与声音设计共用 Voice Profile | 当作默认实时 TTS |
 | [debpalash/VoiceStudio](https://github.com/debpalash/VoiceStudio) | [分析](./voicestudio-analysis.zh.md) | 声音生产工作流、本地优先叙事 | 把聆界改成 VoiceStudio |
+| [wquguru/dasheng](https://github.com/wquguru/dasheng) | [大声读](./dasheng-reference.zh.md) | 真流式 ASR 的 stable prefix、封闭判决与本机算术分工、mock 按 160ms 预埋错误 | 跟读课产品壳、把默认 STT 换成 R2T2、把文本匹配当发音分 |
 
 2026-09-15 新增 Mural 与 Sketchpad Live，并定为两类落地原型。记忆备份、关页与空闲释放数字人、诚实边界文案已补进参考 Web 客户端；剩余缺口见 [落地场景](../architecture/landing-scenarios.zh.md)。
+
+2026-09-21 新增大声读（dasheng）：R2T2 听、Jev 判、本机算漏读多读。它是跟读打分参考，不是第三类落地原型；聆界仍不是语言 App。

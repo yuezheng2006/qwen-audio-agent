@@ -9,6 +9,8 @@ import {
   concatChapterWavs,
   decorateBookCatalog,
   exportBookAudio,
+  exportBookM4b,
+  buildAudiobookFfmetadata,
   hashChapterText,
   loadChapterAudio,
   saveChapterAudio,
@@ -64,6 +66,48 @@ test('zipStore is readable by python zipfile', () => {
     const zipPath = join(dir, 't.zip')
     writeFileSync(zipPath, zipStore([{ name: 'a.txt', data: Buffer.from('hello zip') }]))
     execFileSync('python3', ['-c', 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); assert z.read("a.txt")==b"hello zip"', zipPath])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('m4b export writes chapter metadata and calls ffmpeg', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qwaudio-m4b-'))
+  const calls = []
+  try {
+    const first = tone(24000, 2400)
+    const second = tone(24000, 4800)
+    saveChapterAudio(dir, 'c1', first, { text: '一' })
+    saveChapterAudio(dir, 'c2', second, { text: '二' })
+    const book = {
+      slug: 'night',
+      title: '夜话',
+      chapters: [{ id: 'c1', title: '开端' }, { id: 'c2', title: '结尾' }],
+    }
+    const meta = buildAudiobookFfmetadata(book, [
+      { title: '开端', wav: first },
+      { title: '结尾', wav: second },
+    ], { joinPauseMs: 280 })
+    assert.match(meta, /;FFMETADATA1/)
+    assert.match(meta, /title=夜话/)
+    assert.match(meta, /title=开端/)
+    assert.match(meta, /title=结尾/)
+    assert.match(meta, /START=0/)
+    const exported = await exportBookM4b(book, dir, {
+      ffmpegPath: 'ffmpeg',
+      runCommand: async (command, args) => {
+        calls.push({ command, args })
+        writeFileSync(args.at(-1), Buffer.from('m4b-bytes'))
+      },
+    })
+    assert.equal(exported.filename, 'night.m4b')
+    assert.equal(exported.mime, 'audio/mp4')
+    assert.equal(exported.body.toString(), 'm4b-bytes')
+    assert.equal(exported.count, 2)
+    assert.equal(calls[0].command, 'ffmpeg')
+    assert.ok(calls[0].args.includes('-f'))
+    assert.ok(calls[0].args.includes('ipod'))
+    assert.match(calls[0].args.at(-1), /\.m4b$/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

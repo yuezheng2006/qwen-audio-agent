@@ -7,6 +7,12 @@ const SERVICES = {
   listenhub: { label: 'ListenHub', key: 'LISTENHUB_API_KEY', description: '播客生成，或导入说话人 ID。' },
 }
 
+export function dataBoundaryCopy(boundary) {
+  if (boundary === 'local') return { label: '音频留在本机', tone: 'ok' }
+  if (boundary === 'local-first') return { label: '优先本机，必要时才离机', tone: 'neutral' }
+  return { label: '录音会离开本机', tone: 'warn' }
+}
+
 export function cloneProviderInfo(id, services) {
   const info = SERVICES[id] || { label: '其他服务', description: '查看该服务返回的能力说明。' }
   const configured = services && Object.hasOwn(services, info.key) ? services[info.key] === true : null

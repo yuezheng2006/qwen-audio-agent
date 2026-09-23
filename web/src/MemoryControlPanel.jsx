@@ -15,6 +15,8 @@ import {
 } from './memory-control.js'
 import './memory-control.css'
 import { Icon } from './ui/icons.jsx'
+import { apiUrl } from './app-paths.js'
+import { PERSON_BUNDLE_KIND, parsePersonBundle } from '../../shared/person-bundle.mjs'
 
 export default function MemoryControlPanel({
   active = true,
@@ -90,12 +92,50 @@ export default function MemoryControlPanel({
     }
   }
 
+  async function exportPerson() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(apiUrl('persons/active?memory=1'), { cache: 'no-store' })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || '无法导出人物包。')
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `lingora-person-${payload.person?.id || 'active'}.json`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (reason) {
+      setError(reason.message || '无法导出人物包。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function importBackup(file) {
     if (!file) return
     setBusy(true)
     setError('')
     try {
-      const backup = parseMemoryBackup(await file.text())
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+      if (parsed?.kind === PERSON_BUNDLE_KIND) {
+        const bundle = parsePersonBundle(parsed)
+        if (!window.confirm('导入人物包会写入本机人物目录，不含密钥。继续？')) return
+        const response = await fetch(apiUrl('persons/import'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bundle),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(payload.error || '无法导入人物包。')
+        setError('')
+        return
+      }
+      const backup = parseMemoryBackup(parsed)
       if (!window.confirm('导入会替换对应类型的记忆，不会写入密钥。继续？')) return
       const changes = memoryImportChanges(documents, backup)
       if (!changes.length) {
@@ -107,7 +147,7 @@ export default function MemoryControlPanel({
       setEditingId('')
     } catch (reason) {
       if (reason?.stale) setRefresh(value => value + 1)
-      setError(reason.message || '无法导入记忆。')
+      setError(reason.message || '无法导入记忆或人物包。')
     } finally {
       setBusy(false)
       if (fileInput.current) fileInput.current.value = ''
@@ -117,7 +157,7 @@ export default function MemoryControlPanel({
   return (
     <div className={`memory-control${compact ? ' memory-control-compact' : ''}`}>
       {!compact && (
-        <p>改动立即生效。导出不含密钥。</p>
+        <p>改动立即生效。导出不含密钥。人物包可带走人设、风格特征和记忆。</p>
       )}
       <div className="memory-control-toolbar">
         <b>{compact ? '已保存的记忆' : '条目'}</b>
@@ -128,8 +168,11 @@ export default function MemoryControlPanel({
           <button type="button" onClick={exportBackup} disabled={loading || busy}>
             <Icon name="download" size={14} /> 导出记忆
           </button>
+          <button type="button" onClick={exportPerson} disabled={loading || busy}>
+            <Icon name="download" size={14} /> 导出人物包
+          </button>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={loading || busy}>
-            <Icon name="upload" size={14} /> 导入记忆
+            <Icon name="upload" size={14} /> 导入
           </button>
           <input
             ref={fileInput}

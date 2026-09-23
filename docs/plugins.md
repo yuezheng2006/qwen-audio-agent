@@ -60,6 +60,16 @@ They use `FIRERED_TTS_URL` / `BREEZE_TTS_URL` and a provider-neutral
 `POST /v1/tts` contract, keeping Python/MLX model processes outside the
 Gateway and preserving the cross-platform plugin boundary.
 
+`qwaudio.stt.r2t2` is a true-streaming sidecar, not an utterance POST.
+Enable it with `CASCADE_STT_PROVIDER=r2t2` and a WebSocket URL
+(`R2T2_ASR_URL` defaults to `ws://127.0.0.1:8272/asr_stream_api_v1`).
+The Gateway streams 16 kHz PCM16 in 160 ms frames, concatenates
+append-only prefixes, and does not send DashScope keys to R2T2.
+Self-hosting needs NVIDIA + vLLM from
+[netease-youdao/Confucius4-R2T2](https://github.com/netease-youdao/Confucius4-R2T2);
+it does not run on Mac. Weights are on ModelScope as well as Hugging Face.
+This is not the default cascade STT.
+
 The repository includes a minimal local service:
 
 ```bash

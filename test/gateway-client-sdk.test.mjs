@@ -726,6 +726,41 @@ test('reference Client reports an occupied lease without retrying', async () => 
   assert.equal(statuses.at(-1), 'occupied')
 })
 
+test('reference Client treats an occupied error payload as admission denial even without a 4002 close', async () => {
+  const sockets = []
+  const statuses = []
+  const client = new GatewayClient({
+    url: 'ws://gateway.test/api/realtime',
+    createSocket: () => {
+      const socket = new FakeSocket()
+      sockets.push(socket)
+      return socket
+    },
+    clientInstanceId: 'sdk-occupied-error-test',
+    reconnectMinMs: 50,
+    reconnectMaxMs: 50,
+    onStatus: status => statuses.push(status.state),
+  }).start()
+  const socket = sockets[0]
+  socket.open()
+  socket.receive({
+    type: 'error',
+    message: 'Gateway 已由另一个 Client 使用',
+    error: {
+      code: 'client_occupied',
+      message: 'Gateway already has an active Client connection',
+    },
+  })
+  socket.readyState = 3
+  socket.emit('close', { code: 1008, reason: 'client_occupied' })
+
+  await new Promise(resolve => setTimeout(resolve, 70))
+
+  assert.equal(sockets.length, 1)
+  assert.equal(statuses.at(-1), 'occupied')
+  assert.ok(!statuses.includes('disconnected'))
+})
+
 test('reference Client reports credential revocation without retrying', async () => {
   const sockets = []
   const statuses = []

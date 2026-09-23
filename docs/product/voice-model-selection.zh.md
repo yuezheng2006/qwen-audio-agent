@@ -1,13 +1,13 @@
 # 聆界语音模型选型手册
 
-更新时间：2026-09-10。目录依据：官方模型卡 / README、当前项目适配器和用户提供的候选清单。官方性能数据尚未在这台 Mac 复现，目录收录不等于安装或验收完成。
+更新时间：2026-09-21。目录依据：官方模型卡 / README、当前项目适配器和用户提供的候选清单。官方性能数据尚未在这台 Mac 复现，目录收录不等于安装或验收完成。
 
 ## 先按场景选择
 
 | 场景 | 优先评估 | 当前限制 |
 | --- | --- | --- |
 | 原生实时语音对话 | 已接入的 Qwen Realtime；豆包作为对照候选 | 不能把端到端语音直接拆作独立 ASR / TTS；全双工未实测 |
-| 可替换部件的实时级联 | Qwen 流式 ASR → Qwen Flash → Qwen / MiniMax / Fish 云端 TTS | 已有对应接口，不代表已测延迟；需要用户的服务配置 |
+| 可替换部件的实时级联 | Qwen 流式 ASR 或有道 R2T2 → Qwen Flash → Qwen / MiniMax / Fish 云端 TTS | 已有对应接口，不代表已测延迟；需要用户的服务配置 |
 | 方言 / 噪声 / 混说识别 | Qwen3-ASR、FireRedASR2、Hojo；轻量粤语识别看 Audio8-ASR | 当前 FireRed / Hojo / faster-whisper 适配为句末转写；方言识别与方言合成分开 |
 | 语音助手 / ASR 前的降噪 | ZipEnhancer 16k、FRCRN 16k；48k 实时近场看 DFSMN ANS | 降噪是 ASR 前处理候选，不是新 ASR；未接入客户端；过强降噪可能伤音色克隆样本 |
 | 实时通话 / 扬声器回声 | JAEC 16k（可解释 TDE+LP）；存量对照 DFSMN AEC 16k | macOS 对话路径默认仍走 CoreAudio AEC；JAEC 需远端参考、仅线性回声、无 NLP；未接入 |
@@ -40,6 +40,7 @@
 9. 阿里通义实验室 2026-09 补齐「降噪 / 回声 / 抢话分离」前端组合：新发 FLASepformer 与 JAEC 16k，连同既有 ZipEnhancer、DFSMN ANS 48k、FRCRN、MossFormer2、DFSMN AEC 共 7 个 ModelScope 模型。降噪 ≠ 回声消除 ≠ 说话人分离；场景组合见上表，不能把七件套当成已接入的聆界前端。
 10. FLASepformer 权重为 CC BY-NC 4.0（非商用）；JAEC / ZipEnhancer / FRCRN / MossFormer2 / DFSMN ANS 模型卡为 Apache 2.0。JAEC 仅 TDE+线性 LP，不含非线性残余抑制；原生库支持 macOS Arm64、Linux x86-64、Windows x86-64，不含 Linux Arm64 / Android / iOS。
 11. FLA-SepReformer-B（Libri2Mix-100）与 FLA-TFLocoformer-M（Libri2Mix-360）是不同检查点；`damo/` 与 `iic/` 在 ModelScope 上为同族别名，选型时按实际下载 ID 记录。当前 pipeline 整段加载，不是流式分离。
+12. 网易有道 Confucius4-R2T2（2026-09-16 开源）是基于 Qwen3-ASR 的真流式识别：160ms 出字、已提交文本只增不改。已接入独立级联 STT adapter，不替换默认百炼 ASR。自部署绑 NVIDIA + vLLM，Mac 不能跑；权重同时在 ModelScope。代码 Apache-2.0，权重走网易模型许可。
 
 ## 尚未解决的材料
 
@@ -76,6 +77,19 @@
 - 方言：具体模型支持的方言清单待核验
 - 限制：网络、端点检测与噪声都会影响对话延迟。
 - 证据：已核对当前项目适配器；本机性能未实测
+
+### 有道 Confucius4-R2T2
+
+- 类别：语音识别；项目已有适配。
+- 特点：真流式 ASR。人还在说话时持续出字，已经提交的文字只增不改，适合交给后面的 Agent / 工具，而不是只给人看字幕。
+- 适合评估：实时交互、级联组合、本地 / 国内可部署 sidecar。
+- 实时性：项目已接入 WebSocket 真流式识别：160ms 出字，onPartial 只推已提交前缀，不把可变后缀交给 Agent
+- 部署：本机 NVIDIA / vLLM sidecar，或国内可部署的有道服务；权重走 ModelScope / Hugging Face。Mac 不能跑该模型，Gateway 只连 WebSocket
+- 方言：官方优化中英，并保留法德意日韩葡俄西阿等跨语种流式能力；不是方言专用模型
+- 限制：不替换默认 DashScope STT。自部署绑 CUDA + vLLM；语言不要默认 zhen，否则可能整句才出字。代码 Apache-2.0，权重走网易模型许可，商用须单独看。热词 / 上下文 prompt 给 Agent 路由有用，跟读校对路径不要塞原文。
+- 许可：代码 Apache-2.0；权重 NetEase Model Use License。
+- 证据：官方 GitHub / Hugging Face / ModelScope 已核对 · 2026-09-21；本机未实测识别质量
+- 来源：[资料页面](https://github.com/netease-youdao/Confucius4-R2T2)
 
 ### faster-whisper
 

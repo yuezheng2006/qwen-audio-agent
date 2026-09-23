@@ -45,59 +45,84 @@ export const LIVE_TRANSLATE_ENGINES = Object.freeze([
 
 const ENGINES_BY_ID = new Map(LIVE_TRANSLATE_ENGINES.map(item => [item.id, item]))
 
+const JOURNEY_PHRASES = Object.freeze({
+  悟空: 'Wukong',
+  孙悟空: 'Sun Wukong',
+  八戒: 'Pigsy',
+  沙僧: 'Sandy',
+  唐僧: 'Tripitaka',
+  齐天大圣: 'Great Sage Equal to Heaven',
+  西游记: 'Journey to the West',
+})
+
+const QWEN_LIVE_TRANSLATE_CASES = 'https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.8-LiveTranslate/cases'
+
 export const LIVE_TRANSLATE_SCENARIOS = Object.freeze([
   Object.freeze({
+    id: 'speakers',
+    label: '说话人归属',
+    caption: '多人交替发言时，每句话标出是谁在说，译文尽量保留原声。',
+    engine: 'qwen3.8',
+    mode: 'one-way',
+    listen: 'always',
+    output: 'voice',
+    sourceLanguage: 'zh-CN',
+    targetLanguage: 'en',
+    clone: 'always',
+    phrases: JOURNEY_PHRASES,
+    demoTitle: '说话人归属与音色克隆',
+    demoVideo: `${QWEN_LIVE_TRANSLATE_CASES}/demo_speaker_clone_v3.mp4`,
+  }),
+  Object.freeze({
     id: 'bilingual',
-    label: '双语同步输出',
-    demoTitle: '双语同步输出',
-    demoVideo: '/assets/live-translate/demo_long_context_v3.mp4',
+    label: '双语同屏',
+    caption: '原文和译文成对出现，边听边核对。',
     engine: 'qwen3.8',
     mode: 'one-way',
     listen: 'always',
     output: 'voice',
     sourceLanguage: 'en',
     targetLanguage: 'zh-CN',
-    clone: false,
-    phrases: [],
-  }),
-  Object.freeze({
-    id: 'speakers',
-    label: '说话人归属与音色克隆',
-    demoTitle: '说话人归属与音色克隆',
-    demoVideo: '/assets/live-translate/demo_speaker_clone_v3.mp4',
-    engine: 'qwen3.8',
-    mode: 'conversation',
-    listen: 'tap',
-    output: 'voice',
-    sourceLanguage: 'en',
-    targetLanguage: 'zh-CN',
-    clone: true,
-    phrases: [],
+    clone: '',
+    phrases: Object.freeze({}),
+    demoTitle: '双语同步输出',
+    demoVideo: `${QWEN_LIVE_TRANSLATE_CASES}/demo_long_context_v3.mp4`,
   }),
   Object.freeze({
     id: 'context',
-    label: '上下文与视觉消歧',
-    demoTitle: '上下文与视觉消歧',
-    demoVideo: '/assets/live-translate/demo_visual_disambiguation_v3.mp4',
+    label: '术语消歧',
+    caption: '用人名和术语热词，把同音词按前文译准。',
     engine: 'qwen3.8',
     mode: 'one-way',
     listen: 'always',
     output: 'voice',
-    sourceLanguage: 'en',
-    targetLanguage: 'zh-CN',
-    clone: false,
-    phrases: [],
+    sourceLanguage: 'zh-CN',
+    targetLanguage: 'en',
+    clone: '',
+    phrases: JOURNEY_PHRASES,
+    demoTitle: '上下文与视觉消歧',
+    demoVideo: `${QWEN_LIVE_TRANSLATE_CASES}/demo_visual_disambiguation_v3.mp4`,
   }),
 ])
 
 const SCENARIOS_BY_ID = new Map(LIVE_TRANSLATE_SCENARIOS.map(item => [item.id, item]))
 
+export function resolveLiveTranslateEngine(id) {
+  return ENGINES_BY_ID.get(String(id || '').trim()) || ENGINES_BY_ID.get('cascade')
+}
+
 export function resolveLiveTranslateScenario(id) {
   return SCENARIOS_BY_ID.get(String(id || '').trim()) || SCENARIOS_BY_ID.get('bilingual')
 }
 
-export function resolveLiveTranslateEngine(id) {
-  return ENGINES_BY_ID.get(String(id || '').trim()) || ENGINES_BY_ID.get('cascade')
+export function speakerCaption(speaker) {
+  const raw = String(speaker || '').trim()
+  if (!raw) return ''
+  if (/^(spk_|speaker[-_]?)/i.test(raw) || /^\d+$/.test(raw)) {
+    const n = Number((raw.match(/\d+/) || ['0'])[0])
+    return `说话人 ${n + 1}`
+  }
+  return raw
 }
 
 export function isNativeLiveTranslateEngine(id) {
@@ -313,12 +338,4 @@ export function sourceLanguages() {
 
 export function targetLanguages() {
   return LIVE_TRANSLATE_LANGUAGES.filter(item => item.kind === 'both')
-}
-
-export function speakerCaption(speaker) {
-  const value = String(speaker || '').trim()
-  if (!value) return ''
-  if (/^spk[_-]?0$/i.test(value)) return '说话人 1'
-  if (/^spk[_-]?1$/i.test(value)) return '说话人 2'
-  return value
 }

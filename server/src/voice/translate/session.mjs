@@ -11,6 +11,7 @@ import {
   isNativeLiveTranslateEngine,
   joinSpeech,
   resolveLiveTranslateEngine,
+  resolveLiveTranslateScenario,
   resolvePacing,
   targetLanguages,
 } from '../../../../shared/live-translate.mjs'
@@ -56,6 +57,9 @@ export class LiveTranslateSession {
       listen: 'always',
       voice: '',
       engine: 'cascade',
+      scenario: 'bilingual',
+      clone: '',
+      phrases: {},
       side: 'source',
     }
     this.knobs = resolvePacing(
@@ -124,6 +128,20 @@ export class LiveTranslateSession {
     next.side = next.side === 'target' ? 'target' : 'source'
     next.voice = clean(next.voice)
     next.engine = resolveLiveTranslateEngine(next.engine).id
+    const preset = resolveLiveTranslateScenario(next.scenario)
+    next.scenario = preset.id
+    next.clone = ['once', 'always', 'never'].includes(next.clone) ? next.clone : preset.clone
+    const incoming = next.phrases && typeof next.phrases === 'object' && !Array.isArray(next.phrases)
+      ? next.phrases
+      : null
+    const source = incoming && Object.keys(incoming).length ? incoming : preset.phrases
+    const phrases = {}
+    for (const [key, val] of Object.entries(source || {})) {
+      const from = String(key || '').trim()
+      const to = String(val || '').trim()
+      if (from && to) phrases[from] = to
+    }
+    next.phrases = phrases
     this.session = next
     this.knobs = resolvePacing(
       next.pacing,

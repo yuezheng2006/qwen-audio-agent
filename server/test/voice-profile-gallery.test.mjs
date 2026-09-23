@@ -177,6 +177,8 @@ test('service patch list tag_counts and capabilities', () => {
     const dash = caps.providers.find(item => item.id === 'dashscope')
     const fish = caps.providers.find(item => item.id === 'fish')
     assert.equal(dash.can_preview, true)
+    assert.equal(dash.data_boundary, 'remote-explicit')
+    assert.equal(dash.leaves_device, true)
     assert.ok(dash.quality_tips.length >= 1)
     assert.equal(dash.sample_hints.min_sec, 3)
     assert.equal(fish.can_preview, false)

@@ -91,7 +91,9 @@ export function resolveAssistantProfile(agentContext = {}) {
     if (agentContext.personaId || agentContext.voiceId || agentContext.voiceLabel
       || config.cascade?.tts?.voiceLabel) {
       const persona = resolveActivePersona(agentContext)
-      return [...loadPersonaBody(persona.id)].slice(0, MAX_ASSISTANT_CHARS).join('')
+      return [...loadPersonaBody(persona.id, {
+        extraDirs: [config.personsDir],
+      })].slice(0, MAX_ASSISTANT_CHARS).join('')
     }
     return loadAssistantProfile()
   }

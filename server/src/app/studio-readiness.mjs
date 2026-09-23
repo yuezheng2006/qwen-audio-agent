@@ -16,7 +16,7 @@ export function speechReadiness(config = {}) {
   const tts = config.cascade?.tts || {}
   let asr
   if (stt.provider === 'dashscope') asr = item('asr', '当前语音识别', stt.apiKey && stt.model ? 'configured' : 'missing', stt.apiKey && stt.model ? '云端识别参数已配置；未发送音频，尚未验证账号和模型。' : '云端识别缺少密钥或模型配置。', { provider: stt.provider, location: 'cloud' })
-  else if (['faster-whisper', 'firered', 'hojo'].includes(stt.provider)) {
+  else if (['faster-whisper', 'firered', 'hojo', 'r2t2'].includes(stt.provider)) {
     const location = endpointLocation(stt.url)
     asr = item('asr', '当前语音识别', location ? 'configured' : 'missing', location ? '识别服务地址已配置；未连接服务、加载模型或下载权重。' : '识别服务地址缺失或无效。', { provider: stt.provider, location: location || 'unknown' })
   } else asr = item('asr', '当前语音识别', 'unverified', '当前识别适配器未纳入此检查，不能据此判断可用。', { provider: stt.provider || 'none', location: 'unknown' })

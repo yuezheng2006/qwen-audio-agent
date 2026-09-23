@@ -4,4 +4,4 @@ Maintainer-facing design records kept in the repository for historical context. 
 
 - [Frontend agent capability plan](https://github.com/QwenAudio/qwen-audio-agent/blob/main/docs/frontend-agent-roadmap.md) (Chinese) — historical record of the 2026-08 design discussions; current behavior is documented in [Architecture Deep Dive](../architecture/deep-dive.md).
 - [`docs/roadmap/`](https://github.com/QwenAudio/qwen-audio-agent/tree/main/docs/roadmap) — protocol rollout plans (Gateway Client Protocol, frontend chatbot runtime, Gateway remote access and Mobile Client).
-- [Reference projects](../research/reference-projects.md) — external implementations used as contrast (includes Mural and Sketchpad Live, added 2026-09-15).
+- [Reference projects](../research/reference-projects.md) — external implementations used as contrast (includes Mural and Sketchpad Live, added 2026-09-15, and dasheng / ReadAloud, added 2026-09-21).

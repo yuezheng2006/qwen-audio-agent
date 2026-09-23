@@ -56,6 +56,15 @@ export function activate({ registerTool, plugin }) {
 `FIRERED_TTS_URL` / `BREEZE_TTS_URL` 的统一 `POST /v1/tts` 合同；模型进程
 留在 Gateway 外部，保持跨平台插件边界。
 
+`qwaudio.stt.r2t2` 是真流式 sidecar，不是句末 POST。配置
+`CASCADE_STT_PROVIDER=r2t2`，WebSocket 默认
+`R2T2_ASR_URL=ws://127.0.0.1:8272/asr_stream_api_v1`。Gateway 按 160ms
+推送 16 kHz PCM16，只把已提交、只增不改的前缀交给级联；不会把百炼密钥
+传给 R2T2。自部署需要 NVIDIA + vLLM，见
+[netease-youdao/Confucius4-R2T2](https://github.com/netease-youdao/Confucius4-R2T2)；
+Mac 跑不了该模型。权重在 ModelScope 与 Hugging Face 均可取。这不是默认
+级联 STT。
+
 仓库提供了最小本地服务入口：
 
 ```bash

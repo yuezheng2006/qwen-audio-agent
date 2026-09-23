@@ -63,6 +63,20 @@ test('OmniVoice is listed as a local multilingual cloning candidate without prom
 })
 
 
+test('R2T2 is a true-streaming Agent input option without becoming the default engine', () => {
+  const r2t2 = SPEECH_MODEL_CATALOG.find(model => model.id === 'asr:r2t2')
+  assert(r2t2)
+  assert.equal(r2t2.integrated, true)
+  assert.equal(r2t2.local, true)
+  assert.equal(r2t2.model, 'netease-youdao/Confucius4-R2T2')
+  assert(r2t2.scenarios.includes('realtime'))
+  assert.match(r2t2.realtime, /已提交前缀/)
+  assert.match(r2t2.deployment, /vLLM/)
+  assert.match(r2t2.limitation, /不替换默认/)
+  assert(selectModels(SPEECH_MODEL_CATALOG, { scenario: 'realtime' }).some(model => model.id === 'asr:r2t2'))
+  assert(!selectModels(SPEECH_MODEL_CATALOG, { scenario: 'dialect-asr' }).some(model => model.id === 'asr:r2t2'))
+})
+
 test('unified audio models keep one identity across ASR and TTS filters', () => {
   const asr = selectModels(SPEECH_MODEL_CATALOG, { category: 'asr', query: 'GPA-v1.5' })
   const tts = selectModels(SPEECH_MODEL_CATALOG, { category: 'tts', query: 'GPA-v1.5' })

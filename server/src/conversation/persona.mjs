@@ -103,14 +103,16 @@ function stripSkillFrontmatter(text) {
  */
 export function loadPersonaBody(personaId, {
   dir = personasDir(),
+  extraDirs = [],
 } = {}) {
   const id = String(personaId || 'fengge').trim().toLowerCase() || 'fengge'
   if (!/^[a-z0-9_-]+$/.test(id)) throw new Error('invalid persona id')
-  const candidates = [
-    resolve(dir, id, 'VOICE.md'),
-    resolve(dir, id, 'SKILL.md'),
-    resolve(dir, `${id}.md`),
-  ]
+  const roots = [dir, ...extraDirs.filter(Boolean)]
+  const candidates = roots.flatMap(root => [
+    resolve(root, id, 'VOICE.md'),
+    resolve(root, id, 'SKILL.md'),
+    resolve(root, `${id}.md`),
+  ])
   if (id === 'generic') candidates.push(resolve(dir, 'generic.md'))
   candidates.push(resolve(dir, 'fengge.md'))
 

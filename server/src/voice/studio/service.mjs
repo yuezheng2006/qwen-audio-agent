@@ -395,6 +395,9 @@ export function createVoiceStudioService({
           can_import_id: Boolean(caps.canImportId),
           can_preview: canPreview,
           needs_public_url: Boolean(caps.needsPublicUrl),
+          data_boundary: caps.dataBoundary || (caps.needsPublicUrl ? 'remote-explicit' : 'local'),
+          leaves_device: (caps.dataBoundary || (caps.needsPublicUrl ? 'remote-explicit' : 'local')) !== 'local',
+          runtime: caps.runtime || 'remote',
           sample_hints: sampleHintsToSnake(caps.sampleHints || {}),
           quality_tips: qualityTipsFor(id),
           sample_transport: caps.needsPublicUrl

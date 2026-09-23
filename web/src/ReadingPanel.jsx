@@ -328,9 +328,11 @@ export default function ReadingPanel({
         throw new Error(payload.error || `导出失败（${response.status}）`)
       }
       const blob = await response.blob()
-      const filename = format === 'wav' || format === 'book'
-        ? `${selected.title || '有声读物'}.wav`
-        : `${selected.title || '有声读物'}.zip`
+      const filename = format === 'm4b'
+        ? `${selected.title || '有声读物'}.m4b`
+        : format === 'wav' || format === 'book'
+          ? `${selected.title || '有声读物'}.wav`
+          : `${selected.title || '有声读物'}.zip`
       triggerBlobDownload(blob, filename)
     } catch (err) {
       setError(err.message)
@@ -388,7 +390,7 @@ export default function ReadingPanel({
 
   const importFile = async (file) => {
     if (!file) return
-    if (!/\.(md|markdown|txt|pdf|docx)$/i.test(file.name)) { setError('请选择 Markdown、TXT、PDF 或 DOCX 文件。'); return }
+    if (!/\.(md|markdown|txt|pdf|docx|epub)$/i.test(file.name)) { setError('请选择 Markdown、TXT、PDF、DOCX 或 EPUB 文件。'); return }
     if (!file.size || file.size > 5 * 1024 * 1024) { setError('请选择非空且不超过 5 MB 的文件。'); return }
     const isText = /\.(md|markdown|txt)$/i.test(file.name)
     if (isText) {
@@ -467,7 +469,7 @@ export default function ReadingPanel({
             {!selected && !shelves.length && (
               <div className="empty-memories reading-empty">
                 <h3>书架还是空的</h3>
-                <p>导入 Markdown、TXT、PDF 或 DOCX。系统按章节拆开，长文会分句合成，生成后可逐章或整书导出。</p>
+                <p>导入 Markdown、TXT、PDF、DOCX 或 EPUB。系统按章节拆开，长文会分句合成，生成后可逐章、ZIP、整书 WAV 或 M4B 导出。</p>
                 <Button variant="primary" onClick={() => setTab('import')}>导入第一本书</Button>
               </div>
             )}
@@ -503,7 +505,8 @@ export default function ReadingPanel({
                     )}
                     <button className="ghost" type="button" disabled={busy || !remaining} onClick={generateRemaining}>生成剩余章节</button>
                     <button className="ghost" type="button" disabled={busy || !generated} onClick={() => exportBook('zip')}>导出已生成音频</button>
-                    <button className="ghost" type="button" disabled={busy || !generated || remaining > 0} onClick={() => exportBook('wav')}>下载整书音频</button>
+                    <button className="ghost" type="button" disabled={busy || !generated || remaining > 0} onClick={() => exportBook('wav')}>下载整书 WAV</button>
+                    <button className="ghost" type="button" disabled={busy || !generated || remaining > 0} onClick={() => exportBook('m4b')}>下载 M4B 有声书</button>
                     <button className="ghost" type="button" onClick={() => { stopAudio(); setSelected(null) }}>返回</button>
                   </div>
                 </div>
@@ -641,10 +644,10 @@ export default function ReadingPanel({
               </button>
             </div></details>
             <label className="voice-field">
-              <span>本地文件（md / txt / pdf / docx，最大 5 MB）</span>
+              <span>本地文件（md / txt / pdf / docx / epub，最大 5 MB）</span>
               <input
                 aria-label="导入书籍文件"
-                accept=".md,.markdown,.txt,.pdf,.docx"
+                accept=".md,.markdown,.txt,.pdf,.docx,.epub"
                 type="file"
                 disabled={busy}
                 onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; importFile(file).catch(err => setError(err.message)) }}

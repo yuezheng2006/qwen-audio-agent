@@ -64,7 +64,7 @@ Content-Type: application/json
 | MinerU 出 Markdown | 自研 OCR / 版面 |
 | 分章写盘 + CATALOG | 改 realtime-gateway |
 | 可选 knowledge 镜像 | 把整本塞进 LLM 上下文 |
-| txt/md 直通 | 强依赖 epub（可先转 PDF/DOCX） |
+| txt/md/epub 直通 | 扫描件/复杂版面走 MinerU |
 
 标签与 Plus/Flash 仍走现有 TTS 插件；播长篇默认 Flash，情绪标签少用。
 

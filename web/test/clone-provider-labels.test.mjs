@@ -5,6 +5,7 @@ import {
   cloneModelOptions,
   cloneProviderInfo,
   cloneProviderOptions,
+  dataBoundaryCopy,
   resolveCloneModel,
 } from '../src/clone-provider-labels.js'
 
@@ -54,4 +55,10 @@ test('clone models are short selectable options per service', () => {
   const custom = cloneModelOptions('dashscope', 'custom-tts')
   assert.equal(custom.at(-1).value, 'custom-tts')
   assert.equal(resolveCloneModel('dashscope', 'custom-tts'), 'custom-tts')
+})
+
+test('data boundary copy is explicit about audio leaving the device', () => {
+  assert.equal(dataBoundaryCopy('local').label, '音频留在本机')
+  assert.equal(dataBoundaryCopy('remote-explicit').label, '录音会离开本机')
+  assert.equal(dataBoundaryCopy('remote-explicit').tone, 'warn')
 })

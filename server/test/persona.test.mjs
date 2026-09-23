@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   applyPersonaBlock,
   celebDisplayNameFromLabel,
@@ -121,4 +124,16 @@ test('Nuwa persona VOICE/SKILL exist for curated gallery names', () => {
   }
   // 周迅 removed — no persona binding
   assert.equal(resolvePersonaId({ voiceLabel: '周迅·访谈·降噪' }), 'generic')
+})
+
+test('imported person voice slice is preferred over bundled personas', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qwaudio-person-'))
+  try {
+    mkdirSync(join(dir, 'custom-host'), { recursive: true })
+    writeFileSync(join(dir, 'custom-host', 'VOICE.md'), '# 自定义东道主\n\n用第一人称说话。\n')
+    const body = loadPersonaBody('custom-host', { extraDirs: [dir] })
+    assert.match(body, /自定义东道主/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -5,10 +5,16 @@ export const DEFAULT_SAMPLE_HINTS = Object.freeze({
 })
 
 export function normalizeCapabilities(capabilities = {}) {
+  const needsPublicUrl = Boolean(capabilities.needsPublicUrl)
+  const dataBoundary = ['local', 'local-first', 'remote-explicit'].includes(capabilities.dataBoundary)
+    ? capabilities.dataBoundary
+    : (needsPublicUrl ? 'remote-explicit' : 'local')
   return {
     canEnroll: Boolean(capabilities.canEnroll),
     canImportId: Boolean(capabilities.canImportId),
-    needsPublicUrl: Boolean(capabilities.needsPublicUrl),
+    needsPublicUrl,
+    dataBoundary,
+    runtime: String(capabilities.runtime || (dataBoundary === 'local' ? 'local' : 'remote')),
     sampleHints: {
       ...DEFAULT_SAMPLE_HINTS,
       ...(capabilities.sampleHints || {}),

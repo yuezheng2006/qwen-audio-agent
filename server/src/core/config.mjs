@@ -232,9 +232,39 @@ export function resolveCascadeTtsConfig(env = process.env, sharedKey = '') {
 
 export const DEFAULT_CASCADE_DASHSCOPE_WS_URL =
   'wss://dashscope.aliyuncs.com/api-ws/v1/inference'
+export const DEFAULT_R2T2_ASR_URL = 'ws://127.0.0.1:8272/asr_stream_api_v1'
 
 export function resolveCascadeDashScopeWsUrl(env = process.env) {
   return env.CASCADE_DASHSCOPE_WS_URL || DEFAULT_CASCADE_DASHSCOPE_WS_URL
+}
+
+function resolveCascadeStt(env, sharedKey) {
+  const provider = (env.CASCADE_STT_PROVIDER || 'dashscope').toLowerCase()
+  const sidecar = {
+    firered: { model: 'FireRedASR2-AED', url: env.FIRERED_ASR_URL || '' },
+    hojo: { model: 'HojoAI/Hojo-ASR-Multi-V1', url: env.HOJO_ASR_URL || '' },
+    r2t2: {
+      model: 'netease-youdao/Confucius4-R2T2',
+      url: env.R2T2_ASR_URL || DEFAULT_R2T2_ASR_URL,
+    },
+  }[provider] || { model: 'qwen-audio-3.0-asr-flash-streaming', url: '' }
+  return {
+    provider,
+    // DashScope inference duplex ASR。官方实时推荐 qwen-audio-3.0-asr-flash-streaming；
+    // fun-asr-realtime 仍可用但部分快照将下线；qwen3-asr-flash(-realtime) 非此协议。
+    // R2T2 是国内可自托管的真流式 sidecar，不替换默认 DashScope。
+    model: env.CASCADE_STT_MODEL || sidecar.model,
+    apiKey: provider === 'r2t2'
+      ? (env.R2T2_SECRET_KEY || env.CASCADE_STT_API_KEY || '')
+      : (env.CASCADE_STT_API_KEY || sharedKey),
+    url: env.CASCADE_STT_URL || sidecar.url,
+    sampleRate: numberSetting(env.CASCADE_STT_SAMPLE_RATE, 16000, {
+      min: 8000,
+      max: 48000,
+    }),
+    language: env.CASCADE_STT_LANGUAGE || (provider === 'r2t2' ? 'Chinese' : ''),
+    context: env.CASCADE_STT_CONTEXT || env.R2T2_CONTEXT || '',
+  }
 }
 
 export function resolveCascadeConfig(env = process.env) {
@@ -243,30 +273,7 @@ export function resolveCascadeConfig(env = process.env) {
     host: '127.0.0.1',
     port: numberSetting(env.CASCADE_PORT, 0, { min: 0, max: 65535 }),
     dashscopeWsUrl: resolveCascadeDashScopeWsUrl(env),
-    stt: {
-      provider: (env.CASCADE_STT_PROVIDER || 'dashscope').toLowerCase(),
-      // DashScope inference duplex ASR。官方实时推荐 qwen-audio-3.0-asr-flash-streaming；
-      // fun-asr-realtime 仍可用但部分快照将下线；qwen3-asr-flash(-realtime) 非此协议。
-      model: env.CASCADE_STT_MODEL
-        || (String(env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'firered'
-          ? 'FireRedASR2-AED'
-          : String(env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'hojo'
-            ? 'HojoAI/Hojo-ASR-Multi-V1'
-            : 'qwen-audio-3.0-asr-flash-streaming'),
-      apiKey: env.CASCADE_STT_API_KEY || sharedKey,
-      // Local STT plugins, such as faster-whisper, expose a simple utterance
-      // endpoint instead of requiring their runtime inside the Gateway.
-      url: env.CASCADE_STT_URL
-        || (String(env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'firered'
-          ? env.FIRERED_ASR_URL || ''
-          : String(env.CASCADE_STT_PROVIDER || '').toLowerCase() === 'hojo'
-            ? env.HOJO_ASR_URL || ''
-            : ''),
-      sampleRate: numberSetting(env.CASCADE_STT_SAMPLE_RATE, 16000, {
-        min: 8000,
-        max: 48000,
-      }),
-    },
+    stt: resolveCascadeStt(env, sharedKey),
     llm: {
       baseUrl: (
         env.CASCADE_LLM_BASE_URL
@@ -381,6 +388,7 @@ export const config = {
   googleLiveVoice: realtimeConnections['google-live'].voice,
   voiceStudioEnabled: String(process.env.QWEN_AUDIO_VOICE_STUDIO || 'on').toLowerCase() !== 'off',
   voiceProfileDir: resolve(runtimeEnvironment.configDirectory, 'voice-profiles'),
+  personsDir: resolve(runtimeEnvironment.configDirectory, 'persons'),
   voicePresetDir: resolve(root, 'config/voice-presets'),
   doubaoApiKey: realtimeConnections['doubao-seeduplex'].credential,
   doubaoSeeduplexRealtimeUrl: realtimeConnections['doubao-seeduplex'].endpoint,
