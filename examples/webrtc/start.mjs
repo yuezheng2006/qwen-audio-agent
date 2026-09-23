@@ -9,7 +9,7 @@ export function demoEnvironment(environment, args = []) {
     QWEN_AUDIO_REALTIME_PROVIDER: 'dashscope',
     QWEN_AUDIO_REALTIME_MODEL: args.includes('--omni')
       ? 'qwen3.5-omni-plus-realtime'
-      : 'qwen-audio-3.0-realtime-plus',
+      : 'qwen-audio-3.1-realtime-plus',
   }
 }
 

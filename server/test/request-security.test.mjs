@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { isAllowedOrigin } from '../src/core/request-security.mjs'
 
-test('literal null origin does not throw on loopback', () => {
+test('rejects a literal null origin on loopback', () => {
   assert.equal(isAllowedOrigin({
     headers: { host: '127.0.0.1:3101', origin: 'null' },
-  }), true)
+  }), false)
 })
 
 test('allows loopback same-origin and non-browser requests', () => {

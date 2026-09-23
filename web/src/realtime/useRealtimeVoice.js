@@ -11,6 +11,7 @@ import {
 import { clientInputCapabilities } from '../../../shared/client-input-capabilities.mjs'
 import {
   createGatewayProtocolEventId,
+  GatewayClientCapability,
   GatewayClientProtocolEvent,
 } from '../../../shared/gateway-client-protocol.mjs'
 import { GatewayClient } from '../../../shared/gateway-client-sdk.mjs'
@@ -245,6 +246,8 @@ export default function useRealtimeVoice({
   clientType = 'web',
   clientLabel = 'WebUI',
   clientStates = [],
+  clientTools = [],
+  clientPresence,
   realtimeProvider = '',
   connectExtras = {},
   onEvent,
@@ -313,6 +316,9 @@ export default function useRealtimeVoice({
     (Array.isArray(clientStates) ? clientStates : [])
       .filter(state => typeof state === 'string' && state),
   )].sort().join(',')
+  const clientToolsSignature = JSON.stringify(clientTools)
+  const clientPresenceRef = useRef(clientPresence)
+  clientPresenceRef.current = clientPresence
   const enabledRef = useRef(enabled)
   const inputReadyRef = useRef(false)
   const outputMutedRef = useRef(outputMuted)
@@ -386,6 +392,18 @@ export default function useRealtimeVoice({
       return false
     }
   }, [])
+
+  const sendImageFrame = useCallback((image, occurredAt = Date.now()) => (
+    sendSocketEvent({
+      type: GatewayClientProtocolEvent.INPUT_IMAGE_APPEND,
+      media_type: 'image/jpeg',
+      occurred_at: occurredAt,
+      image,
+    })
+  ), [sendSocketEvent])
+  const clearImageBuffer = useCallback(() => (
+    sendSocketEvent({ type: GatewayClientProtocolEvent.INPUT_IMAGE_CLEAR })
+  ), [sendSocketEvent])
 
   const flushPendingManualInputs = useCallback(() => {
     const pending = pendingManualInputsRef.current
@@ -790,6 +808,8 @@ export default function useRealtimeVoice({
       clientLabel,
       clientInstanceId: clientInstanceId.current,
       capabilities: [...new Set([...gatewayClientCapabilities({ clientType }), ...JSON.parse(additionalCapabilitiesSignature)])],
+      tools: JSON.parse(clientToolsSignature),
+      presence: clientPresenceRef.current,
       takeover: takeoverRequested.current,
       locale: navigator.language,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -816,6 +836,8 @@ export default function useRealtimeVoice({
           clientStates: clientStatesSignature
             ? clientStatesSignature.split(',')
             : [],
+          tools: JSON.parse(clientToolsSignature),
+          ...(clientPresenceRef.current ? { clientPresence: clientPresenceRef.current } : {}),
           clientInstanceId: clientInstanceId.current,
           // Empty means "keep the server default front end".
           ...(realtimeProvider ? { provider: realtimeProvider } : {}),
@@ -827,6 +849,7 @@ export default function useRealtimeVoice({
       onStatus: status => {
         if (!currentConnection()) return
         if (status.state === 'connected') {
+          setImageBufferAvailable(client.supports?.(GatewayClientCapability.INPUT_IMAGE_BUFFER) === true)
           setConnectionBlocked('')
           takeoverRequested.current = false
           setError('')
@@ -886,6 +909,7 @@ export default function useRealtimeVoice({
     updateAvatar,
     clientLabel,
     clientStatesSignature,
+    clientToolsSignature,
     clientType,
     connect,
     consumeMutedAudio,
@@ -1213,5 +1237,8 @@ export default function useRealtimeVoice({
     cancelTask,
     respondPermission,
     conversationHistory,
+    imageBufferAvailable,
+    sendImageFrame,
+    clearImageBuffer,
   }
 }

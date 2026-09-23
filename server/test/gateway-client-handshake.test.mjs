@@ -2,13 +2,21 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import WebSocket from 'ws'
-import { GatewayClient } from '../../shared/gateway-client-sdk.mjs'
 import {
   GatewayClientCapability,
+  GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE,
   GATEWAY_CLIENT_REPLACED_CLOSE_CODE,
   GatewayClientProtocolEvent,
   createGatewaySessionHello,
-} from '../../shared/gateway-client-protocol.mjs'
+} from '../../shared/protocol/gateway-client-protocol.mjs'
+import {
+  GATEWAY_WEBSOCKET_PROTOCOL,
+  gatewayWebSocketProtocols,
+} from '../../shared/gateway/websocket-auth.mjs'
+import {
+  GatewayAccessManager,
+  parseGatewayAccessKeys,
+} from '../src/access/gateway-access.mjs'
 import {
   ClientEventDefinitionRegistry,
   GatewayEventRouter,
@@ -42,47 +50,12 @@ function gatewayHarness(overrides = {}) {
   return { server, gateway }
 }
 
-test('support websocket checks token before joining and isolates the owner', async t => {
-  const owners = []
-  const { server, gateway } = gatewayHarness({
-    supportInboundToken: 'test-support-token',
-    memoryService: { list: owner => { owners.push(owner); return [] } },
-  })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  t.after(async () => {
-    await gateway.close()
-    await new Promise(resolve => server.close(resolve))
-  })
-  for (const query of ['&workspace=support', '&workspace=unknown', '&workspace=support&token=wrong']) {
-    await assert.rejects(connect(server, { type: 'connect' }, query), /401/)
-  }
-  assert.deepEqual(owners, [])
-  const client = await connect(server, {
-    type: 'connect', workspace: 'support', clientType: 'web',
-    inputEnabled: false, outputEnabled: false, textOnly: false,
-  }, '&workspace=support&token=test-support-token')
-  await waitUntil(() => owners.length > 0)
-  assert.ok(owners.every(owner => owner === 'support::owner-protocol-test'))
-  client.socket.close()
-})
-
-test('a personal websocket cannot advertise a support workspace after upgrade', async t => {
-  const { server, gateway } = gatewayHarness()
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  t.after(async () => {
-    await gateway.close()
-    await new Promise(resolve => server.close(resolve))
-  })
-  const client = await connect(server, { type: 'connect', workspace: 'support' })
-  const code = await new Promise(resolve => client.socket.once('close', resolve))
-  assert.equal(code, 1008)
-})
-
-async function connect(server, firstMessage, query = '') {
+async function connect(server, firstMessage, { headers, protocols } = {}) {
   const { port } = server.address()
-  const socket = new WebSocket(
-    `ws://127.0.0.1:${port}/api/realtime?sessionId=protocol-test${query}`,
-  )
+  const url = `ws://127.0.0.1:${port}/api/realtime?sessionId=protocol-test`
+  const socket = protocols?.length
+    ? new WebSocket(url, protocols, { headers })
+    : new WebSocket(url, { headers })
   const received = []
   socket.on('message', raw => received.push(JSON.parse(raw.toString())))
   await new Promise((resolve, reject) => {
@@ -344,15 +317,125 @@ test('5.x connect and 7.0 session.hello share one Gateway business path', async 
   modern.socket.close()
 })
 
+test('routes negotiated live visual frames through the provider-neutral Gateway path', async t => {
+  const images = []
+  const deliveries = []
+  let clearedImages = 0
+  const visualProvider = {
+    key: 'visual-test',
+    label: 'Visual Test',
+    inputSampleRate: 16_000,
+    capabilities: {},
+    classifyError: () => 'other',
+    modelProfile: () => ({
+      transportCapabilities: { imageBufferInput: true },
+    }),
+  }
+  const realtimeProviderRegistry = {
+    resolve: () => visualProvider,
+  }
+  const realtimeFrontendFactory = () => {
+    const frontend = {
+      provider: visualProvider,
+      capabilities: visualProvider.capabilities,
+      ready: false,
+      connect: async () => { frontend.ready = true },
+      close: () => { frontend.ready = false },
+      appendAudio: () => {},
+      appendImage: image => images.push(image),
+      injectDelivery: async (text, origin, context, options) => {
+        deliveries.push({ text, origin, context, options })
+        return { completed: true }
+      },
+      clearPendingImage: () => { clearedImages += 1 },
+      cancel: () => {},
+      updateAgentContext: () => {},
+    }
+    return frontend
+  }
+  const { server, gateway } = gatewayHarness({
+    defaultRealtimeProvider: visualProvider.key,
+    clientEventRouter: new GatewayEventRouter(),
+    realtimeProviderRegistry,
+    realtimeFrontendFactory,
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    await gateway.close()
+    await new Promise(resolve => server.close(resolve))
+  })
+
+  const client = await connect(server, createGatewaySessionHello({
+    eventId: 'evt-visual-hello',
+    clientType: 'web',
+    clientInstanceId: 'web-visual-test',
+    capabilities: [
+      GatewayClientCapability.INPUT_AUDIO,
+      GatewayClientCapability.INPUT_IMAGE_BUFFER,
+      GatewayClientCapability.CLIENT_EVENTS,
+    ],
+    connection: {
+      provider: visualProvider.key,
+      voice_enabled: true,
+      input_enabled: true,
+      output_enabled: true,
+      text_only: false,
+    },
+  }))
+  const ready = await waitFor(client.received, event => event.type === 'session.ready')
+  assert.deepEqual(ready.capabilities, [
+    GatewayClientCapability.INPUT_AUDIO,
+    GatewayClientCapability.INPUT_IMAGE_BUFFER,
+    GatewayClientCapability.CLIENT_EVENTS,
+  ])
+  await waitFor(client.received, event => event.type === 'voice.ready')
+
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64')
+  client.socket.send(JSON.stringify({
+    type: GatewayClientProtocolEvent.INPUT_IMAGE_APPEND,
+    event_id: 'evt-visual-frame',
+    media_type: 'image/jpeg',
+    occurred_at: Date.now(),
+    image: jpeg,
+  }))
+  await waitUntil(() => images.length === 1)
+  assert.deepEqual(images, [jpeg])
+  client.socket.send(JSON.stringify({
+    type: GatewayClientProtocolEvent.INPUT_IMAGE_CLEAR,
+    event_id: 'evt-visual-clear',
+  }))
+  await waitUntil(() => clearedImages === 1)
+  assert.equal(deliveries.length, 0, 'image append/clear is independent of environment state')
+  for (const state of ['active', 'inactive']) {
+    const eventId = `visual-environment-${state}`
+    client.socket.send(JSON.stringify({
+      type: GatewayClientProtocolEvent.CLIENT_EVENT_PUBLISH,
+      event_id: eventId,
+      name: 'media.visual_input.changed',
+      text: state === 'active' ? '已开启实时视觉输入' : '已停止实时视觉输入',
+      delivery_hint: 'context',
+    }))
+    const result = await waitFor(client.received, event => event.request_event_id === eventId)
+    assert.equal(result.type, GatewayClientProtocolEvent.CLIENT_EVENT_PUBLISH_RESULT)
+    assert.equal(result.accepted, true)
+  }
+  await waitUntil(() => deliveries.length === 2)
+  assert.ok(deliveries.every(delivery => delivery.options.route === 'context'))
+  assert.ok(deliveries.every(delivery => delivery.origin === 'client-event'))
+  assert.match(deliveries[1].text, /已停止实时视觉输入/)
+  assert.equal(images.length, 1, 'state events cannot capture or send an image')
+  assert.equal(clearedImages, 1, 'state events do not mutate the image buffer')
+  client.socket.close()
+})
+
 test('routes negotiated GCP2 commands and Client Events with correlated results', async t => {
   const commands = []
   const routed = []
   const registry = new ClientEventDefinitionRegistry()
-  const definition = registry.get('desktop.presence.sleep_requested')
-  registry.definitions.set(definition.name, Object.freeze({
-    ...definition,
+  registry.register({ name: 'desktop.presence.sleep_requested',
+    schema: { safeParse: data => ({ success: true, data }) },
     handle: event => routed.push(event),
-  }))
+  })
   const { server, gateway } = gatewayHarness({
     clientEventRouter: new GatewayEventRouter({ registry }),
     clientCommandRuntime: {
@@ -547,7 +630,7 @@ test('commits sleep only after the negotiated Client Action completes', async t 
   modern.socket.close()
 })
 
-test('client inactivity enters sleep without asking the model to call a tool', async t => {
+test('client presence reports sleep without another environment operation', async t => {
   const { server, gateway } = gatewayHarness({
     clientEventRouter: new GatewayEventRouter(),
   })
@@ -563,7 +646,7 @@ test('client inactivity enters sleep without asking the model to call a tool', a
     clientInstanceId: 'desktop-auto-sleep-test',
     capabilities: [
       GatewayClientCapability.CLIENT_EVENTS,
-      GatewayClientCapability.CLIENT_ACTION_ENTER_SLEEP,
+      GatewayClientCapability.CLIENT_PRESENCE,
     ],
   }))
   await waitFor(modern.received, event => event.type === 'session.ready')
@@ -571,8 +654,7 @@ test('client inactivity enters sleep without asking the model to call a tool', a
   modern.socket.send(JSON.stringify({
     type: GatewayClientProtocolEvent.CLIENT_EVENT_PUBLISH,
     event_id: 'evt-client-inactivity',
-    name: 'desktop.presence.sleep_requested',
-    data: { idle_ms: 60_000 },
+    text: '客户端已因空闲进入休眠。',
   }))
   const published = await waitFor(
     modern.received,
@@ -580,17 +662,10 @@ test('client inactivity enters sleep without asking the model to call a tool', a
   )
   assert.equal(published.accepted, true)
 
-  const action = await waitFor(
-    modern.received,
-    event => event.type === GatewayClientProtocolEvent.CLIENT_ACTION_REQUEST,
-  )
-  assert.equal(action.name, 'desktop.presence.enter_sleep')
+  assert.equal(modern.received.some(event => event.type === 'client.action.request'), false)
   modern.socket.send(JSON.stringify({
-    type: GatewayClientProtocolEvent.CLIENT_ACTION_RESULT,
-    event_id: 'evt-auto-sleep-result',
-    request_event_id: action.event_id,
-    status: 'completed',
-    output: { state: 'hidden' },
+    type: GatewayClientProtocolEvent.CLIENT_PRESENCE_UPDATE,
+    event_id: 'evt-presence', state: 'sleeping',
   }))
   await waitFor(modern.received, event => (
     event.type === 'voice.sleep' && event.state === 'sleeping'
@@ -654,12 +729,14 @@ test('allows only one active Gateway Client connection', async t => {
     clientInstanceId: 'second-client',
     capabilities: [GatewayClientCapability.INPUT_TEXT],
   }))
+  const secondClosed = new Promise(resolve => second.socket.once('close', code => resolve(code)))
   const occupied = await waitFor(
     second.received,
     event => event.error?.code === 'client_occupied',
   )
   assert.equal(occupied.type, 'error')
   await waitUntil(() => second.socket.readyState === WebSocket.CLOSED)
+  assert.equal(await secondClosed, GATEWAY_CLIENT_OCCUPIED_CLOSE_CODE)
   assert.equal(first.socket.readyState, WebSocket.OPEN)
   first.socket.close()
 })
@@ -695,39 +772,149 @@ test('replaces a stale socket after the same logical Client reconnects', async t
   second.socket.close()
 })
 
-test('native-origin SDK client waits when occupied and connects after the previous client releases', async t => {
+test('allows an explicit same-owner takeover and fences the replaced Client', async t => {
   const { server, gateway } = gatewayHarness()
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const first = await connect(server, createGatewaySessionHello({
-    clientInstanceId: 'existing-web-client', capabilities: [GatewayClientCapability.INPUT_TEXT],
-  }))
-  await waitFor(first.received, event => event.type === 'session.ready')
-  const statuses = []
-  let attempts = 0
-  const native = new GatewayClient({
-    url: `ws://127.0.0.1:${server.address().port}/api/realtime?sessionId=native-occupied-test`,
-    createSocket: url => { attempts += 1; return new WebSocket(url, { origin: 'tauri://localhost' }) },
-    clientInstanceId: 'native-test-client',
-    capabilities: [GatewayClientCapability.INPUT_TEXT],
-    configure: () => ({ type: 'connect', voiceEnabled: false, inputEnabled: false, outputEnabled: false, textOnly: false }),
-    reconnectMinMs: 50, reconnectMaxMs: 50,
-    onStatus: status => statuses.push(status),
-  })
   t.after(async () => {
-    native.stop()
-    first.socket.close()
     await gateway.close()
     await new Promise(resolve => server.close(resolve))
   })
-  native.start()
-  await waitUntil(() => statuses.some(status => status.state === 'occupied'))
-  await new Promise(resolve => setTimeout(resolve, 100))
-  assert.equal(attempts, 1, 'admission denial must not create reconnect storms')
-  assert.equal(first.socket.readyState, WebSocket.OPEN, 'native does not steal the current client')
+  const first = await connect(server, createGatewaySessionHello({
+    eventId: 'evt-desktop-hello',
+    clientInstanceId: 'desktop-client',
+    capabilities: [GatewayClientCapability.INPUT_TEXT],
+  }))
+  const firstReady = await waitFor(first.received, event => event.type === 'session.ready')
+  assert.equal(firstReady.connection.lease_generation, 1)
+  assert.equal(firstReady.connection.replaced, false)
+  const firstClosed = new Promise(resolve => first.socket.once('close', code => resolve(code)))
+
+  const phone = await connect(server, createGatewaySessionHello({
+    eventId: 'evt-phone-hello',
+    clientInstanceId: 'phone-client',
+    capabilities: [
+      GatewayClientCapability.INPUT_TEXT,
+      GatewayClientCapability.SESSION_TAKEOVER,
+    ],
+    takeover: true,
+  }))
+  const phoneReady = await waitFor(phone.received, event => event.type === 'session.ready')
+  assert.equal(phoneReady.connection.lease_generation, 2)
+  assert.equal(phoneReady.connection.replaced, true)
+  assert.equal(await firstClosed, GATEWAY_CLIENT_REPLACED_CLOSE_CODE)
+  assert.equal(phone.socket.readyState, WebSocket.OPEN)
+  phone.socket.close()
+})
+
+test('keeps active Client leases independent across authenticated owners', async t => {
+  const { server, gateway } = gatewayHarness({
+    identityManager: {
+      resolveUpgrade: request => ({
+        ownerId: String(request.headers['x-test-owner'] || ''),
+      }),
+    },
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    await gateway.close()
+    await new Promise(resolve => server.close(resolve))
+  })
+  const first = await connect(server, createGatewaySessionHello({
+    clientInstanceId: 'first-client',
+    capabilities: [GatewayClientCapability.INPUT_TEXT],
+  }), { headers: { 'x-test-owner': 'user_one' } })
+  const second = await connect(server, createGatewaySessionHello({
+    clientInstanceId: 'second-client',
+    capabilities: [GatewayClientCapability.INPUT_TEXT],
+  }), { headers: { 'x-test-owner': 'user_two' } })
+  await waitFor(first.received, event => event.type === 'session.ready')
+  await waitFor(second.received, event => event.type === 'session.ready')
+  assert.equal(first.socket.readyState, WebSocket.OPEN)
+  assert.equal(second.socket.readyState, WebSocket.OPEN)
+  assert.equal(gateway.status().activeClients, 2)
   first.socket.close()
-  await waitUntil(() => gateway.status().connected === 0)
-  native.start()
-  await waitUntil(() => statuses.some(status => status.state === 'ready'))
-  assert.equal(attempts, 2)
-  assert.equal(native.ready, true)
+  second.socket.close()
+})
+
+test('rejects opaque and malformed origins before a WebSocket enters GCP', async t => {
+  const { server, gateway } = gatewayHarness()
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    await gateway.close()
+    await new Promise(resolve => server.close(resolve))
+  })
+  const { port } = server.address()
+  for (const Origin of ['null', '', 'not-an-origin', 'data:text/plain,test', 'file:///tmp/test']) {
+    const rejected = new WebSocket(`ws://127.0.0.1:${port}/api/realtime`, { headers: { Origin } })
+    const status = await new Promise((resolve, reject) => {
+      rejected.once('unexpected-response', (_request, response) => {
+        resolve(response.statusCode)
+        response.destroy()
+      })
+      rejected.once('error', reject)
+      rejected.once('open', () => {
+        rejected.close()
+        reject(new Error('Invalid Origin was accepted'))
+      })
+    })
+    assert.equal(status, 403)
+  }
+  // Bad upgrade requests must not crash or poison later valid connections.
+  const accepted = await connect(server, createGatewaySessionHello({
+    clientInstanceId: 'after-rejected-origins',
+    capabilities: [GatewayClientCapability.INPUT_TEXT],
+  }))
+  await waitFor(accepted.received, event => event.type === 'session.ready')
+  accepted.socket.close()
+})
+
+test('requires access authentication before a remote WebSocket can enter GCP', async t => {
+  const access = new GatewayAccessManager({
+    identityManager: new IdentityManager({
+      secret: ACCESS_SECRET,
+      mode: 'personal',
+      personalOwnerId: 'user_personal',
+    }),
+    secret: ACCESS_SECRET,
+    configuredKeys: parseGatewayAccessKeys({
+      accessToken: REMOTE_ACCESS_TOKEN,
+      personalOwnerId: 'user_personal',
+    }),
+  })
+  const { server, gateway } = gatewayHarness({ identityManager: access })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    await gateway.close()
+    await new Promise(resolve => server.close(resolve))
+  })
+  const { port } = server.address()
+  const rejected = new WebSocket(
+    `ws://127.0.0.1:${port}/api/realtime?sessionId=remote-access-test`,
+    { headers: { Host: 'gateway.example.test' } },
+  )
+  const rejectedStatus = await new Promise((resolve, reject) => {
+    rejected.once('unexpected-response', (_request, response) => {
+      resolve(response.statusCode)
+      response.destroy()
+    })
+    rejected.once('error', error => {
+      if (/Unexpected server response: (401|403)/.test(error.message)) {
+        resolve(Number(error.message.match(/(401|403)/)[1]))
+      }
+      else reject(error)
+    })
+  })
+  assert.ok([401, 403].includes(rejectedStatus))
+
+  const accepted = await connect(server, createGatewaySessionHello({
+    clientInstanceId: 'remote-phone',
+    capabilities: [GatewayClientCapability.INPUT_TEXT],
+  }), {
+    headers: { Host: 'gateway.example.test' },
+    protocols: gatewayWebSocketProtocols(REMOTE_ACCESS_TOKEN),
+  })
+  await waitFor(accepted.received, event => event.type === 'session.ready')
+  assert.equal(accepted.socket.readyState, WebSocket.OPEN)
+  assert.equal(accepted.socket.protocol, GATEWAY_WEBSOCKET_PROTOCOL)
+  accepted.socket.close()
 })

@@ -56,6 +56,12 @@ const translations = {
   '本次允许': 'Allow once',
   '本会话始终允许': 'Always allow in this session',
   '拒绝': 'Deny',
+  '允许此任务': 'Allow task',
+  '始终允许': 'Always allow',
+  '权限决定': 'Permission decision',
+  '允许此任务及后续操作，任务结束后失效': 'Allow this task and its subsequent operations until it ends',
+  '本会话后续权限请求自动允许': 'Automatically allow later permission requests in this session',
+  '拒绝当前操作': 'Deny this operation',
   '你': 'You',
   '已打断': 'Interrupted',
   '来源': 'Sources',
@@ -67,6 +73,17 @@ const translations = {
   'Web 传输：{modes}': 'Web transport: {modes}',
   '模型信息不可用': 'Model information unavailable',
   '模型能力信息不可用': 'Model capability information unavailable',
+  '视频通话': 'Video call',
+  '开启视频': 'Enable video',
+  '关闭视频': 'Disable video',
+  '开启摄像头': 'Enable camera',
+  '关闭摄像头': 'Disable camera',
+  '摄像头已关闭': 'Camera off',
+  '正在开启摄像头': 'Starting camera',
+  '相机预览': 'Camera preview',
+  '相机连接已断开': 'Camera disconnected',
+  '无法打开相机': 'Could not open the camera',
+  '当前浏览器无法使用相机': 'Camera access is unavailable in this browser',
   '能力摘要不可用': 'Capability summary unavailable',
   '当前语音栈': 'Current voice stack',
   '正在播报，点击静音': 'Speaking. Click to mute',
@@ -273,6 +290,12 @@ export function setRuntimeLanguage(language = '') {
   }
 }
 
+export function syncDocumentLanguage() {
+  if (typeof document === 'undefined') return
+  const language = currentLanguage()
+  if (language) document.documentElement.lang = isChinese(language) ? 'zh-CN' : 'en'
+}
+
 function currentLanguage() {
   if (runtimeLanguage) return runtimeLanguage
   try {
@@ -281,13 +304,16 @@ function currentLanguage() {
   } catch {
     // Ignore malformed or unavailable locations.
   }
+  const browserLanguage = globalThis.navigator?.languages?.[0]
+    || globalThis.navigator?.language
+  if (browserLanguage) return browserLanguage
   try {
     const stored = globalThis.localStorage?.getItem('qwen-audio-lang')
     if (stored) return stored
   } catch {
-    // localStorage can throw in privacy modes; fall through to navigator
+    // localStorage can throw in privacy modes; fall through to the default
   }
-  return globalThis.navigator?.language || 'zh-CN'
+  return 'zh-CN'
 }
 
 function isChinese(language) {

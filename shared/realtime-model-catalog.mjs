@@ -1,9 +1,13 @@
-export const DEFAULT_DASHSCOPE_REALTIME_MODEL = 'qwen-audio-3.0-realtime-plus'
+export const DEFAULT_DASHSCOPE_REALTIME_MODEL = 'qwen-audio-3.1-realtime-plus'
 export const DEFAULT_DASHSCOPE_REALTIME_VOICE = 'longanqian'
 export const DEFAULT_GPT_LIVE_REALTIME_MODEL = 'gpt-realtime-2.1'
 export const DEFAULT_GOOGLE_LIVE_REALTIME_MODEL = 'gemini-3.8-live'
+export const DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_MODEL = '1.2.6.1'
+export const DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_VOICE = 'zh_female_vv_jupiter_bigtts'
 
 export const DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL = 'qwen-audio-3.0-realtime-flash'
+export const DASHSCOPE_AUDIO_30_PLUS_REALTIME_MODEL = 'qwen-audio-3.0-realtime-plus'
+export const DASHSCOPE_OMNI_38_FLASH_REALTIME_MODEL = 'qwen3.8-omni-flash-realtime'
 export const DASHSCOPE_OMNI_FLASH_REALTIME_MODEL = 'qwen3.5-omni-flash-realtime'
 export const DASHSCOPE_OMNI_PLUS_REALTIME_MODEL = 'qwen3.5-omni-plus-realtime'
 export const DEFAULT_STEPFUN_REALTIME_MODEL = 'stepaudio-3-realtime-preview'
@@ -47,6 +51,17 @@ const UNKNOWN_SESSION_DEFAULTS = Object.freeze({
 
 export const DASHSCOPE_REALTIME_MODEL_PROFILES = Object.freeze([
   Object.freeze({
+    id: DASHSCOPE_OMNI_38_FLASH_REALTIME_MODEL,
+    label: 'Qwen3.8 Omni Flash Realtime',
+    family: 'omni',
+    sessionDefaults: Object.freeze({
+      voice: 'Tina',
+      turnDetection: OMNI_SESSION_DEFAULTS.turnDetection,
+    }),
+    modelCapabilities: OMNI_MODEL_CAPABILITIES,
+    transportCapabilities: OMNI_TRANSPORT_CAPABILITIES,
+  }),
+  Object.freeze({
     id: DASHSCOPE_OMNI_FLASH_REALTIME_MODEL,
     label: 'Qwen3.5 Omni Flash Realtime',
     family: 'omni',
@@ -64,6 +79,14 @@ export const DASHSCOPE_REALTIME_MODEL_PROFILES = Object.freeze([
   }),
   Object.freeze({
     id: DEFAULT_DASHSCOPE_REALTIME_MODEL,
+    label: 'Qwen Audio 3.1 Realtime Plus',
+    family: 'audio',
+    sessionDefaults: AUDIO_SESSION_DEFAULTS,
+    modelCapabilities: LEGACY_MODEL_CAPABILITIES,
+    transportCapabilities: LEGACY_TRANSPORT_CAPABILITIES,
+  }),
+  Object.freeze({
+    id: DASHSCOPE_AUDIO_30_PLUS_REALTIME_MODEL,
     label: 'Qwen Audio 3.0 Realtime Plus',
     family: 'audio',
     sessionDefaults: AUDIO_SESSION_DEFAULTS,
@@ -149,6 +172,20 @@ const GOOGLE_LIVE_PROFILES = Object.freeze([
   }),
 ])
 
+const DOUBAO_SEEDUPLEX_PROFILES = Object.freeze([
+  Object.freeze({
+    id: DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_MODEL,
+    label: 'Doubao Seeduplex 3.0 Realtime',
+    family: 'doubao-seeduplex',
+    sessionDefaults: Object.freeze({
+      voice: DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_VOICE,
+      turnDetection: Object.freeze({ type: 'server_vad' }),
+    }),
+    modelCapabilities: LEGACY_MODEL_CAPABILITIES,
+    transportCapabilities: LEGACY_TRANSPORT_CAPABILITIES,
+  }),
+])
+
 const MODEL_CATALOGS = Object.freeze({
   dashscope: Object.freeze({
     environment: 'QWEN_AUDIO_REALTIME_MODEL',
@@ -169,6 +206,11 @@ const MODEL_CATALOGS = Object.freeze({
     environment: 'GOOGLE_LIVE_REALTIME_MODEL',
     defaultModel: DEFAULT_GOOGLE_LIVE_REALTIME_MODEL,
     profiles: GOOGLE_LIVE_PROFILES,
+  }),
+  'doubao-seeduplex': Object.freeze({
+    environment: 'DOUBAO_SEEDUPLEX_REALTIME_MODEL',
+    defaultModel: DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_MODEL,
+    profiles: DOUBAO_SEEDUPLEX_PROFILES,
   }),
 })
 

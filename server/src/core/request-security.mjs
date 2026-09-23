@@ -1,6 +1,8 @@
 import { config } from './config.mjs'
+import { isIP } from 'node:net'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
+const TRUSTED_NATIVE_CLIENT_ORIGINS = new Set(['https://qwaudio.local'])
 const DESKTOP_APP_ORIGINS = new Set([
   'tauri://localhost',
   'http://tauri.localhost',
@@ -53,11 +55,18 @@ function trustedOrigins(allowedOrigins) {
 
 export function isAllowedOrigin(
   req,
-  { allowedOrigins = config.allowedOrigins } = {},
+  {
+    allowedOrigins = config.allowedOrigins,
+    authenticatedRemote = false,
+    allowSecureSameOrigin = false,
+    allowLanSameOrigin = false,
+    trustedNativeClient = false,
+  } = {},
 ) {
   try {
     const requestHost = parsedHost(req.headers.host)
     if (!requestHost) return false
+    const hasOriginHeader = Object.prototype.hasOwnProperty.call(req.headers, 'origin')
     const origin = normalizedOrigin(req.headers.origin)
     const configured = trustedOrigins(allowedOrigins)
     const trustedHost = configured.some(value => (
@@ -68,7 +77,11 @@ export function isAllowedOrigin(
     // only through a loopback address or an explicitly trusted reverse proxy.
     // Browsers may also send the literal "null" origin.
     if (!origin) {
-      return LOOPBACK_HOSTS.has(requestHost.hostname) || trustedHost
+      return !hasOriginHeader && (
+        LOOPBACK_HOSTS.has(requestHost.hostname)
+        || trustedHost
+        || authenticatedRemote === true
+      )
     }
 
     // Tauri v2 uses tauri://localhost on macOS/Linux and tauri.localhost on
@@ -78,11 +91,27 @@ export function isAllowedOrigin(
     if (isDesktopAppOrigin(origin)) {
       return LOOPBACK_HOSTS.has(requestHost.hostname)
     }
+    if (
+      authenticatedRemote
+      && trustedNativeClient
+      && TRUSTED_NATIVE_CLIENT_ORIGINS.has(origin)
+    ) return true
 
     const originUrl = new URL(origin)
     if (configured.includes(origin)) {
       return originUrl.host === requestHost.host
     }
+    if (
+      (authenticatedRemote || allowSecureSameOrigin)
+      && originUrl.protocol === 'https:'
+      && originUrl.host === requestHost.host
+    ) return true
+    if (
+      (authenticatedRemote || allowLanSameOrigin)
+      && isIP(requestHost.hostname) === 4
+      && originUrl.protocol === 'http:'
+      && originUrl.host === requestHost.host
+    ) return true
 
     // Comparing arbitrary Origin and Host values is vulnerable to DNS rebinding.
     // The implicit same-origin path is therefore limited to literal loopback
@@ -104,7 +133,10 @@ export function enforceSameOrigin(req, res, next) {
   if (req.method === 'GET' && /^\/api\/voice\/samples\/[0-9a-f-]{36}$/i.test(req.path)) {
     return next()
   }
-  if (!isAllowedOrigin(req)) {
+  if (!isAllowedOrigin(req, {
+    authenticatedRemote: req.identity?.access === 'remote',
+    trustedNativeClient: ['client', 'mobile'].includes(req.identity?.clientType),
+  })) {
     res.status(403).json({ error: 'origin not allowed' })
     return
   }

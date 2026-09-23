@@ -40,7 +40,7 @@ CLI 可用 `qwenaudio gateway --webrtc` 开启同一个入口；先安装依赖�
 ```sh
 QWAUDIO_WEBRTC_ENABLED=1 \
 QWEN_AUDIO_REALTIME_PROVIDER=dashscope \
-QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.0-realtime-plus \
+QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.1-realtime-plus \
 npm run start --workspace server
 ```
 
@@ -78,7 +78,7 @@ ICE 配置仅对已认证客户端返回，响应禁止缓存。
 ### SDP 建连
 
 ```http
-POST /api/v1/webrtc/realtime?model=qwen-audio-3.0-realtime-plus&sessionId=my-session
+POST /api/v1/webrtc/realtime?model=qwen-audio-3.1-realtime-plus&sessionId=my-session
 Authorization: Bearer <Gateway access credential>
 Content-Type: application/sdp
 

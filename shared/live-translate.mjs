@@ -45,6 +45,57 @@ export const LIVE_TRANSLATE_ENGINES = Object.freeze([
 
 const ENGINES_BY_ID = new Map(LIVE_TRANSLATE_ENGINES.map(item => [item.id, item]))
 
+export const LIVE_TRANSLATE_SCENARIOS = Object.freeze([
+  Object.freeze({
+    id: 'bilingual',
+    label: '双语同步输出',
+    demoTitle: '双语同步输出',
+    demoVideo: '/assets/live-translate/demo_long_context_v3.mp4',
+    engine: 'qwen3.8',
+    mode: 'one-way',
+    listen: 'always',
+    output: 'voice',
+    sourceLanguage: 'en',
+    targetLanguage: 'zh-CN',
+    clone: false,
+    phrases: [],
+  }),
+  Object.freeze({
+    id: 'speakers',
+    label: '说话人归属与音色克隆',
+    demoTitle: '说话人归属与音色克隆',
+    demoVideo: '/assets/live-translate/demo_speaker_clone_v3.mp4',
+    engine: 'qwen3.8',
+    mode: 'conversation',
+    listen: 'tap',
+    output: 'voice',
+    sourceLanguage: 'en',
+    targetLanguage: 'zh-CN',
+    clone: true,
+    phrases: [],
+  }),
+  Object.freeze({
+    id: 'context',
+    label: '上下文与视觉消歧',
+    demoTitle: '上下文与视觉消歧',
+    demoVideo: '/assets/live-translate/demo_visual_disambiguation_v3.mp4',
+    engine: 'qwen3.8',
+    mode: 'one-way',
+    listen: 'always',
+    output: 'voice',
+    sourceLanguage: 'en',
+    targetLanguage: 'zh-CN',
+    clone: false,
+    phrases: [],
+  }),
+])
+
+const SCENARIOS_BY_ID = new Map(LIVE_TRANSLATE_SCENARIOS.map(item => [item.id, item]))
+
+export function resolveLiveTranslateScenario(id) {
+  return SCENARIOS_BY_ID.get(String(id || '').trim()) || SCENARIOS_BY_ID.get('bilingual')
+}
+
 export function resolveLiveTranslateEngine(id) {
   return ENGINES_BY_ID.get(String(id || '').trim()) || ENGINES_BY_ID.get('cascade')
 }
@@ -262,4 +313,12 @@ export function sourceLanguages() {
 
 export function targetLanguages() {
   return LIVE_TRANSLATE_LANGUAGES.filter(item => item.kind === 'both')
+}
+
+export function speakerCaption(speaker) {
+  const value = String(speaker || '').trim()
+  if (!value) return ''
+  if (/^spk[_-]?0$/i.test(value)) return '说话人 1'
+  if (/^spk[_-]?1$/i.test(value)) return '说话人 2'
+  return value
 }

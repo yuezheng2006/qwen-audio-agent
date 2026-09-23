@@ -8,7 +8,7 @@ you install qwen-audio-agent and only set an API key.
 
 | Model | Notes |
 | --- | --- |
-| `qwen-audio-3.0-realtime-plus` | **Default.** Higher quality |
+| `qwen-audio-3.1-realtime-plus` | **Default.** Higher quality |
 | `qwen-audio-3.0-realtime-flash` | Lower latency, lower cost |
 
 Both accept text and audio input, produce text and audio output, and
@@ -19,7 +19,7 @@ task delegation, memory, reminders — reach the model).
 
 ```dotenv
 DASHSCOPE_API_KEY=your-key
-QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.0-realtime-plus
+QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.1-realtime-plus
 ```
 
 `DASHSCOPE_API_KEY` is used only by DashScope; other providers have their own credentials.

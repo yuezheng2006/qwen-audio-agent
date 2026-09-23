@@ -45,7 +45,7 @@ An alternative source launch is:
 ```sh
 QWAUDIO_WEBRTC_ENABLED=1 \
 QWEN_AUDIO_REALTIME_PROVIDER=dashscope \
-QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.0-realtime-plus \
+QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.1-realtime-plus \
 npm run start --workspace server
 ```
 
@@ -88,7 +88,7 @@ clients, and the response is not cacheable.
 ### SDP negotiation
 
 ```http
-POST /api/v1/webrtc/realtime?model=qwen-audio-3.0-realtime-plus&sessionId=my-session
+POST /api/v1/webrtc/realtime?model=qwen-audio-3.1-realtime-plus&sessionId=my-session
 Authorization: Bearer <Gateway access credential>
 Content-Type: application/sdp
 

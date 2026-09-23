@@ -7,7 +7,7 @@
 
 | 模型 | 说明 |
 | --- | --- |
-| `qwen-audio-3.0-realtime-plus` | **默认。** 质量更高 |
+| `qwen-audio-3.1-realtime-plus` | **默认。** 质量更高 |
 | `qwen-audio-3.0-realtime-flash` | 延迟更低、成本更低 |
 
 两个模型都接受文本和音频输入、产出文本和音频，并支持 Function Calling
@@ -17,7 +17,7 @@
 
 ```dotenv
 DASHSCOPE_API_KEY=your-key
-QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.0-realtime-plus
+QWEN_AUDIO_REALTIME_MODEL=qwen-audio-3.1-realtime-plus
 ```
 
 

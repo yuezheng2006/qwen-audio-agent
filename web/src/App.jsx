@@ -20,6 +20,8 @@ import MessageContent from './MessageContent.jsx'
 import LingoraMark from './LingoraMark.jsx'
 import { defaultVoiceStudioView } from './voice-studio-launchpad.js'
 import MultimodalComposer from './composer/MultimodalComposer.jsx'
+import VideoCallPanel from './composer/VideoCallPanel.jsx'
+import { desktopClientTools } from './desktop/client-tools.js'
 import AgentExperiencePanel from './AgentExperiencePanel.jsx'
 import ConversationSpeaker from './ConversationSpeaker.jsx'
 import VoiceAvatar, { showVoiceAvatar } from './VoiceAvatar.jsx'
@@ -70,7 +72,7 @@ import {
   isBuiltinOrbSkin,
 } from '../../shared/orb-skin-catalog.mjs'
 import { supportsComposerInput } from '../../shared/client-input-capabilities.mjs'
-import { setRuntimeLanguage, t } from './i18n.js'
+import { setRuntimeLanguage, syncDocumentLanguage, t } from './i18n.js'
 import {
   removeDeliveredTask,
   removeTaskInPhase,
@@ -200,6 +202,14 @@ export default function App() {
   // React state makes a language-only settings update repaint this surface
   // without replacing its Gateway WebSocket or Realtime Session.
   const [, setLanguageRevision] = useState(0)
+  useEffect(() => {
+    const refreshLanguage = () => {
+      syncDocumentLanguage()
+      setLanguageRevision(value => value + 1)
+    }
+    window.addEventListener('languagechange', refreshLanguage)
+    return () => window.removeEventListener('languagechange', refreshLanguage)
+  }, [])
   const [sessionId, setSessionId] = useState(getSessionId)
   const sessionDrafts = useRef(new Map())
   const [voiceSelectionRevision, setVoiceSelectionRevision] = useState(0)
@@ -218,6 +228,13 @@ export default function App() {
     () => localStorage.getItem('qwen-audio-agent.realtimeProvider') || '',
   )
   const [modelStatus, setModelStatus] = useState(() => realtimeModelStatus())
+  const [videoCallOpen, setVideoCallOpen] = useState(false)
+  const videoCallSupported = !desktopOrbMode
+    && modelStatus.modelInputModes.includes('video')
+    && modelStatus.transportInputModes.includes('video')
+  useEffect(() => {
+    if (!videoCallSupported) setVideoCallOpen(false)
+  }, [videoCallSupported])
   const [providerNotice, setProviderNotice] = useState('')
   const [healthValidated, setHealthValidated] = useState(false)
   const [gatewayRuntime, setGatewayRuntime] = useState('connecting')
@@ -902,6 +919,10 @@ export default function App() {
     clientType: desktopOrbMode ? 'desktop' : 'web',
     clientLabel: desktopOrbMode ? t('桌面端') : 'WebUI',
     clientStates: desktopOrbMode ? ['sleeping'] : [],
+    clientTools: desktopOrbMode ? desktopClientTools : [],
+    clientPresence: desktopOrbMode
+      ? (desktopLifecycle === 'hidden' ? 'sleeping' : 'active')
+      : undefined,
     realtimeProvider: realtimeProviderForConnection(
       realtimeProvider,
       healthValidated,
@@ -1651,7 +1672,7 @@ export default function App() {
               />}
         </TiltPressButton>
       )}
-      {desktopOrbMode && <button>
+      {desktopOrbMode && <button
         className="ghost desktop-panel-collapse"
         onClick={() => void changeDesktopSurface('orb')}
         title={t('收起为悬浮球')}
@@ -1821,6 +1842,23 @@ export default function App() {
         else if (action === 'disable') disableVoice()
         else enableVoice()
       }} />
+      {videoCallSupported && <div className="video-call-inline">
+        <button
+          className={`video-toggle${videoCallOpen ? ' active' : ''}`}
+          aria-pressed={videoCallOpen}
+          onClick={() => {
+            if (!videoCallOpen) voice.activateAudio()
+            setVideoCallOpen(value => !value)
+          }}
+        >{videoCallOpen ? t('关闭视频') : t('开启视频')}</button>
+        {videoCallOpen && <VideoCallPanel
+          available={voice.imageBufferAvailable}
+          connectionState={voice.connectionState}
+          onFrame={voice.sendImageFrame}
+          onStop={voice.clearImageBuffer}
+          onClose={() => setVideoCallOpen(false)}
+        />}
+      </div>}
       {composerEnabled && <MultimodalComposer
         key={sessionId}
         initialDraft={sessionDrafts.current.get(sessionId)}
