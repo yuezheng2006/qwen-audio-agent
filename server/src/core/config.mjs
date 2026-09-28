@@ -131,7 +131,9 @@ export function resolveBackendModels(env = process.env) {
     codeBuddy: common,
     codex: common,
     claude: common,
-    deepSeekHarness: String(env.DEEPSEEK_HARNESS_MODEL || '').trim(),
+    deepSeekHarness: String(
+      common || env.DEEPSEEK_HARNESS_MODEL || '',
+    ).trim(),
     pi: common,
     muse: common,
     acp: common,
@@ -524,7 +526,11 @@ export const config = {
     deepseek: {
       model: backendModels.deepSeekHarness,
       directory: resolveBackendWorkspace('deepseek'),
-      cliPath: String(process.env.DEEPSEEK_HARNESS_ACP_BIN || '').trim(),
+      cliPath: String(
+        process.env.DEEPSEEK_HARNESS_ACP_BIN
+        || process.env.DEEPSEEK_HARNESS_BIN
+        || '',
+      ).trim(),
       sessionRoot: resolve(
         runtimeEnvironment.configDirectory,
         'backends/deepseek-harness/sessions',
