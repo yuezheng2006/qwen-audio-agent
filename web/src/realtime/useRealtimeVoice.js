@@ -26,7 +26,7 @@ import {
 } from './audio.js'
 import { createMicrophoneAudioWorkletNode } from './microphone-audio-worklet.js'
 import { createMicrophoneCaptureLifecycle, microphoneErrorMessage } from './microphone-capture.js'
-import { confirmTrackedPlaybackStart } from './playback-lifecycle.js'
+import { confirmTrackedPlaybackStart, createPlaybackOutputFollow } from './playback-lifecycle.js'
 import { t } from '../i18n.js'
 import { isNativeClient, nativeGatewayOrigin } from '../desktop-bridge.js'
 import { acquireMicrophoneStream } from '../audio-devices.js'
@@ -386,8 +386,7 @@ export default function useRealtimeVoice({
       // GatewayClient owns the wire envelope and supplies event_id for every
       // client event. Keeping that responsibility in the SDK prevents audio,
       // microphone, playback, and lifecycle events from drifting out of GCP.
-      socket.send(event)
-      return true
+      return socket.send(event) !== false
     } catch {
       return false
     }
@@ -929,6 +928,15 @@ export default function useRealtimeVoice({
   useEffect(() => {
     if (outputMuted) stopPlayback()
   }, [outputMuted, stopPlayback])
+
+  useEffect(() => {
+    const outputFollow = createPlaybackOutputFollow({
+      mediaDevices: globalThis.navigator?.mediaDevices,
+      getContext: () => audioRef.current,
+    })
+    outputFollow.start()
+    return () => outputFollow.stop()
+  }, [])
 
   useEffect(() => {
     pendingManualInputsRef.current = []

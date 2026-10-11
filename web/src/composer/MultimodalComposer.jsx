@@ -167,7 +167,9 @@ export default function MultimodalComposer({
           addFiles(files, 'clipboard')
         }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event)
+          // Enter may confirm an IME candidate instead of sending the draft.
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+          if (event.key === 'Enter' && !event.shiftKey) submit(event)
         }}
       />
       <button className="composer-send" type="submit" disabled={sending}>{sending ? '核验资源…' : t('发送')}</button>
