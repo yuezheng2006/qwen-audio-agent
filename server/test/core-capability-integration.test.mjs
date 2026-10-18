@@ -319,8 +319,12 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   send({id:'permission-1',method:'session/request_permission',params:{sessionId:m.params.sessionId,toolCall:{toolCallId:'write-1',title:'Write fixture output',kind:'edit',status:'pending'},options:[{optionId:'allow',name:'Allow once',kind:'allow_once'},{optionId:'reject',name:'Reject',kind:'reject_once'}]}});
  } else if (m.id === 'permission-1') {
   const allowed=m.result?.outcome?.optionId === 'allow';
-  send({method:'session/update',params:{sessionId:'fixture-session',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:allowed?'已执行受控任务':'已拒绝'}}}});
-  send({id:promptId,result:{stopReason:'end_turn'}});
+  // One write reproduces the final chunk and completion arriving in one read.
+  const messages = [
+   {method:'session/update',params:{sessionId:'fixture-session',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:allowed?'已执行受控任务':'已拒绝'}}}},
+   {id:promptId,result:{stopReason:'end_turn'}}
+  ];
+  process.stdout.write(messages.map(value => JSON.stringify({jsonrpc:'2.0', ...value})+'\\n').join(''));
  }
 });`
 async function processFixture(t, onPermission) {

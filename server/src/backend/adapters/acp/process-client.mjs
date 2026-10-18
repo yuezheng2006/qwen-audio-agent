@@ -252,7 +252,13 @@ export class AcpProcessClient {
       Writable.toWeb(child.stdin),
       Readable.toWeb(child.stdout),
     )
+    // Dispatch streamed updates before unrelated async request handlers: the SDK
+    // can receive the final chunk and prompt response in the same transport read.
     const app = acp.client({ name: 'qwen-audio-agent' })
+      .onNotification(
+        acp.methods.client.session.update,
+        context => this.handleUpdate(context.params),
+      )
       .onRequest('craft/drainMidTurnQueue', z.object({ sessionId: z.string() }).passthrough(),
         context => this.drainMidTurnQueue(context.params))
       .onRequest(
@@ -262,10 +268,6 @@ export class AcpProcessClient {
       .onRequest(
         acp.methods.client.elicitation.create,
         context => this.handleElicitation(context.params, context.signal),
-      )
-      .onNotification(
-        acp.methods.client.session.update,
-        context => this.handleUpdate(context.params),
       )
     const connection = app.connect(stream)
     this.connection = connection
