@@ -29,6 +29,8 @@ export class BackendWorkRuntime {
       inputParts: input?.inputParts || [],
       ...(sessionId ? { sessionId } : {}),
       ...(input?.resumeContext ? { resumeContext: input.resumeContext } : {}),
+      ...(options.continuity !== 'isolated' && input?.conversation
+        ? { conversation: input.conversation } : {}),
       ...(options.continuity === 'isolated' ? { continuity: 'isolated' } : {}),
     }
     work.instruction = backendInstructionFromWork(work)

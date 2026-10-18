@@ -10,6 +10,8 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Plus } from 'lucide-react'
 import { Icon } from '../ui/icons.jsx'
 import LocalResourcesPanel, { resourceRequest } from '../LocalResourcesPanel.jsx'
+import PhotoCapture from './PhotoCapture.jsx'
+import { blobToBase64 } from './camera-input.js'
 
 function filePart(file, sourceType = 'file') {
   return new Promise((resolve, reject) => {
@@ -48,6 +50,7 @@ export default function MultimodalComposer({
   const [resourceOpen, setResourceOpen] = useState(false)
   const [sending, setSending] = useState(false)
   useEffect(() => { onDraftChange?.({ text, attachments, resources }) }, [text, attachments, resources, onDraftChange])
+  const [photoOpen, setPhotoOpen] = useState(false)
   const picker = useRef(null)
   const resourceTrigger = useRef(null)
   const textInput = useRef(null)
@@ -136,6 +139,21 @@ export default function MultimodalComposer({
         >×</button>
       </span>)}
     </div>}
+    {photoOpen && <PhotoCapture
+      onClose={() => setPhotoOpen(false)}
+      onCapture={async (blob, isCurrent) => {
+        const image = await blobToBase64(blob)
+        if (!isCurrent()) return false
+        const id = crypto.randomUUID()
+        const filename = `photo-${Date.now()}.jpg`
+        setAttachments(current => isCurrent() ? [...current, {
+          id, part: createInputFilePart({ mime: 'image/jpeg', filename,
+            url: `data:image/jpeg;base64,${image}` }, current.length),
+        }] : current)
+        setError('')
+        return true
+      }}
+    />}
     <div className="composer-row">
       <button
         className="composer-attach"
@@ -146,6 +164,10 @@ export default function MultimodalComposer({
         aria-label={t('添加图片或文件')}
         onClick={() => setResourceOpen(true)}
       ><Plus size={18} strokeWidth={1.8} aria-hidden="true" /></button>
+      <button className="composer-photo" type="button" disabled={sending} title={t('拍照')} aria-label={t('拍照')}
+        onClick={() => setPhotoOpen(true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l2-3h4l2 3h4v15H4V6z" /><circle cx="12" cy="13" r="4" /></svg>
+      </button>
       <input
         ref={picker}
         type="file"

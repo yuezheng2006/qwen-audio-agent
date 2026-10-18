@@ -81,8 +81,12 @@ export function createRealtimeSessionRuntime({
   let inactivityTimer = null
   let avatarOutput = null
   let readerSession = null
+  let presentationRuntime
   const emit = event => {
     if (closed) return
+    if (event.type === GatewayServerEvent.PLAYBACK_CLEAR) {
+      presentationRuntime?.clearPlayback({ reason: event.reason })
+    }
     if (avatarOutput?.handle(event)) return
     send(event)
   }
@@ -452,6 +456,10 @@ export function createRealtimeSessionRuntime({
         durationMs: Math.max(0, Date.now() - timing.startedAt),
       })
     },
+    onToolResponseFailed: context => {
+      connectionLogger.warn('realtime.tool_follow_up.failed', context)
+      presentationRuntime.failToolResponse(context)
+    },
     onToolCallDebug: event => {
       const { startedAt: _startedAt, ...publicEvent } = event || {}
       emit({
@@ -570,7 +578,7 @@ export function createRealtimeSessionRuntime({
     },
   })
 
-  const presentationRuntime = new RealtimePresentationRuntime({
+  presentationRuntime = new RealtimePresentationRuntime({
     ownerId,
     sessionId,
     turns,
@@ -1233,6 +1241,11 @@ export function createRealtimeSessionRuntime({
     applyInputSuspension,
     deactivate,
     status: () => realtimeSession.status({ sleeping, waking }),
+    inputState: () => ({
+      inputEnabled,
+      inputSuspended,
+      inputActive: inputEnabled && !inputSuspended && !sleeping && !closed && voiceAccess.isActive(),
+    }),
     updateOutputVoice: updateSessionOutputVoice,
     setAssistantProfile(profile) {
       if (closed) return
