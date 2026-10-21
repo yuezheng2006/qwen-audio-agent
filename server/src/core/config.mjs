@@ -18,11 +18,6 @@ import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugi
 import { resolveDomainLibraryEnabled } from '../../../shared/domain-library-policy.mjs'
 import { resolveLiveAvatarConfig } from '../avatar/config.mjs'
 import {
-  REALTIME_PROVIDERS,
-  realtimeSettingsFromEnvironment,
-  realtimeSettingsConnection,
-} from '../../../shared/realtime-provider-definitions.mjs'
-import {
   normalizeMemoryProviderSelection,
 } from '../../../shared/memory-provider-catalog.mjs'
 import {
@@ -359,6 +354,7 @@ export const config = {
     : numberSetting(process.env.PORT, 3101, { min: 1, max: 65535 }),
   audioProvider: realtimeFrontend.active.provider,
   liveavatar: resolveLiveAvatarConfig(),
+  realtimeModelCatalogs: realtimeFrontend.modelCatalogs,
   realtimeConfigSignature: realtimeFrontend.active.signature,
   realtimeCredential: realtimeFrontend.credential,
   realtimeEndpoint: realtimeFrontend.active.endpoint,

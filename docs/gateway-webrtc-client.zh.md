@@ -45,7 +45,7 @@ npm run start --workspace server
 ```
 
 另一次测试 Omni 时，将模型改成 `qwen3.5-omni-plus-realtime` 并重启。
-沿用服务器已有 `DASHSCOPE_API_KEY` 和地域/Workspace 配置，不需要将 Key 写入示例页。
+沿用服务器已有 `QWEN_AUDIO_REALTIME_API_KEY` 和地域/Workspace 配置，不需要将 Key 写入示例页。
 同一个 Gateway 本版使用其当前配置的模型，不支持请求级随意覆盖模型或上游地址。
 
 默认端口下打开：

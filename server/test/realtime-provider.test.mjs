@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { ClientToolSource } from '../src/frontend/tools/client-tool-source.mjs'
 import { desktopClientTools } from '../../web/src/desktop/client-tools.js'
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import { WebSocketServer } from 'ws'
 import { config } from '../src/core/config.mjs'
 import {
@@ -17,6 +17,7 @@ import { validateRealtimeProvider } from '../src/voice/providers/registry.mjs'
 import { buildFrontendToolContext } from '../src/frontend/tools/frontend-tool-context.mjs'
 import { inputRequestResponseInstructions } from '../src/frontend/frontend-tools.mjs'
 import {
+  DASHSCOPE_AUDIO_30_REALTIME_MODEL,
   DASHSCOPE_AUDIO_31_REALTIME_MODEL,
   DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL,
   DASHSCOPE_OMNI_38_FLASH_REALTIME_MODEL,
@@ -34,6 +35,14 @@ const FRONTEND_TOOL_NAMES = [
   'get_current_time',
   'notes',
 ]
+
+beforeEach(() => {
+  Object.assign(config, {
+    audioProvider: 'dashscope',
+    realtimeModel: DEFAULT_DASHSCOPE_REALTIME_MODEL,
+    realtimeVoice: '',
+  })
+})
 
 test('both realtime schemas omit unavailable tools and keep frontend-only reminders', () => {
   const agentContext = { frontend: buildFrontendToolContext({
@@ -532,11 +541,11 @@ test('configures Qwen Audio Realtime with Smart Turn only', () => {
 })
 
 test('resolves exact DashScope model profiles for sessions and responses', t => {
-  const originalModel = config.audioModel
-  const originalVoice = config.audioVoice
+  const originalModel = config.realtimeModel
+  const originalVoice = config.realtimeVoice
   t.after(() => {
-    config.audioModel = originalModel
-    config.audioVoice = originalVoice
+    config.realtimeModel = originalModel
+    config.realtimeVoice = originalVoice
   })
 
   for (const [model, label, family, voice, turnDetection] of [
@@ -562,15 +571,15 @@ test('resolves exact DashScope model profiles for sessions and responses', t => 
       { type: 'smart_turn' },
     ],
     [
-      'qwen-audio-3.0-realtime-plus',
+      DASHSCOPE_AUDIO_30_REALTIME_MODEL,
       'Qwen Audio 3.0 Realtime Plus',
       'audio',
       'longanqian',
       { type: 'smart_turn' },
     ],
   ]) {
-    config.audioModel = model
-    config.audioVoice = ''
+    config.realtimeModel = model
+    config.realtimeVoice = ''
     const profile = REALTIME_PROVIDERS.qwen.modelProfile()
     const session = REALTIME_PROVIDERS.qwen.buildSession({ configured: false })
 
@@ -598,17 +607,17 @@ test('resolves exact DashScope model profiles for sessions and responses', t => 
 })
 
 test('Audio 3.1 keeps voice overrides and initial-only configuration in the shared DashScope provider', t => {
-  const previous = { audioModel: config.audioModel, audioVoice: config.audioVoice,
-    audioRealtimeBaseUrl: config.audioRealtimeBaseUrl }
+  const previous = { realtimeModel: config.realtimeModel, realtimeVoice: config.realtimeVoice,
+    realtimeEndpoint: config.realtimeEndpoint }
   t.after(() => Object.assign(config, previous))
-  Object.assign(config, { audioModel: DASHSCOPE_AUDIO_31_REALTIME_MODEL, audioVoice: '',
-    audioRealtimeBaseUrl: 'wss://workspace.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime' })
+  Object.assign(config, { realtimeModel: DASHSCOPE_AUDIO_31_REALTIME_MODEL, realtimeVoice: '',
+    realtimeEndpoint: 'wss://workspace.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime' })
   const provider = REALTIME_PROVIDERS.qwen
   assert.doesNotThrow(() => provider.validateSessionOptions())
   assert.equal(new URL(provider.url()).searchParams.get('model'), DASHSCOPE_AUDIO_31_REALTIME_MODEL)
   assert.equal(provider.voice(), 'longanqian_v3.1')
   for (const voice of ['longanqian', 'longanhuan_v3.1', 'qwen-audio-3.1-realtime-plus-myvoice-example']) {
-    config.audioVoice = voice
+    config.realtimeVoice = voice
     assert.doesNotThrow(() => provider.validateSessionOptions())
     assert.equal(provider.buildSession({ configured: false }).voice, voice)
   }
@@ -621,15 +630,15 @@ test('Audio 3.1 keeps voice overrides and initial-only configuration in the shar
 })
 
 test('prefers the selected DashScope family voice override over the profile default', t => {
-  const originalModel = config.audioModel
-  const originalVoice = config.audioVoice
+  const originalModel = config.realtimeModel
+  const originalVoice = config.realtimeVoice
   t.after(() => {
-    config.audioModel = originalModel
-    config.audioVoice = originalVoice
+    config.realtimeModel = originalModel
+    config.realtimeVoice = originalVoice
   })
 
-  config.audioModel = DASHSCOPE_OMNI_PLUS_REALTIME_MODEL
-  config.audioVoice = 'custom-omni'
+  config.realtimeModel = DASHSCOPE_OMNI_PLUS_REALTIME_MODEL
+  config.realtimeVoice = 'custom-omni'
   assert.equal(
     REALTIME_PROVIDERS.qwen.buildSession({ configured: false }).voice,
     'custom-omni',
@@ -637,15 +646,15 @@ test('prefers the selected DashScope family voice override over the profile defa
 })
 
 test('prefers a per-session output voice over the process-wide default', t => {
-  const originalModel = config.audioModel
-  const originalVoice = config.audioVoice
+  const originalModel = config.realtimeModel
+  const originalVoice = config.realtimeVoice
   t.after(() => {
-    config.audioModel = originalModel
-    config.audioVoice = originalVoice
+    config.realtimeModel = originalModel
+    config.realtimeVoice = originalVoice
   })
 
-  config.audioModel = DEFAULT_DASHSCOPE_REALTIME_MODEL
-  config.audioVoice = 'longanqian'
+  config.realtimeModel = DEFAULT_DASHSCOPE_REALTIME_MODEL
+  config.realtimeVoice = 'longanqian'
 
   const session = REALTIME_PROVIDERS.qwen.buildSession({
     configured: false,
@@ -656,11 +665,11 @@ test('prefers a per-session output voice over the process-wide default', t => {
 })
 
 test('advertises Omni realtime visual frame transport without claiming turn images', t => {
-  const originalModel = config.audioModel
+  const originalModel = config.realtimeModel
   t.after(() => {
-    config.audioModel = originalModel
+    config.realtimeModel = originalModel
   })
-  config.audioModel = DASHSCOPE_OMNI_PLUS_REALTIME_MODEL
+  config.realtimeModel = DASHSCOPE_OMNI_PLUS_REALTIME_MODEL
 
   const profile = REALTIME_PROVIDERS.qwen.modelProfile()
   const frontend = createQwenFrontend()
@@ -675,11 +684,11 @@ test('advertises Omni realtime visual frame transport without claiming turn imag
 })
 
 test('fails closed for an unknown DashScope model without inferring Omni behavior', t => {
-  const originalModel = config.audioModel
+  const originalModel = config.realtimeModel
   t.after(() => {
-    config.audioModel = originalModel
+    config.realtimeModel = originalModel
   })
-  config.audioModel = 'qwen3.5-omni-plus-realtime-future'
+  config.realtimeModel = 'qwen3.5-omni-plus-realtime-future'
 
   const profile = REALTIME_PROVIDERS.qwen.modelProfile()
   const session = REALTIME_PROVIDERS.qwen.buildSession({ configured: false })
@@ -695,11 +704,11 @@ test('fails closed for an unknown DashScope model without inferring Omni behavio
 })
 
 test('rejects an unknown DashScope model before opening its WebSocket', async t => {
-  const originalModel = config.audioModel
+  const originalModel = config.realtimeModel
   t.after(() => {
-    config.audioModel = originalModel
+    config.realtimeModel = originalModel
   })
-  config.audioModel = 'qwen3.5-omni-flash-realtime-future'
+  config.realtimeModel = 'qwen3.5-omni-flash-realtime-future'
   const frontend = createQwenFrontend()
 
   await assert.rejects(
@@ -761,14 +770,14 @@ test('rejects malformed optional realtime model profiles', () => {
 })
 
 test('publishes the active DashScope profile without assigning one to s2s', t => {
-  const originalModel = config.audioModel
-  const originalApiKey = config.dashscopeApiKey
+  const originalModel = config.realtimeModel
+  const originalApiKey = config.realtimeCredential
   t.after(() => {
-    config.audioModel = originalModel
-    config.dashscopeApiKey = originalApiKey
+    config.realtimeModel = originalModel
+    config.realtimeCredential = originalApiKey
   })
-  config.audioModel = DASHSCOPE_OMNI_FLASH_REALTIME_MODEL
-  config.dashscopeApiKey = 'configured-for-provider-list-test'
+  config.realtimeModel = DASHSCOPE_OMNI_FLASH_REALTIME_MODEL
+  config.realtimeCredential = 'configured-for-provider-list-test'
 
   const active = describeActiveRealtime('dashscope')
 
@@ -789,7 +798,7 @@ test('publishes the active DashScope profile without assigning one to s2s', t =>
       DASHSCOPE_OMNI_FLASH_REALTIME_MODEL,
       DASHSCOPE_OMNI_PLUS_REALTIME_MODEL,
       DASHSCOPE_AUDIO_31_REALTIME_MODEL,
-      'qwen-audio-3.0-realtime-plus',
+      DASHSCOPE_AUDIO_30_REALTIME_MODEL,
       DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL,
     ],
   )
@@ -909,11 +918,11 @@ test('adds an event id to realtime client events', () => {
 })
 
 test('Omni can start video with a muted microphone using one silent audio prefix', t => {
-  const originalModel = config.audioModel
+  const originalModel = config.realtimeModel
   t.after(() => {
-    config.audioModel = originalModel
+    config.realtimeModel = originalModel
   })
-  config.audioModel = DASHSCOPE_OMNI_PLUS_REALTIME_MODEL
+  config.realtimeModel = DASHSCOPE_OMNI_PLUS_REALTIME_MODEL
   const frontend = createQwenFrontend()
   const sent = []
   frontend.ws = {
@@ -1036,8 +1045,7 @@ test('uses a trusted session Assistant Profile without changing core policy', ()
 
   assert.match(prompt, /<assistant_profile authority="persona_only">[\s\S]*行动派座舱伙伴/u)
   assert.doesNotMatch(prompt, /默认自然、直接、可靠/u)
-  assert.match(prompt, /全双工语音交互/)
-  assert.doesNotMatch(prompt, /统一助手/)
+  assert.match(prompt, /与用户进行全双工语音交互的统一助手/u)
   assert.match(prompt, /仅使用本轮实际提供的工具，并遵守其 description 和 schema/u)
 })
 
@@ -1056,13 +1064,20 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     }],
   })
 
-  assert.match(prompt, /<!-- persona:start /)
-  assert.match(prompt, /全双工语音交互/)
+  assert.match(prompt, /千问Audio/)
+  assert.match(prompt, /与用户进行全双工语音交互的统一助手/)
   assert.match(prompt, /不要把自己描述成前台模型、后台模型/)
   assert.match(prompt, /Asia\/Shanghai/)
   assert.doesNotMatch(prompt, /2026年7月23日|session_start_local/)
   assert.match(prompt, /<user_preferences>[\s\S]*用户希望被称为小明/)
   assert.doesNotMatch(prompt, /我们刚才在讨论下载目录/)
+  assert.match(prompt, /用户要求记住、修改或遗忘长期信息/)
+  assert.match(prompt, /必须调用 `memory`/)
+  assert.match(prompt, /不要只在当前对话中\s*临时遵从/)
+  assert.match(prompt, /纠正本身就是\s*持久修改/)
+  assert.match(prompt, /不要要求用户额外说“记住”或“以后”/)
+  assert.match(prompt, /“这次”、“今天”或“暂时”[\s\S]*不保存为长期记忆/)
+  assert.match(prompt, /清除冲突或归类错误的旧内容/)
   assert.match(prompt, /仅使用本轮实际提供的工具，并遵守其 description 和 schema/)
   assert.match(prompt, /不要未经尝试就声称做不到/)
   assert.match(prompt, /可由工具查明的信息交给工具获取/)
@@ -1084,6 +1099,7 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.ok(userContextIndex < runtimeContextIndex)
   assert.match(prompt, /`<assistant_profile>` 只影响默认名称、人格、关系定位和表达风格/)
   assert.match(prompt, /`<user_preferences>` 中的长期个性化偏好/)
+  assert.match(prompt, /助手在其面前的名称/)
   assert.match(prompt, /涉及\s*工具、路由、权限、安全、记忆、任务或事实判断的内容无效/)
   assert.doesNotMatch(prompt, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
   assert.match(prompt, /# Voice interaction/)
@@ -1109,9 +1125,15 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     ['user', 'memory', 'all'],
   )
   assert.doesNotMatch(memory.function.description, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
+  assert.match(memory.function.description, /长期个性化偏好与稳定事实/)
   assert.doesNotMatch(memory.function.description, /座舱|车控|导航|闪购|张彬彬/)
+  assert.match(memory.function.parameters.properties.document.description, /user 保存称呼/)
+  assert.match(memory.function.parameters.properties.document.description, /memory 保存[\s\S]*长期事实/)
   assert.match(memory.function.parameters.properties.action.description, /read[\s\S]*append[\s\S]*replace/)
+  assert.match(prompt, /自我介绍、陈述稳定个人事实[\s\S]*必须调用 `memory`/)
+  assert.match(prompt, /多项需要持久化的信息时必须全部处理/)
   assert.match(memory.function.description, /不确定要修改的旧内容时先读取/)
+  assert.match(memory.function.parameters.properties.action.description, /append 新增一项.*replace.*一项/)
   assert.deepEqual(memory.function.parameters.required, ['action'])
   assert.deepEqual(
     Object.keys(memory.function.parameters.properties),
