@@ -131,6 +131,10 @@ export class RealtimeProviderSession {
     this.frontend?.setInputMuted?.(this.inputMuted)
   }
 
+  reportPlayback(event) {
+    this.frontend?.reportPlayback?.(event)
+  }
+
   cancelResponse() {
     this.frontend?.cancel()
   }

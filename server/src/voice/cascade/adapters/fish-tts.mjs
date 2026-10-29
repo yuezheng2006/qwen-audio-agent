@@ -1,34 +1,62 @@
 /**
- * Fish Audio TTS adapter (S2.1 / S2 / S1).
+ * Fish Audio TTS adapter (Drama 3 / S2.1 / S2 / S1).
  *
  * Default cascade path stays DashScope Qwen-Audio-TTS.
  * Opt in with:
  *   CASCADE_TTS_PROVIDER=fish
  *   FISH_API_KEY=...
  *   CASCADE_TTS_VOICE_ID=<reference_id>   # or FISH_REFERENCE_ID
- *   CASCADE_TTS_MODEL=s2.1-pro-free       # or s2.1-pro / s2-pro / s1
+ *   CASCADE_TTS_MODEL=drama-3     # or s2.1-pro / s2.1-pro-free / s2-pro / s1
  *
+ * POST https://api.fish.audio/v1/tts with the model name in the `model` header.
  * Uses HTTP streaming PCM (`format=pcm`) so sentence chunks can start
  * playing before the whole utterance finishes — same shape as the
  * talk-to-fengge Python FishTTS worker.
  */
 
+import { DEFAULT_FISH_TTS_MODEL } from '../../../../../shared/cascade-tts-plugins.mjs'
+
 const DEFAULT_BASE_URL = 'https://api.fish.audio'
-const DEFAULT_MODEL = 's2.1-pro-free'
+const DEFAULT_MODEL = DEFAULT_FISH_TTS_MODEL
 const PUNCT_ONLY = new Set(
   [...'。！？；!?;，,、…~～—-·."\'“”‘’（）()[]【】 \t\n'],
 )
 
 export function normalizeFishProvider(raw) {
   const key = String(raw || '').trim().toLowerCase()
-  if (key === 'fish' || key === 'fishaudio' || key === 'fish-audio') return 'fish'
+  if (
+    key === 'fish'
+    || key === 'fishaudio'
+    || key === 'fish-audio'
+    || key === 'drama-3'
+    || key === 'fish-drama-3'
+    || key === 'tensorfold'
+    || key === 'drama-tensorfold'
+  ) {
+    return 'fish'
+  }
   return null
 }
 
 export function isSpeakableFishText(text) {
-  const value = String(text || '').trim()
+  const value = String(text || '')
+    .replace(/<\|speaker:(?:1[0-5]|[0-9])\|>/g, '')
+    .trim()
   if (!value) return false
   return [...value].some(ch => !PUNCT_ONLY.has(ch))
+}
+
+function isLocalOrSglangEndpoint(baseUrl, sglangOmni = false) {
+  if (sglangOmni) return true
+  const raw = String(baseUrl || '').trim()
+  if (!raw) return false
+  if (raw.endsWith('/v1/audio/speech')) return true
+  try {
+    const url = new URL(raw)
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+  } catch {
+    return false
+  }
 }
 
 function alignEvenPcm(carry, chunk) {
@@ -55,6 +83,19 @@ export class FishAudioSynthesizer {
     this.baseUrl = String(
       tts.fishBaseUrl || DEFAULT_BASE_URL,
     ).replace(/\/+$/, '')
+    this.references = Array.isArray(tts.fishReferences)
+      ? tts.fishReferences.filter(item => item && String(item.audio_path || '').trim())
+      : (tts.refAudio
+          ? [{ audio_path: String(tts.refAudio).trim(), text: String(tts.refText || '').trim() }]
+          : [])
+    this.previousTakes = Array.isArray(tts.fishPreviousTakes)
+      ? tts.fishPreviousTakes.map(item => String(item || '').trim()).filter(Boolean)
+      : []
+    this.tensorfold = Boolean(tts.fishTensorfold)
+    this.tensorfoldReferences = Array.isArray(tts.fishTensorfoldReferences)
+      ? tts.fishTensorfoldReferences.filter(item => item && Array.isArray(item.vq_codes))
+      : []
+    this.sglangOmni = isLocalOrSglangEndpoint(this.baseUrl, Boolean(tts.fishSglangOmni))
     this.queue = Promise.resolve()
     this.failure = null
     this.abortController = null
@@ -62,13 +103,20 @@ export class FishAudioSynthesizer {
 
   async start() {
     if (this.aborted) return
-    if (!this.apiKey) {
-      throw new Error('Fish Audio TTS 需要 FISH_API_KEY 或 CASCADE_TTS_API_KEY')
+    if (this.tensorfold) {
+      this.abortController = new AbortController()
+      this.started = true
+      return
     }
-    if (!this.referenceId) {
-      throw new Error(
-        'Fish Audio TTS 需要 CASCADE_TTS_VOICE_ID / FISH_REFERENCE_ID（reference_id）',
-      )
+    if (!this.sglangOmni) {
+      if (!this.apiKey) {
+        throw new Error('Fish Audio TTS 需要 FISH_API_KEY 或 CASCADE_TTS_API_KEY')
+      }
+      if (!this.referenceId && !this.references.length) {
+        throw new Error(
+          'Fish Audio TTS 需要 CASCADE_TTS_VOICE_ID / FISH_REFERENCE_ID（reference_id）',
+        )
+      }
     }
     this.abortController = new AbortController()
     this.started = true
@@ -104,21 +152,53 @@ export class FishAudioSynthesizer {
   async #synthesize(text) {
     if (this.aborted || !isSpeakableFishText(text)) return
 
-    const body = JSON.stringify({
-      text,
-      reference_id: this.referenceId,
-      format: 'pcm',
-      sample_rate: this.sampleRate,
-      latency: this.latency,
-    })
-    const response = await this.#fetchWithRetry(`${this.baseUrl}/v1/tts`, {
+    const endpoint = this.baseUrl.endsWith('/v1/audio/speech') || this.baseUrl.endsWith('/v1/tts')
+      ? this.baseUrl
+      : `${this.baseUrl}${this.sglangOmni || this.tensorfold ? '/v1/audio/speech' : '/v1/tts'}`
+    const useSpeechEndpoint = endpoint.endsWith('/v1/audio/speech')
+
+    // TensorFold refuses unknown JSON fields. It does not accept SGLang
+    // audio_path references, previous_takes, or Fish cloud reference_id.
+    // Speaker tags stay inside `input` when the caller writes them.
+    const payload = this.tensorfold
+      ? {
+          model: this.model,
+          input: text,
+          stream: true,
+          response_format: 'pcm',
+          ...(this.referenceId ? { voice: this.referenceId } : {}),
+          ...(this.tensorfoldReferences.length ? { references: this.tensorfoldReferences } : {}),
+        }
+      : useSpeechEndpoint
+      ? {
+          model: this.model,
+          input: text,
+          stream: true,
+          response_format: 'pcm',
+          ...(this.referenceId ? { reference_id: this.referenceId } : {}),
+          ...(this.references.length ? { references: this.references } : {}),
+          ...(this.previousTakes.length ? { previous_takes: this.previousTakes } : {}),
+        }
+      : {
+          text,
+          ...(this.referenceId ? { reference_id: this.referenceId } : {}),
+          ...(this.references.length ? { references: this.references } : {}),
+          ...(this.previousTakes.length ? { previous_takes: this.previousTakes } : {}),
+          format: 'pcm',
+          sample_rate: this.sampleRate,
+          latency: this.latency,
+        }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(this.tensorfold ? {} : { model: this.model }),
+      ...(this.apiKey && !this.tensorfold ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+    }
+
+    const response = await this.#fetchWithRetry(endpoint, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
-        model: this.model,
-      },
-      body,
+      headers,
+      body: JSON.stringify(payload),
     })
 
     if (!response.ok) {

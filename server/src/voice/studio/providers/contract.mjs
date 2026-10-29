@@ -12,6 +12,7 @@ export function normalizeCapabilities(capabilities = {}) {
   return {
     canEnroll: Boolean(capabilities.canEnroll),
     canImportId: Boolean(capabilities.canImportId),
+    needsConsent: Boolean(capabilities.needsConsent),
     needsPublicUrl,
     dataBoundary,
     runtime: String(capabilities.runtime || (dataBoundary === 'local' ? 'local' : 'remote')),
@@ -75,4 +76,3 @@ export function normalizeProviderError(error, fallback = {}) {
     retryable: Boolean(fallback.retryable),
   }
 }
-

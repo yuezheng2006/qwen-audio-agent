@@ -47,7 +47,24 @@ Ask “What was the project we discussed a few days ago?” Summaries are retrie
 
 A summary may record earlier work, but does not freeze its status. Available status comes from the current task ledger. Once a record expires, recall can describe what was discussed or requested, not verify current progress.
 
-## VoiceMem and Custom Providers
+## Evermind, VoiceMem, and Custom Providers
+
+Local [EverOS](https://github.com/EverMind-AI/EverMind) can provide semantic recall while
+`USER.md` and `MEMORY.md` remain the editable Markdown snapshots used by Settings:
+
+```dotenv
+MEMORY_PROVIDER=evermind
+EVERMIND_MODE=oss
+EVERMIND_BASE_URL=http://127.0.0.1:8088
+EVERMIND_USER_PREFIX=qwa
+```
+
+New content is committed to Markdown before it is synchronized to EverOS. EverOS extraction
+and indexing are asynchronous, so a newly written item may not be searchable immediately; a
+sync failure does not roll back the Markdown write. The current EverOS API does not let the
+Gateway delete an extracted episode. Set `MEMORY_PROVIDER=local` and restart the Gateway to
+return to file-only memory. Supply model credentials through the EverOS process environment,
+not through `everos.toml` or a memory file.
 
 Optional [VoiceMem](../scenarios/voicemem.md) takes over memory, retrieval, and session learning. Install it separately; the core npm package does not include it:
 

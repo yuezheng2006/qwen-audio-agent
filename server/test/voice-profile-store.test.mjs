@@ -32,6 +32,35 @@ test('voice profile store upsert list and serialize remote_voice_id', () => {
   }
 })
 
+test('voice profiles persist discriminated remote, reference, preset, and designed locators', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'voice-profile-locators-'))
+  try {
+    const store = createVoiceProfileStore({ dir })
+    const inputs = [
+      { id: 'remote', remoteId: 'voice-1' },
+      { id: 'reference', voiceLocator: { type: 'reference-sample', sampleRef: 'sample-1', transcript: '你好' } },
+      { id: 'preset', voiceLocator: { type: 'preset-speaker', speaker: 'Vivian' } },
+      { id: 'designed', voiceLocator: { type: 'designed-voice', description: '温暖沉稳的女声' } },
+    ]
+    for (const input of inputs) store.upsert('owner', { label: input.id, ...input })
+    const profiles = createVoiceProfileStore({ dir }).list('owner')
+    assert.equal(profiles[0].voiceLocator.type, 'remote-id')
+    assert.equal(profiles[0].voiceLocator.id, 'voice-1')
+    assert.deepEqual(profiles.slice(1).map(item => item.voiceLocator.type), [
+      'reference-sample',
+      'preset-speaker',
+      'designed-voice',
+    ])
+    assert.deepEqual(serializeProfile(profiles[1]).voice_locator, {
+      type: 'reference-sample',
+      sample_ref: 'sample-1',
+      transcript: '你好',
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('voice profile store removes one local asset without affecting other profiles', () => {
   const dir = mkdtempSync(join(tmpdir(), 'voice-profiles-delete-'))
   try {
@@ -83,7 +112,7 @@ test('voice profile store fills missing persona training from a known gallery la
     })
     assert.equal(row.personaId, 'mayun')
     assert.deepEqual(row.styleTags, ['愿景', '故事', '激情'])
-    assert.deepEqual(row.memoryScopes, ['user', 'conversation'])
+    assert.deepEqual(row.memoryScopes, ['user', 'memory', 'conversation'])
     const json = serializeProfile({ ...row, personaId: null, styleTags: [], memoryScopes: [] })
     assert.equal(json.personaId, 'mayun')
     assert.deepEqual(json.styleTags, ['愿景', '故事', '激情'])

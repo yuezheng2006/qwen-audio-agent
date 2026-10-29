@@ -49,11 +49,17 @@ export function activate({ registerTool, plugin }) {
 `{ "text": "..." }`。配置 `CASCADE_STT_PROVIDER=faster-whisper` 和
 `CASCADE_STT_URL=http://127.0.0.1:8000/transcribe` 即可启用。
 
-同一条本地 sidecar 边界也支持 `firered` 与 `hojo` ASR：分别配置
-`FIRERED_ASR_URL` / `HOJO_ASR_URL`，Gateway 会发送 PCM16 WAV，并读取
-`{ "text": "..." }`。FireRedTTS2 与 Apple Silicon 上的 Breeze-TTS-2
-流式运行器可分别通过 `firered`、`breeze` 作为 TTS provider 接入，使用
-`FIRERED_TTS_URL` / `BREEZE_TTS_URL` 的统一 `POST /v1/tts` 合同；模型进程
+同一条本地 sidecar 边界也支持 `firered`、`hojo` 与 `ming`（Ming-3.0-asr-tiny /
+Ming-3.0-audio-flash）ASR：分别配置 `FIRERED_ASR_URL` / `HOJO_ASR_URL` /
+`MING_ASR_URL`，Gateway 会发送 PCM16 WAV（若地址以 `/v1/audio/transcriptions`
+结尾则自动使用 SGLang-Omni / OpenAI 多部分表单并附带单行 `prompt` 热词上下文与
+`language`），并读取 `{ "text": "..." }`。FireRedTTS2、Apple Silicon 上的
+Breeze-TTS-2 流式运行器以及 Ming-3.0-TTS（0.5B / Tiny）可分别通过 `firered`、
+`breeze`、`ming` 作为 TTS provider 接入，使用 `FIRERED_TTS_URL` /
+`BREEZE_TTS_URL` / `MING_TTS_URL` 的统一 `POST /v1/tts` 或 SGLang-Omni
+`POST /v1/audio/speech` 合同；Fish Audio Drama 3（`fish`）同时支持云端
+`/v1/tts` 与自托管 SGLang-Omni `/v1/audio/speech` 流式输出、最多 16 角色标签
+（`<|speaker:0|>`…`<|speaker:15|>`）及 `previous_takes` 上下文音频编辑。模型进程
 留在 Gateway 外部，保持跨平台插件边界。
 
 `qwaudio.stt.r2t2` 是真流式 sidecar，不是句末 POST。配置

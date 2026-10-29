@@ -74,7 +74,7 @@ test('passes sprite skins through and drops invalid skin ids', () => {
 test('restores the desktop conversation panel without changing the client route', () => {
   assert.equal(
     desktopOrbUrl('http://127.0.0.1:3101/', { surfaceMode: 'panel' }),
-    'http://127.0.0.1:3101/?desktop=orb&surface=panel',
+    'http://127.0.0.1:3101/?desktop=panel&surface=panel',
   )
 })
 

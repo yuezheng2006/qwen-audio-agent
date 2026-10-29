@@ -153,6 +153,24 @@ export function upsertAssistantTranscript(items, {
   return next
 }
 
+export function attachTurnPlan(items, { id, turnId, plan }) {
+  const index = items.findIndex(item => item.id === id)
+  if (index < 0) {
+    return insertByTurn(items, {
+      id,
+      role: 'assistant',
+      content: '',
+      turnId: turnId || '',
+      plan,
+      live: false,
+      final: false,
+    })
+  }
+  const next = [...items]
+  next[index] = { ...next[index], plan, turnId: turnId || next[index].turnId }
+  return next
+}
+
 export function discardUserTranscript(items, turnId) {
   if (!turnId) return items
   const id = `user:${turnId}`

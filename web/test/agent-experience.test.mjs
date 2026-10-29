@@ -15,7 +15,7 @@ test('agent examples contain editable prompts covering conversation files memory
   assert.equal(new Set(AGENT_EXAMPLES.map(item => item.title)).size, 5)
   assert.match(AGENT_EXAMPLES.find(item => item.id === 'files').text, /确认后再修改文件/)
   assert.match(AGENT_EXAMPLES.find(item => item.id === 'knowledge').text, /引用来源/)
-  assert.match(AGENT_EXAMPLES.find(item => item.id === 'memory').text, /记忆能力不可用/)
+  assert.match(AGENT_EXAMPLES.find(item => item.id === 'memory').text, /还记得哪些沟通偏好/)
   assert.match(AGENT_EXAMPLES.find(item => item.id === 'service').text, /等我明确同意后再办理/)
 })
 
@@ -25,6 +25,7 @@ test('conversation empty stage keeps the caption and moves extras into the guide
   assert.match(panel, /点按麦克风开始说话/)
   assert.match(panel, /voiceConnectionState !== 'occupied'/)
   assert.match(panel, /对话说明/)
+  assert.match(panel, /长期记忆/)
   assert.doesNotMatch(panel, /样本与演示/)
   assert.doesNotMatch(panel, /CAPABILITY_ENTRIES/)
   assert.doesNotMatch(panel, /onOpenDemos/)

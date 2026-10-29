@@ -33,12 +33,38 @@ import { ReaderSession } from './reader/reader-session.mjs'
 import { CONTENT_READER_CAPABILITY } from './frontend-tools.mjs'
 import { ClientToolSource } from '../frontend/tools/client-tool-source.mjs'
 import { frontendToolRegistry } from '../frontend/frontend-tools.mjs'
+import { canonicalScope } from '../core/memory-scopes.mjs'
+import { buildVoiceCapabilityManifest } from '../../../shared/voice-capability-manifest.mjs'
 
 const MAX_PENDING_AUDIO_CHUNKS = 30
 const RESPONSE_START_WATCHDOG_MS = 12000
 const PERMISSION_RESPONSE_GRACE_MS = 800
 const RESPONSE_CONTEXT_CLEANUP_MS = 30000
 const REALTIME_STABLE_CONNECTION_MS = 10000
+
+function voiceMemoryPolicy(profile) {
+  const configured = Array.isArray(profile?.memoryScopes)
+    ? profile.memoryScopes.map(value => String(value || '').trim().toLowerCase()).filter(Boolean)
+    : []
+  if (!configured.length) {
+    return { user: true, memory: true, conversation: true }
+  }
+  const scopes = new Set(configured)
+  return {
+    user: scopes.has('user') || scopes.has('profile') || scopes.has('rules'),
+    memory: scopes.has('memory') || scopes.has('long_term') || scopes.has('facts'),
+    conversation: scopes.has('conversation'),
+  }
+}
+
+function memoriesForVoice(memories, policy) {
+  return memories.filter(memory => {
+    const scope = canonicalScope(memory?.scope)
+    if (scope === 'user') return policy.user
+    if (scope === 'memory') return policy.memory
+    return true
+  })
+}
 
 function gatewayTurnId() {
   return `gateway_${randomUUID().replaceAll('-', '')}`
@@ -84,16 +110,17 @@ export function createRealtimeSessionRuntime({
   inputAssets, conversationSync, config, realtimeProviderRegistry,
   defaultRealtimeProvider, realtimeFrontendFactory,
   frontendRetrieval, frontendKnowledge, frontendToolSources,
+  resolveVoiceProfile = null,
   spawnThinkingDescription, taskAnnouncementFactory,
   workspace = '',
   avatarOutputFactory = null,
+  voiceCapabilityRuntime = null,
   contentStore = null,
   readerProgressByOwner = null,
   readerSessionsByOwner = null,
 }) {
   let closed = false
   let started = false
-  let inactivityTimer = null
   let avatarOutput = null
   let readerSession = null
   let presentationRuntime
@@ -192,11 +219,35 @@ export function createRealtimeSessionRuntime({
       inputPending: taskCoordinator.hasPendingInput(),
     })
     const workspaceCtx = workspaceConnectContext(workspace)
+    const activeVoiceId = sessionOutputVoice || config.cascade?.tts?.voice || ''
+    let voiceProfile = null
+    try {
+      voiceProfile = resolveVoiceProfile?.(ownerId, activeVoiceId) || null
+    } catch (error) {
+      connectionLogger.warn('voice.profile_context_failed', {
+        voiceId: activeVoiceId,
+        error: error.message,
+      })
+    }
+    const memoryPolicy = voiceMemoryPolicy(voiceProfile)
+    const allMemories = memoryService?.list(ownerId, { limit: 64 }) || []
+    const voiceContext = workspaceCtx.personaId ? {} : {
+      ...(voiceProfile?.personaId ? { personaId: voiceProfile.personaId } : {}),
+      voiceLabel: voiceProfile?.label || config.cascade?.tts?.voiceLabel || undefined,
+      voiceId: activeVoiceId || undefined,
+      ...(voiceProfile ? {
+        voiceProfileId: voiceProfile.id,
+        memoryScopes: [...(voiceProfile.memoryScopes || [])],
+      } : {}),
+    }
     return {
       ...workspaceCtx,
-      ...(workspaceCtx.voiceLabel ? {} : {
-        voiceLabel: config.cascade?.tts?.voiceLabel || undefined,
-        voiceId: config.cascade?.tts?.voice || undefined,
+      ...voiceContext,
+      speechCapabilities: voiceCapabilityRuntime?.manifest({
+        activeProvider: realtimeSession?.providerKey || defaultRealtimeProvider,
+      }) || buildVoiceCapabilityManifest({
+        config,
+        activeProvider: realtimeSession?.providerKey || defaultRealtimeProvider,
       }),
       client: clientContext,
       frontend: {
@@ -208,8 +259,8 @@ export function createRealtimeSessionRuntime({
         ])],
         tools: frontendSourceToolDefinitions(sessionToolSources),
       },
-      memories: memoryService?.list(ownerId, { limit: 64 }) || [],
-      recentMessages: frontendRecentMessages(),
+      memories: memoriesForVoice(allMemories, memoryPolicy),
+      recentMessages: memoryPolicy.conversation ? frontendRecentMessages() : [],
       ...(sessionAssistantProfile
         ? { assistantProfile: sessionAssistantProfile }
         : {}),
@@ -619,8 +670,14 @@ export function createRealtimeSessionRuntime({
     log: (event, fields) => connectionLogger.warn(event, fields),
     onPlayback: (state, id, reason) => {
       if (!presentationRuntime.has(id)) return
-      if (state === 'cancelled') presentationRuntime.cancelPlayback(id, { reason })
-      else if (outputEnabled && voiceAccess.isActive()) {
+      if (state === 'cancelled') {
+        realtimeSession.reportPlayback?.({ type: GatewayClientEvent.PLAYBACK_CANCELLED, responseId: id, reason })
+        presentationRuntime.cancelPlayback(id, { reason })
+      } else if (outputEnabled && voiceAccess.isActive()) {
+        realtimeSession.reportPlayback?.({
+          type: state === 'started' ? GatewayClientEvent.PLAYBACK_STARTED : GatewayClientEvent.PLAYBACK_ENDED,
+          responseId: id,
+        })
         if (state === 'started') presentationRuntime.startPlayback(id)
         else presentationRuntime.finishPlayback(id)
       }
@@ -631,6 +688,29 @@ export function createRealtimeSessionRuntime({
 
   const handleEvent = event => {
     if (closed) return
+    let capabilityChanged = false
+    if (event.type === 'input_audio_buffer.speech_started') {
+      capabilityChanged = voiceCapabilityRuntime?.record('speech.vad', {
+        evidence: `realtime:${realtimeSession.providerKey}:speech-boundary`,
+        provider: realtimeSession.providerKey,
+      }) === true
+    }
+    if (
+      event.type === 'conversation.item.input_audio_transcription.completed'
+      && realtimeSession.providerKey === 'cascade'
+      && String(event.transcript || event.text || '').trim()
+    ) {
+      capabilityChanged = voiceCapabilityRuntime?.record('speech.asr', {
+        evidence: 'realtime:cascade:final-transcript',
+      }) === true || capabilityChanged
+    }
+    if (capabilityChanged) {
+      realtimeSession.updateAgentContext({
+        speechCapabilities: voiceCapabilityRuntime.manifest({
+          activeProvider: realtimeSession.providerKey,
+        }),
+      })
+    }
     if (isSleepActivityEvent(event)) sleepController?.recordActivity()
     if (isResponseActivityEvent(event)) presentationRuntime.begin(event)
     if (inputs.handleProviderEvent(event)) return
@@ -1188,6 +1268,7 @@ export function createRealtimeSessionRuntime({
           turnId: playbackContext?.turnId || '',
           origin: playbackContext?.origin || 'model',
         })
+        realtimeSession.reportPlayback?.(event)
         presentationRuntime.startPlayback(id)
       }
     } else if (event.type === GatewayClientEvent.PLAYBACK_ENDED) {
@@ -1198,7 +1279,10 @@ export function createRealtimeSessionRuntime({
         responseKnown: presentationRuntime.has(id),
       })
       connectionLogger.info('realtime.playback.ended', { responseId: id, accepted })
-      if (accepted) presentationRuntime.finishPlayback(id)
+      if (accepted) {
+        realtimeSession.reportPlayback?.(event)
+        presentationRuntime.finishPlayback(id)
+      }
     } else if (event.type === GatewayClientEvent.PLAYBACK_CANCELLED) {
       const id = String(event.responseId || '')
       const accepted = acceptsPlaybackReceipt({
@@ -1210,6 +1294,7 @@ export function createRealtimeSessionRuntime({
         responseId: id, accepted, reason: String(event.reason || ''),
       })
       if (accepted) {
+        realtimeSession.reportPlayback?.(event)
         presentationRuntime.cancelPlayback(id, {
           reason: String(event.reason || ''),
         })

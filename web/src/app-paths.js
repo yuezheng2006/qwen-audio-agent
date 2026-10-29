@@ -1,7 +1,20 @@
-/** Root-absolute API path. Deep routes like /support must not resolve `api/` relatively. */
+/**
+ * Root-absolute API path in the browser. Electron's renderer server mounts
+ * the page below a per-instance token prefix, so desktop requests must keep
+ * that prefix or the protected Gateway proxy returns 404.
+ */
 export function apiUrl(path = '') {
   const suffix = String(path || '').replace(/^\/+/, '').replace(/^api\//, '')
-  return `/api/${suffix}`
+  let prefix = ''
+  try {
+    const location = globalThis.location
+    const desktop = new URLSearchParams(location?.search || '').get('desktop')
+    const match = desktop && location?.pathname?.match(/^\/([^/]+)\/?$/)
+    if (match) prefix = `/${match[1]}`
+  } catch {
+    // Non-browser callers keep the normal root-relative API path.
+  }
+  return `${prefix}/api/${suffix}`
 }
 
 export function realtimeSocketUrl(

@@ -53,10 +53,13 @@ export function desktopGatewayEnvironment({
   runtimeRoot = '',
   sourceRoot = '',
   platform = process.platform,
+  installedOnly = true,
 } = {}) {
   const merged = mergeRealtimeEnvironment(env, configured)
   // Wake-word capture and inference belong to the Desktop Client. Do not leak
   // that client preference or its model path into the Gateway child process.
+  delete merged.QWEN_AUDIO_WAKE_WORD_PHRASES
+  delete merged.QWEN_AUDIO_WAKE_WORD_THRESHOLD
   delete merged.QWEN_AUDIO_WAKE_WORD_ENABLED
   delete merged.QWEN_AUDIO_WAKE_WORD_MODEL_DIR
   return {
@@ -66,7 +69,7 @@ export function desktopGatewayEnvironment({
       platform,
     }),
     QWEN_AUDIO_AGENT_DESKTOP: '1',
-    QWEN_AUDIO_AGENT_DESKTOP_INSTALLED_ONLY: '1',
+    QWEN_AUDIO_AGENT_DESKTOP_INSTALLED_ONLY: installedOnly ? '1' : '0',
     ...(runtimeRoot
       ? { QWEN_AUDIO_AGENT_RUNTIME_ROOT: runtimeRoot }
       : {}),

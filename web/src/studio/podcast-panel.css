@@ -91,7 +91,6 @@
   min-height: 0;
 }
 
-#root .podcast-stage .studio-workbench,
 #root .podcast-stage .reading-embedded {
   flex: 1 1 auto;
   height: auto;
@@ -610,4 +609,21 @@
   #root .podcast-composer-bar .studio-service-caption {
     display: none;
   }
+}
+
+/* The solo workbench owns its measured height, including its action bar. */
+#root .podcast-stage .studio-workbench {
+  flex: 0 0 auto;
+}
+#root .podcast-hero {
+  padding-block: var(--space-3) var(--space-4);
+}
+
+/* One content inset aligns the mode switch and all workbench card edges. */
+#root .voice-studio-app .voice-studio-stage > [role="tabpanel"] > .podcast-panel {
+  box-sizing: border-box;
+  padding: var(--space-4);
+}
+#root .podcast-panel .podcast-hero {
+  padding-block: 0 var(--space-5);
 }

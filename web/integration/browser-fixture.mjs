@@ -4,7 +4,7 @@ import { chromium, webkit } from "playwright";
 import { fileURLToPath } from "node:url";
 
 // No gateway proxy: unmatched requests can never reach the user's running service.
-export async function browserFixture(t) {
+export async function browserFixture(t, { firstRun = false } = {}) {
   const server = await createServer({
     configFile: false,
     root: fileURLToPath(new URL("../", import.meta.url)),
@@ -31,6 +31,14 @@ export async function browserFixture(t) {
   const newPage = browser.newPage.bind(browser);
   browser.newPage = async (options) => {
     const page = await newPage(options);
+    // Existing feature tests start after first-run setup. Onboarding tests
+    // explicitly remove this marker to exercise the real first-run path.
+    if (!firstRun) await page.addInitScript(() => localStorage.setItem('lingora.onboarding.v1', JSON.stringify({ version: 1, status: 'completed' })));
+    if (process.env.LINGORA_QA_ALL_SURFACES === '1') {
+      await page.addInitScript(() => localStorage.setItem('lingora.surface.plugins', JSON.stringify({ transcribe: true, translate: true, singing: true })));
+    }
+    if (process.env.LINGORA_QA_TIMEOUT_MS) page.setDefaultTimeout(Number(process.env.LINGORA_QA_TIMEOUT_MS));
+
     await page.route("**/*", (route) => {
       const requestUrl = new URL(route.request().url());
       if (requestUrl.origin !== url) return route.abort("blockedbyclient");
@@ -81,6 +89,7 @@ const STUDIO_RAIL_LABEL = {
   翻译: "翻译",
   歌曲创作: "歌曲",
   视频配音: "转录",
+  模型与配置: "模型与配置",
 };
 
 const STUDIO_PANEL = {
@@ -191,17 +200,15 @@ export async function openStudio(page, url) {
   await openStudioView(page, "合成");
 }
 
-/** Demo chrome lives in conversation capability links and collapsed 本机与服务, not the page header. */
+/** Demo chrome lives on 设置 → 检查, not the homepage. */
 export async function openDemoLibrary(page) {
   const visible = page.getByRole("button", { name: "样本与演示", exact: true });
   if (await visible.first().isVisible().catch(() => false)) {
     await visible.first().click();
     return;
   }
-  await page.getByRole("button", { name: "首页", exact: true }).click();
-  await page.locator(".overview-check-details").evaluate((element) => {
-    element.open = true;
-  });
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByRole("button", { name: "检查", exact: true }).click();
   await page.getByRole("button", { name: "样本与演示", exact: true }).click();
 }
 

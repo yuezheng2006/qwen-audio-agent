@@ -18,6 +18,8 @@ const COMMANDS = new Set([
   'skill',
   'connect',
   'disconnect',
+  'models',
+  'voice',
 ])
 const GATEWAY_ACTIONS = new Set([
   'run',
@@ -34,6 +36,9 @@ const GATEWAY_ACTIONS = new Set([
 const BACKEND_PERMISSION_MODES = new Set(['native', 'full'])
 const TUI_AUDIO_MODES = new Set(['half', 'full'])
 const SKILL_ACTIONS = new Set(['install', 'list', 'remove', 'update'])
+const MODEL_ACTIONS = new Set([
+  'list', 'info', 'install', 'pause', 'verify', 'import', 'remove', 'prune', 'doctor',
+])
 
 export function createVoiceSessionId() {
   return `voice-${randomUUID().replaceAll('-', '')}`
@@ -120,6 +125,35 @@ function parseCommandArguments(argv, env) {
   const skillAction = command === 'skill' && args[0] && !args[0].startsWith('-')
     ? args.shift()
     : ''
+  const modelAction = command === 'models' && args[0] && !args[0].startsWith('-')
+    ? args.shift()
+    : ''
+  if (command === 'models' && !MODEL_ACTIONS.has(modelAction)) {
+    throw new Error(`models 需要子命令（可选：${[...MODEL_ACTIONS].join('、')}）`)
+  }
+  const modelTarget = command === 'models'
+    && !['list', 'prune', 'doctor'].includes(modelAction)
+    && args[0]
+    && !args[0].startsWith('-')
+    ? args.shift()
+    : ''
+  if (
+    command === 'models'
+    && !['list', 'prune', 'doctor'].includes(modelAction)
+    && !modelTarget
+  ) {
+    throw new Error(`models ${modelAction} 需要模型 ID 或本机路径`)
+  }
+  const voiceAction = command === 'voice' && args[0] && !args[0].startsWith('-')
+    ? args.shift()
+    : ''
+  if (command === 'voice' && voiceAction !== 'generate') {
+    throw new Error('voice 需要子命令 generate')
+  }
+  const voiceModel = command === 'voice' && args[0] && !args[0].startsWith('-')
+    ? args.shift()
+    : ''
+  if (command === 'voice' && !voiceModel) throw new Error('voice generate 需要模型 ID')
   if (command === 'skill' && !SKILL_ACTIONS.has(skillAction)) {
     throw new Error(
       `skill 需要子命令（可选：${[...SKILL_ACTIONS].join('、')}）`,
@@ -174,6 +208,17 @@ function parseCommandArguments(argv, env) {
     installTarget: '',
     skillAction,
     skillTarget,
+    modelAction,
+    modelTarget,
+    voiceAction,
+    voiceModel,
+    text: '',
+    output: '',
+    speaker: '',
+    referenceAudio: '',
+    referenceText: '',
+    instruction: '',
+    language: '',
     skillNames: [],
     skillList: false,
     openBrowser: true,
@@ -223,6 +268,20 @@ function parseCommandArguments(argv, env) {
       options.gatewayConfigurationSpecified = true
     } else if (argument === '--realtime-model') {
       options.realtimeModel = nextValue(args, index++, '--realtime-model')
+    } else if (argument === '--text') {
+      options.text = nextValue(args, index++, '--text')
+    } else if (argument === '--output') {
+      options.output = nextValue(args, index++, '--output')
+    } else if (argument === '--speaker') {
+      options.speaker = nextValue(args, index++, '--speaker')
+    } else if (argument === '--reference-audio') {
+      options.referenceAudio = nextValue(args, index++, '--reference-audio')
+    } else if (argument === '--reference-text') {
+      options.referenceText = nextValue(args, index++, '--reference-text')
+    } else if (argument === '--instruction') {
+      options.instruction = nextValue(args, index++, '--instruction')
+    } else if (argument === '--language') {
+      options.language = nextValue(args, index++, '--language')
     } else if (argument === '--name') {
       options.deviceLabel = nextValue(args, index++, '--name').trim()
     } else if (argument === '--legacy') {
@@ -273,6 +332,18 @@ function parseCommandArguments(argv, env) {
   if ((command !== 'config' || configAction !== 'set') && options.realtimeModel) {
     throw new Error('--realtime-model 只适用于 config set')
   }
+  if (command === 'voice' && (!options.text.trim() || !options.output.trim())) {
+    throw new Error('voice generate 需要 --text 和 --output')
+  }
+  if (command !== 'voice' && [
+    options.text,
+    options.output,
+    options.speaker,
+    options.referenceAudio,
+    options.referenceText,
+    options.instruction,
+    options.language,
+  ].some(Boolean)) throw new Error('语音生成参数只适用于 voice generate')
   if (options.deviceLabel && !(command === 'gateway' && gatewayAction === 'pair')) {
     throw new Error('--name 只适用于 gateway pair')
   }
@@ -312,8 +383,8 @@ function parseCommandArguments(argv, env) {
   if (options.installTarget === 'acp') {
     throw new Error('通用 ACP 接入的 Agent 请自行安装，并通过 ACP_COMMAND 配置')
   }
-  if (command !== 'install' && options.yes) {
-    throw new Error('--yes 只适用于 install')
+  if (command !== 'install' && !(command === 'models' && options.modelAction === 'install') && options.yes) {
+    throw new Error('--yes 只适用于 install 或 models install')
   }
   const skillInstall = command === 'skill' && skillAction === 'install'
   if (options.skillNames.length && !skillInstall) {
@@ -347,7 +418,7 @@ function parseCommandArguments(argv, env) {
     throw new Error('--no-open 只适用于 webui')
   }
   if (
-    !['setup', 'doctor'].includes(command)
+    !['setup', 'doctor', 'models', 'voice'].includes(command)
     && !(command === 'gateway' && ['pair', 'devices'].includes(gatewayAction))
     && options.json
   ) {
@@ -450,6 +521,10 @@ export function helpText() {
     '  qwenaudio skill list          查看已安装技能',
     '  qwenaudio skill remove NAME   移除技能',
     '  qwenaudio skill update        更新已安装技能',
+    '  qwenaudio models list|info|install|pause|verify|import|remove|prune|doctor',
+    '                              管理本地语音模型（--json 输出机器可读结果）',
+    '  qwenaudio voice generate MODEL --text 文本 --output FILE.wav',
+    '                              使用已安装本地模型生成语音',
     '',
     'Gateway 选项：',
     '  --url URL              Gateway 地址（覆盖 QWEN_AUDIO_AGENT_URL、HOST/PORT）',

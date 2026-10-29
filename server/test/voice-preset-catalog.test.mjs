@@ -36,6 +36,6 @@ test('preset catalog preserves persona voice metadata without exposing sample pa
   assert.equal(item.personaId, 'fengge')
   assert.deepEqual(item.styleTags, ['纪实', '松弛', '叙事'])
   assert.equal(item.requiresUserSample, false)
-  assert.deepEqual(catalog.get('demo-warm-female').memoryScopes, ['user', 'conversation'])
+  assert.deepEqual(catalog.get('demo-warm-female').memoryScopes, ['user', 'memory', 'conversation'])
   assert.ok(!('relativePath' in item))
 })

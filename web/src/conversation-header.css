@@ -153,13 +153,24 @@
 
 .app .voice-studio-drawer[hidden] { display: none !important; }
 /* One main header across conversation, studio and library. Orb has no this class. */
+#root .app > header.client-header {
+  box-sizing: border-box;
+  flex: 0 0 var(--layout-app-header-height);
+  --control-height-primary: 32px;
+  --control-font-size: 12px;
+}
+#root .app .client-header .lingora-mark > :is(svg, img) { width: 28px; height: 28px; border-radius: 8px; }
+#root .app .client-header :is(.session-action, .conversation-history-trigger, .header-mic) { height: 32px; min-height: 32px; }
+#root .app .client-header .session-action { padding: 0 12px; gap: 6px; }
+#root .app .client-header :is(.conversation-history-trigger, .header-mic) { width: 32px; min-width: 32px; padding: 0; }
 .app:not(.desktop-conversation-panel) > header.client-header { height: var(--layout-app-header-height); min-height: var(--layout-app-header-height); padding: 0 var(--space-5); background: var(--color-chat-page); border-bottom: 1px solid var(--color-chat-rule); }
 .app:not(.desktop-conversation-panel) .client-header .brand small { display: none; }
 .app:not(.desktop-conversation-panel) .client-header .brand { gap: var(--layout-icon-gap); min-width: 0; flex-shrink: 0; }
 .app:not(.desktop-conversation-panel) .client-header .brand-copy { min-width: 0; }
 .app:not(.desktop-conversation-panel) .client-header .brand-name { display: flex; align-items: baseline; gap: var(--space-2); color: var(--color-chat-ink); font-size: var(--font-size-ui); letter-spacing: 0; white-space: nowrap; }
 .app:not(.desktop-conversation-panel) .client-header .brand-name em { color: var(--color-chat-muted); font-size: var(--font-size-secondary); font-style: normal; font-weight: var(--font-weight-medium); }
-.app:not(.desktop-conversation-panel) .client-header .lingora-mark > svg { width: 32px; height: 32px; filter: none; }
+.app:not(.desktop-conversation-panel) .client-header .lingora-mark > svg,
+.app:not(.desktop-conversation-panel) .client-header .lingora-mark > img { width: 32px; height: 32px; filter: none; }
 .app:not(.desktop-conversation-panel) .client-header .topbar-actions { display: flex; flex-shrink: 0; gap: var(--space-2); justify-self: end; margin-left: 0; padding-left: 0; border-left: 0; }
 .app:not(.desktop-conversation-panel) .client-header .session-action,
 .app:not(.desktop-conversation-panel) .client-header .conversation-history-trigger,
@@ -218,6 +229,13 @@
 /* Conversation focuses on the exchange; technical details are secondary. */
 .app.conversation-workspace:not(.voice-studio-app) .session-inspector { display: none; }
 .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library) { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 1200px) {
+  .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library):not(.workspace-settings) {
+    grid-template-columns: minmax(0, 1fr) 224px;
+  }
+  .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library):not(.workspace-settings) > .conversation-canvas { grid-column: 1; grid-row: 1; min-height: 0; }
+  .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library):not(.workspace-settings) > .session-inspector { display: block; grid-column: 2; grid-row: 1; }
+}
 .app.conversation-workspace:not(.voice-studio-app) .workspace-heading { display: none; }
 .app.conversation-workspace:not(.voice-studio-app) .agent-experience { max-width: 640px; margin: var(--space-2) auto 0; border: 0; }
 .app .agent-experience-intro { display: none; }

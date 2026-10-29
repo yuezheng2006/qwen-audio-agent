@@ -54,16 +54,16 @@ export function conversationStatus({
   if (blocked === 'client_occupied') {
     return status('occupied', {
       label: '语音被占用',
-      detail: '点接手，让这个窗口占用语音。',
-      action: '接手语音',
+      detail: '点抢占，让这个窗口占用语音。',
+      action: '抢占语音',
       takeover: true,
     })
   }
   if (ownership === 'busy') {
     return status('occupied', {
       label: '语音被占用',
-      detail: '点接手，让这个窗口占用语音。',
-      action: '接手语音',
+      detail: '点抢占，让这个窗口占用语音。',
+      action: '抢占语音',
       takeover: true,
     })
   }

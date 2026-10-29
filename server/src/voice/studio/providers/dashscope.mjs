@@ -8,6 +8,18 @@ import {
 
 const ENDPOINT =
   'https://dashscope.aliyuncs.com/api/v1/services/audio/tts/customization'
+// Beijing voice-design models, newest online first (checked 2026-10-21).
+// https://help.aliyun.com/zh/model-studio/voice-design-user-guide
+const DESIGN_MODELS = [
+  'qwen-audio-3.1-tts-plus',
+  'qwen-audio-3.1-tts-flash',
+  'qwen-audio-3.0-tts-plus',
+  'qwen-audio-3.0-tts-flash',
+  'cosyvoice-v3.5-plus',
+  'cosyvoice-v3.5-flash',
+  'cosyvoice-v3-plus',
+  'cosyvoice-v3-flash',
+]
 const DEFAULT_TARGET_MODEL = 'qwen-audio-3.0-tts-flash'
 
 const CAPABILITIES = normalizeCapabilities({
@@ -46,20 +58,21 @@ export function createDashScopeCloneProvider({
     id: 'dashscope',
 
     capabilities() {
-      return { ...CAPABILITIES, canDesign: true, designConfigured: Boolean(resolveKey()), designModel: 'cosyvoice-v3.5-plus', sampleHints: { ...CAPABILITIES.sampleHints } }
+      return { ...CAPABILITIES, canDesign: true, designConfigured: Boolean(resolveKey()), designModel: DESIGN_MODELS[0], designModels: [...DESIGN_MODELS], sampleHints: { ...CAPABILITIES.sampleHints } }
     },
 
-    async design({ label, description, previewText }) {
+    async design({ label, description, previewText, targetModel = DESIGN_MODELS[0] }) {
+      if (!DESIGN_MODELS.includes(targetModel)) throw providerError({ errorCode: 'design_model_invalid', userMessage: '请选择支持声音设计的模型。' })
       const key = resolveKey()
       if (!key) throw providerError({ errorCode: 'provider_unconfigured', userMessage: '请先配置北京地域的百炼 API Key。' })
       const response = await fetchImpl(endpoint, {
         method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         signal: AbortSignal.timeout(60000),
-        body: JSON.stringify({ model: 'voice-enrollment', input: { action: 'create_voice', target_model: 'cosyvoice-v3.5-plus', voice_prompt: description, preview_text: previewText, prefix: sanitizeDashScopePrefix(label).slice(0, 10), language_hints: ['zh'] }, parameters: { sample_rate: 24000, response_format: 'wav' } }),
+        body: JSON.stringify({ model: 'voice-enrollment', input: { action: 'create_voice', target_model: targetModel, voice_prompt: description, preview_text: previewText, prefix: sanitizeDashScopePrefix(label).slice(0, 10), language_hints: ['zh'] }, parameters: { sample_rate: 24000, response_format: 'wav' } }),
       })
       const payload = await readResponsePayload(response)
       if (!response.ok || !payload?.output?.voice_id) throw providerError({ errorCode: 'design_failed', userMessage: '声音设计失败，请检查百炼账户权限、地域和额度。', retryable: response.status >= 500 })
-      return { remoteId: String(payload.output.voice_id), targetModel: 'cosyvoice-v3.5-plus', providerPayload: { voice_prompt: description, preview_text: previewText, request_id: payload.request_id }, previewAudio: payload.output.preview_audio }
+      return { remoteId: String(payload.output.voice_id), targetModel, providerPayload: { voice_prompt: description, preview_text: previewText, request_id: payload.request_id }, previewAudio: payload.output.preview_audio }
     },
 
     async designStatus(remoteId) {

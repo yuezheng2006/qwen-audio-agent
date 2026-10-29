@@ -6,6 +6,7 @@ import {
   buildInterruptedUserContent,
   createBargeInController,
   isBackchannel,
+  isCancelCommand,
   looksLikeEcho,
   shouldSuppressInterrupt,
   significantCharCount,
@@ -237,3 +238,60 @@ test('session cancels after sustained non-backchannel partial', async () => {
   releaseLlm?.({ text: '', toolCalls: [], finishReason: 'stop' })
   session.dispose()
 })
+
+test('explicit wait interrupts immediately during hold, but echo and negation do not', () => {
+  const confirms = []
+  const barge = createBargeInController({ isHoldActive: () => true, onConfirm: value => confirms.push(value) })
+  barge.armSoft()
+  barge.notePartial('别说了')
+  assert.equal(confirms[0]?.reason, 'explicit_wait')
+  assert.equal(barge.pending, false)
+  assert.equal(barge.decideOnSpeechEnd('别说了').action, 'wait')
+  assert.equal(confirms.length, 1)
+  barge.reset()
+  barge.armSoft()
+  assert.equal(barge.decideOnSpeechEnd('停').action, 'wait')
+  assert.equal(shouldSuppressInterrupt('please stop', { holdActive: true }), false)
+  assert.equal(shouldSuppressInterrupt('stop', { spokenSoFar: 'say stop to cancel' }), true)
+  const idle = createBargeInController()
+  for (const text of ["don't stop", '等一下要去哪里', '停止播放是什么意思']) {
+    assert.equal(idle.decideOnSpeechEnd(text).action, 'normal')
+  }
+  assert.equal(isCancelCommand('不用了'), true)
+  assert.equal(isCancelCommand('不用了，改去杭州'), false)
+  assert.equal(idle.decideOnSpeechEnd('不用了').action, 'cancel')
+  assert.equal(idle.decideOnSpeechEnd('算了').action, 'cancel')
+})
+
+for (const active of [false, true]) {
+  test(`wait command leaves session quiet (${active ? 'speaking' : 'idle'}) and next request resumes`, async () => {
+    const ws = new FakeWs()
+    let calls = 0
+    const texts = ['别说了', '请介绍一下杭州']
+    const session = new CascadeSession(ws, { cascadeConfig, adapters: {
+      createRecognizer: (_config, handlers) => new FakeRecognizer(handlers, { finalText: texts.shift() }),
+      createSynthesizer: () => ({ start: async () => {}, sendText() {}, finish: async () => {}, abort() {} }),
+      streamChat: async (_config, { signal }) => {
+        calls++
+        if (active && calls === 1) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
+        return { text: '', toolCalls: [], finishReason: 'stop' }
+      },
+    } })
+    try {
+      if (active) { session.enqueueResponse({}); await settle() }
+      const before = calls
+      session.bargeHoldUntil = Date.now() + 10000
+      session.handleSpeechStart()
+      await session.handleSpeechEnd()
+      await settle()
+      assert.equal(calls, before)
+      assert.equal(session.history.at(-1).content, '别说了')
+      assert.equal(session.responseQueue.length, 0)
+      assert.equal(session.isAssistantBusy(), false)
+      session.handleSpeechStart()
+      await session.handleSpeechEnd()
+      await settle()
+      assert.equal(calls, before + 1)
+    } finally { session.dispose() }
+  })
+}

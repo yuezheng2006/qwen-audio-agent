@@ -9,7 +9,7 @@ export function formatPreviewTime(seconds) {
 }
 
 const CJK_CHAR = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}/u
-const LATIN_TOKEN = /^[\p{Script=Latin}\p{Nd}'’.+\-]+$/u
+const LATIN_TOKEN = /^[\p{Script=Latin}\p{Nd}'’.+-]+$/u
 const SKIP_CHAR = /[\s·•・.．]/u
 
 function significantChars(text) {
@@ -17,26 +17,27 @@ function significantChars(text) {
 }
 
 /**
- * Avatar letter-mark from a display name.
- * CJK: 1 → 1, 2 → 2, 3 → all 3 (刘震云, 罗永浩, 白岩松 — never a 2-char slice).
- * 4+ CJK → first 3. Latin spaced names: word initials (Bai Yansong → BY).
+ * One readable mark for a voice without a portrait.
+ * CJK uses the first character of the name, so a Latin product prefix
+ * does not become the face ("MiniMax 精英青年" → 精).
+ * Spaced Latin names use two initials (Bai Yansong → BY).
  */
 export function voiceAvatarLabel(name) {
   const text = String(name || '').trim()
   if (!text) return '?'
-  const words = text.split(/\s+/).filter(Boolean)
-  const hasCjk = CJK_CHAR.test(text)
-  if (!hasCjk && words.length >= 2 && words.every(word => LATIN_TOKEN.test(word))) {
+  const chars = significantChars(text)
+  if (!chars.length) return '?'
+  const cjk = chars.find(char => CJK_CHAR.test(char))
+  if (cjk) return cjk
+  const words = text.split(/\s+/).filter(word => LATIN_TOKEN.test(word))
+  if (words.length >= 2) {
     return words
       .slice(0, 2)
       .map(word => Array.from(word)[0].toUpperCase())
       .join('')
   }
-  const chars = significantChars(text)
-  if (!chars.length) return '?'
-  if (hasCjk) return chars.slice(0, 3).join('')
-  if (chars.length <= 2) return chars.join('')
-  return chars[0].toUpperCase()
+  const latin = chars.find(char => /[\p{Script=Latin}\p{Nd}]/u.test(char)) || chars[0]
+  return String(latin).toUpperCase()
 }
 
 const PLACEHOLDER_NAMES = new Set([
@@ -57,7 +58,7 @@ export function showVoiceAvatar(name) {
   return Boolean(text) && !PLACEHOLDER_NAMES.has(text)
 }
 
-/** Text beside a 3-char avatar; empty when the avatar already is the name. */
+/** Name beside the mark. Empty when the mark already is the whole name. */
 export function voiceIdentityText(name) {
   const text = String(name || '').trim()
   if (!text) return ''
@@ -65,21 +66,21 @@ export function voiceIdentityText(name) {
   return voiceAvatarLabel(text) === text ? '' : text
 }
 
-/** Stable hash → low-sat HSL pair for avatar gradients (purple/indigo/slate band). */
+/** Stable hash → muted rose / ink / autumn fill. Skips cyan and tech blue. */
 export function voiceAvatarTone(name) {
   const text = String(name || '').trim()
   let hash = 0
   for (const char of text) {
     hash = (hash * 31 + char.codePointAt(0)) >>> 0
   }
-  // Hue band ~210–290 (indigo → violet); keep sat/light muted for dark UI
-  const hue = 210 + (hash % 81)
-  const sat = 28 + (hash % 18)
-  const lightFrom = 28 + ((hash >> 3) % 8)
-  const lightTo = 16 + ((hash >> 5) % 6)
+  const hues = [332, 348, 18, 36, 286, 308, 142, 262]
+  const hue = hues[hash % hues.length]
+  const sat = 24 + (hash % 12)
+  const lightFrom = 34 + ((hash >> 3) % 8)
+  const lightTo = 22 + ((hash >> 5) % 6)
   return {
     from: `hsl(${hue} ${sat}% ${lightFrom}%)`,
-    to: `hsl(${hue + 12} ${Math.max(18, sat - 8)}% ${lightTo}%)`,
+    to: `hsl(${hue} ${Math.max(16, sat - 6)}% ${lightTo}%)`,
   }
 }
 

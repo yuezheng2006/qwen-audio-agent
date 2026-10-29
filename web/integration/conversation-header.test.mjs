@@ -51,7 +51,7 @@ test('client header: compact settings preserve default preference, identify voic
  await page.waitForFunction(()=>Number.isFinite(document.querySelector('audio[aria-label="当前音色缓存试听"]')?.duration));
  assert.equal(previewReads,1);
  await page.getByLabel('选择前台语音引擎').selectOption('dashscope');
- await page.getByRole('dialog').getByText('由实时引擎管理',{exact:true}).waitFor();
+ await page.getByRole('dialog').locator('.header-voice-empty').filter({hasText:'通义实时'}).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('qwen-audio-agent.realtimeProvider')),'dashscope');
  await page.getByRole('dialog').getByText('连接',{exact:true}).click();
  await page.getByRole('dialog').getByText('realtime-selected-model',{exact:true}).waitFor();
@@ -153,6 +153,7 @@ test('client header: picking a voice stays in settings and does not open the lib
  await dialog.getByRole('option',{name:'赵本山',exact:true}).waitFor();
  const posted=page.waitForRequest(r=>r.url().includes('/api/voice/confirm')&&r.method()==='POST');
  await dialog.getByRole('option',{name:'刘震云',exact:true}).click();
+ await page.getByRole('button',{name:'确认切换并开新会话',exact:true}).click();
  await posted;
   assert.equal(confirmed,'liu');
   await page.waitForFunction(()=>[...document.querySelectorAll('[role=dialog] [role=option]')].some(el=>el.textContent.includes('刘震云')&&el.getAttribute('aria-selected')==='true'));

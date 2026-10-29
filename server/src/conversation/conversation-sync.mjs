@@ -12,6 +12,7 @@ function clean(value) {
 function recordedSnapshot(message) {
   return {
     ...message,
+    ...(message.playback ? { playback: { ...message.playback } } : {}),
     taskIds: [...(message.taskIds || [])],
     inputs: (message.inputs || []).map(input => ({ ...input })),
     ...(message.citations
@@ -142,6 +143,8 @@ export class ConversationSync {
     createdAt = null,
     historyPosition = null,
     final = true,
+    generatedContent,
+    playback,
   }, { notify = true } = {}) {
     if (this.recordFilter && !this.recordFilter({ ownerId, sessionId })) return null
     const normalized = clean(content)
@@ -161,6 +164,8 @@ export class ConversationSync {
         taskIds: [...new Set((taskIds || []).filter(Boolean))],
         inputs: (inputs || []).map(input => ({ ...input })),
       })
+      if (generatedContent !== undefined) existing.generatedContent = generatedContent
+      if (playback) existing.playback = { ...playback }
       if (citations?.length) {
         existing.citations = citations.map(citation => ({ ...citation }))
       }
@@ -184,6 +189,8 @@ export class ConversationSync {
       ...(citations?.length
         ? { citations: citations.map(citation => ({ ...citation })) }
         : {}),
+      ...(generatedContent !== undefined ? { generatedContent } : {}),
+      ...(playback ? { playback: { ...playback } } : {}),
       createdAt: Number(createdAt) || Date.now(),
       // Unlike seq, this watermark survives Session Journal restoration. Its
       // clock origin keeps legacy history order; increments handle equal times
@@ -278,6 +285,7 @@ export class ConversationSync {
     return (this.peek(ownerId, sessionId)?.messages || [])
       .map(message => ({
         ...message,
+        ...(message.playback ? { playback: { ...message.playback } } : {}),
         inputs: (message.inputs || []).map(input => ({ ...input })),
         ...(message.citations
           ? { citations: message.citations.map(citation => ({ ...citation })) }

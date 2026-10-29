@@ -198,3 +198,15 @@ test('validates the supported AG-UI activity event surface', () => {
   assert.equal(event.replace, true)
   assert.equal(event.activityType, 'qwen.audio.task')
 })
+
+
+test('playback offsets are optional finite nonnegative milliseconds', () => {
+  for (const type of ['playback.started', 'playback.ended', 'playback.cancelled']) {
+    const event = { type, responseId: 'response-1' }
+    assert.equal(parseGatewayClientMessage(event).playedMs, undefined)
+    assert.equal(parseGatewayClientMessage({ ...event, playedMs: 123.5 }).playedMs, 123.5)
+    for (const playedMs of [-1, Infinity, NaN, '100']) {
+      assert.equal(GatewayClientMessageSchema.safeParse({ ...event, playedMs }).success, false)
+    }
+  }
+})

@@ -15,7 +15,7 @@ import {
   ControlOp, DhavError, RecordKind, INPUT_AUDIO_FORMAT,
   encodePairedAv, encodeMediaEnd, encodeMediaEvent, decodeRecord, decodeControl,
 } from '../../protocol/dhav.mjs'
-import { createSpectrumRenderer } from './spectrum.mjs'
+import { createSpectrumRenderer, MOCK_FRAME_SAMPLES } from './spectrum.mjs'
 
 const require = createRequire(import.meta.url)
 const { WebSocketServer, WebSocket } = require('ws')
@@ -25,7 +25,7 @@ export const MOCK_PERSONAS = Object.freeze({
 })
 
 const FAULTS = ['first_media_timeout', 'media_stall', 'protocol_error', 'mid_turn_failure', 'channel_drop']
-const FRAME_SAMPLES = 960 // 40 ms @ 24 kHz == 25 fps
+const FRAME_SAMPLES = MOCK_FRAME_SAMPLES
 // A realtime renderer is fed by a model that produces reply audio faster than
 // realtime, so its input queue must absorb the whole turn (the excess over
 // realtime is buffered here and rendered out at frame cadence). 120 s covers any

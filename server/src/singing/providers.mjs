@@ -1,19 +1,41 @@
+import { inspectYue } from './yue-preflight.mjs'
+import { yueConfigured } from './yue.mjs'
 import { access, stat, readdir, readFile, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { resolve, isAbsolute } from 'node:path'
 
 export function singingConfig(env = process.env) {
-  return { minimaxKey: env.MINIMAX_API_KEY || '', minimaxRegion: env.SINGING_MINIMAX_REGION || 'global', murekaKey: env.MUREKA_API_KEY || '', murekaRegion: env.SINGING_MUREKA_REGION || 'china', aceUrl: env.SINGING_ACE_URL || '', aceKey: env.SINGING_ACE_API_KEY || '', python: env.SINGING_SEED_PYTHON || '', script: env.SINGING_SEED_SCRIPT || '', checkpoint: env.SINGING_SEED_CHECKPOINT || '', modelConfig: env.SINGING_SEED_CONFIG || '' }
+  return { yuePython: env.SINGING_YUE_PYTHON || '', yueModel: env.SINGING_YUE_MODEL || '', yueVae: env.SINGING_YUE_VAE || '', writerKey: env.DASHSCOPE_API_KEY || '', minimaxKey: env.MINIMAX_API_KEY || '', minimaxRegion: env.SINGING_MINIMAX_REGION || 'global', murekaKey: env.MUREKA_API_KEY || '', murekaRegion: env.SINGING_MUREKA_REGION || 'china', aceUrl: env.SINGING_ACE_URL || '', aceKey: env.SINGING_ACE_API_KEY || '', python: env.SINGING_SEED_PYTHON || '', script: env.SINGING_SEED_SCRIPT || '', checkpoint: env.SINGING_SEED_CHECKPOINT || '', modelConfig: env.SINGING_SEED_CONFIG || '' }
 }
 export function localAceUrl(raw) {
   const url = new URL(raw)
   if (url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw new Error('歌曲服务必须配置为本机 HTTP 地址')
   return url
 }
+export async function inspectAce(config, { fetchImpl = fetch } = {}) {
+  const base = localAceUrl(config.aceUrl)
+  const response = await fetchImpl(new URL('/v1/models', base), {
+    signal: AbortSignal.timeout(3000), redirect: 'error',
+    headers: config.aceKey ? { Authorization: `Bearer ${config.aceKey}` } : {},
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const payload = JSON.parse((await readBoundedResponse(response, 128 * 1024)).toString('utf8'))
+  if (payload.error || (payload.code && payload.code !== 200) || !Array.isArray(payload.data?.models)) throw new Error('模型列表格式无效')
+  const models = payload.data.models.filter(item => typeof item.name === 'string' && item.name.length > 0 && item.name.length <= 160).map(item => ({ id: item.name, label: item.name, isDefault: item.is_default === true }))
+  if (!models.length) throw new Error('服务尚未加载音乐模型')
+  return models.sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+}
 export async function singingCapabilities(config) {
   let ace = false
   try { localAceUrl(config.aceUrl); ace = true } catch { /* Not configured. */ }
+  let aceModels = [{ id: 'service-default', label: 'ACE-Step 1.5 · 服务默认模型（未验证）' }]
+  let aceReady = false
+  let aceReason = '请配置 SINGING_ACE_URL 并自行启动 ACE-Step 1.5。'
+  if (ace) {
+    try { aceModels = await inspectAce(config); aceReady = true; aceReason = `已连接本机服务，发现 ${aceModels.length} 个已加载模型；生成质量需试听验证。` }
+    catch (error) { aceReason = `本机引擎未就绪：${error.message}。请启动服务后刷新。` }
+  }
   let seed = false
   try {
     for (const path of [config.python, config.script, config.checkpoint, config.modelConfig]) {
@@ -22,10 +44,13 @@ export async function singingCapabilities(config) {
     await access(config.python, constants.X_OK)
     seed = true
   } catch { /* Optional local installation. */ }
-  return { providers: [
-    { id: 'minimax-music', mode: 'generate', location: 'cloud', configured: Boolean(config.minimaxKey) && ['global', 'china'].includes(config.minimaxRegion || 'global'), available: false, reason: '在线 music-3.0；需既有付费音乐 API 权限，密钥配置不代表账户已获准使用。' },
-    { id: 'mureka', mode: 'generate', location: 'cloud', configured: Boolean(config.murekaKey) && ['global', 'china'].includes(config.murekaRegion || 'china'), available: false, reason: '在线 Mureka；按生成首数计费，提交前需确认。账户额度尚未验证。' },
-    { id: 'ace-step', mode: 'generate', configured: ace, available: false, reason: ace ? '已配置本机服务；提交时连接，尚未验证模型就绪。' : '请配置 SINGING_ACE_URL 并自行启动 ACE-Step 1.5。' },
+  const yue = await yueConfigured(config)
+  const yuePreflight = await inspectYue(config)
+  return { writer: { configured: Boolean(config.writerKey), model: 'qwen-plus', label: '通义千问 · Qwen Plus' }, providers: [
+    { id: 'minimax-music', models: [{ id: 'music-3.0', label: 'MiniMax Music 3.0' }], mode: 'generate', location: 'cloud', configured: Boolean(config.minimaxKey) && ['global', 'china'].includes(config.minimaxRegion || 'global'), available: false, reason: '在线 music-3.0；需既有付费音乐 API 权限，密钥配置不代表账户已获准使用。' },
+    { id: 'mureka', models: [{ id: 'auto', label: 'Mureka · 自动选择' }], mode: 'generate', location: 'cloud', configured: Boolean(config.murekaKey) && ['global', 'china'].includes(config.murekaRegion || 'china'), available: false, reason: '在线 Mureka；按生成首数计费，提交前需确认。账户额度尚未验证。' },
+    { id: 'ace-step', models: aceModels, mode: 'generate', location: 'local', configured: ace, available: aceReady, reason: aceReason },
+    { id: 'yue-mlx', models: [{ id: 'yue2-8bit', label: 'YuE2 · MLX 8bit · 32 步' }], mode: 'generate', location: 'local', configured: yue, available: yuePreflight.ready, preflight: yuePreflight, reason: yuePreflight.ready ? '启动前检测通过；整曲稳定性与音质仍需生成验证。模型仅限非商业用途。' : '当前未通过启动前检测，请查看下方检测结果。' },
     { id: 'seed-vc', mode: 'convert', configured: seed, available: false, reason: seed ? '本机程序与模型文件已找到；提交时验证运行，禁止自动下载。' : '请配置 Seed-VC 的 Python、inference.py、checkpoint 和 config 绝对路径。' },
   ] }
 }
@@ -64,7 +89,7 @@ export async function generateSong(config, input, { signal, fetchImpl = fetch, p
     if (value.error || (value.code && value.code !== 200)) throw new Error('ACE-Step 拒绝了生成请求')
     return value.data
   }
-  const released = await request('/release_task', { prompt: input.prompt, lyrics: input.lyrics, audio_duration: input.duration, batch_size: 1, audio_format: 'wav', thinking: false })
+  const released = await request('/release_task', { ...(input.model && input.model !== 'service-default' ? { model: input.model } : {}), prompt: input.prompt, lyrics: input.instrumental ? '[Instrumental]' : input.lyrics, instrumental: Boolean(input.instrumental), audio_duration: input.duration, batch_size: 1, audio_format: 'wav', thinking: false })
   if (!released?.task_id) throw new Error('ACE-Step 未返回任务编号')
   for (;;) {
     signal.throwIfAborted()

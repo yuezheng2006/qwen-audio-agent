@@ -42,7 +42,7 @@ export default function HistoryRecords({
   const visible = history.filter(item => historyFilter !== 'saved' || item.saved)
   const heading = (
     <>
-      <span><Icon name="history" size={18} />{history.length ? <small className="studio-history-count">{history.length}</small> : null}</span>
+      <span><Icon name="history" size={16} /> 生成记录{history.length ? <small className="studio-history-count">{history.length}</small> : null}</span>
     </>
   )
   const renderItems = compact => (
@@ -78,8 +78,8 @@ export default function HistoryRecords({
                 <button type="button" className="studio-icon-button studio-history-action" aria-label="重试" title="重试" disabled={busy} onClick={() => onRetry(item)}>
                   <Icon name="refresh" size={16} />
                 </button>
-                <button type="button" className="studio-icon-button studio-history-action" aria-label="下载音频" title="下载音频" onClick={() => onDownload(item.url, item.id)}>
-                  <Icon name="download" size={16} />
+                <button type="button" className="studio-history-download studio-history-action" aria-label="下载音频" title="下载音频" onClick={() => onDownload(item.url, item.id)}>
+                  <Icon name="download" size={16} /><span className="studio-download-label">下载</span>
                 </button>
               </div>
               <div className="studio-history-actions-group">

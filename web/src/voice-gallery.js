@@ -139,13 +139,38 @@ export function recommendedVoiceProfiles(profiles = []) {
 
 /** User-facing service names; transport IDs belong in configuration details. */
 export function voiceServiceLabel(provider) {
-  return ({ dashscope: "通义语音", "macos-say": "本机朗读", minimax: "海螺语音", fish: "Fish 语音", listenhub: "ListenHub 语音" })[provider] || "语音服务"
+  return ({ "local-audiocpp": "本地语音模型", dashscope: "通义语音", "macos-say": "本机朗读", minimax: "海螺语音", fish: "Fish 语音", listenhub: "ListenHub 语音", gemini: "Gemini Audio" })[provider] || "语音服务"
 }
 
 export function designModelLabel(model) {
   const raw = String(model || '').trim()
   if (!raw) return ''
-  return raw.replace(/^cosyvoice-?/i, 'CosyVoice ')
+  if (raw === 'voice-design-1') return 'Fish Voice Design 1'
+  const qwen = raw.match(/^qwen-audio-(\d+(?:\.\d+)?)-tts-(plus|flash|next)$/i)
+  if (qwen) {
+    const tier = { plus: 'Plus', flash: 'Flash', next: 'Next' }[qwen[2].toLowerCase()]
+    return `Qwen Audio ${qwen[1]} ${tier}`
+  }
+  const speech = raw.match(/^speech-(\d+(?:\.\d+)?)-(hd|turbo)$/i)
+  if (speech) {
+    const tier = speech[2].toLowerCase() === 'hd' ? 'HD' : 'Turbo'
+    return `Speech ${speech[1]} ${tier}`
+  }
+  const cosy = raw.match(/^cosyvoice-?(v[\d.]+)-(plus|flash)$/i)
+  if (cosy) {
+    const tier = cosy[2].toLowerCase() === 'plus' ? 'Plus' : 'Flash'
+    return `CosyVoice ${cosy[1]} ${tier}`
+  }
+  return raw.replace(/^cosyvoice-?/i, 'CosyVoice ').replace(/^qwen-audio-/i, 'Qwen Audio ')
+}
+
+/** Short chip label once the platform card already names the service. */
+export function designModelChipLabel(model) {
+  return designModelLabel(model)
+    .replace(/^Qwen Audio /, '')
+    .replace(/^Speech /, '')
+    .replace(/^CosyVoice /, 'Cosy ')
+    .replace(/^Fish /, '')
 }
 
 /** Always-visible design chrome: service first, model second. */
@@ -180,6 +205,31 @@ export function voiceCardBlurb(profile) {
     return profile.styleTags.slice(0, 3).join(' · ')
   }
   return voiceOriginLabel(profile)
+}
+
+export function voiceAgentBinding(profile) {
+  const training = voiceTrainingFromLabel(
+    profile?.label,
+    profile?.remote_voice_id || profile?.remoteId,
+  )
+  const personaId = String(profile?.personaId || training?.personaId || '').trim()
+  const scopes = Array.isArray(profile?.memoryScopes) && profile.memoryScopes.length
+    ? profile.memoryScopes
+    : training?.memoryScopes || ['user', 'memory', 'conversation']
+  const normalized = new Set(scopes.map(value => String(value || '').trim().toLowerCase()))
+  const memory = [
+    normalized.has('user') ? '偏好' : '',
+    normalized.has('memory') ? '长期记忆' : '',
+    normalized.has('conversation') ? '当前对话' : '',
+  ].filter(Boolean)
+  return {
+    personaId: personaId || 'generic',
+    skill: personaId && personaId !== 'generic'
+      ? `${friendlyVoiceName(profile)} Skill`
+      : '通用 Skill',
+    memory,
+    label: `记忆：${memory.join('、') || '不注入'} · ${personaId && personaId !== 'generic' ? `${friendlyVoiceName(profile)} Skill` : '通用 Skill'}`,
+  }
 }
 
 export function filterVoicesByOrigin(profiles = [], origin = 'all') {

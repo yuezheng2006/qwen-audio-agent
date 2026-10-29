@@ -20,6 +20,10 @@ import {
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { resolveRuntimePaths } from '../shared/runtime-paths.mjs'
+import { SMART_TURN_MODEL_SHA256 } from '../server/src/voice/cascade/smart-turn-model.mjs'
+import { SILERO_MODEL_SHA256 } from '../server/src/voice/cascade/silero-vad.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const target = resolve(root, 'clients/lingora-desktop/runtime')
@@ -45,6 +49,50 @@ for (const directory of ['scripts', 'server', 'shared', 'config']) {
 }
 
 writeFileSync(join(target, 'package.json'), `${JSON.stringify(runtimePackage, null, 2)}\n`)
+
+const vadModelSource = process.env.CASCADE_VAD_MODEL_PATH || join(resolveRuntimePaths().modelDirectory, 'silero-vad', 'silero_vad.onnx')
+const vadModelTarget = join(target, 'models', 'silero-vad')
+rmSync(vadModelTarget, { recursive: true, force: true })
+if (existsSync(vadModelSource)) {
+  const bytes = readFileSync(vadModelSource)
+  if (createHash('sha256').update(bytes).digest('hex') !== SILERO_MODEL_SHA256) {
+    throw new Error('Refusing to bundle an unverified Silero VAD model')
+  }
+  mkdirSync(vadModelTarget, { recursive: true })
+  writeFileSync(join(vadModelTarget, 'silero_vad.onnx'), bytes)
+  copyFileSync(join(root, 'config/licenses/Silero-VAD-LICENSE.txt'), join(vadModelTarget, 'LICENSE.txt'))
+}
+
+const turnModelSource = process.env.CASCADE_SMART_TURN_MODEL_PATH || join(resolveRuntimePaths().modelDirectory, 'smart-turn', 'smart-turn-v3.2-cpu.onnx')
+const turnModelTarget = join(target, 'models', 'smart-turn')
+rmSync(turnModelTarget, { recursive: true, force: true })
+if (existsSync(turnModelSource)) {
+  const bytes = readFileSync(turnModelSource)
+  if (createHash('sha256').update(bytes).digest('hex') !== SMART_TURN_MODEL_SHA256) throw new Error('Refusing to bundle an unverified Smart Turn model')
+  mkdirSync(turnModelTarget, { recursive: true })
+  writeFileSync(join(turnModelTarget, 'smart-turn-v3.2-cpu.onnx'), bytes)
+  copyFileSync(join(root, 'config/licenses/Smart-Turn-LICENSE.txt'), join(turnModelTarget, 'LICENSE.txt'))
+}
+
+// Include the pinned native backend and model when installed on the build host.
+const omniManifest = JSON.parse(readFileSync(join(root, 'config/omni-asr-manifest.json'), 'utf8'))
+const omniPaths = resolveRuntimePaths()
+const omniGroups = [
+  [join(omniPaths.dataDirectory, 'runtimes/sglang-omni-v1.16.0/bin'), join(target, 'runtimes/omni/bin'), omniManifest.runtimeFiles],
+  [join(omniPaths.modelDirectory, 'omni-qwen3-asr-0.6b-4bit'), join(target, 'models/omni-qwen3-asr-0.6b-4bit'), omniManifest.model.files],
+]
+for (const [, destination] of omniGroups) rmSync(destination, { recursive: true, force: true })
+if (process.platform === 'darwin' && process.arch === 'arm64' && omniGroups.every(([source, , files]) => Object.keys(files).every(name => existsSync(join(source, name))))) {
+  for (const [source, destination, files] of omniGroups) {
+    mkdirSync(destination, { recursive: true })
+    for (const [name, hash] of Object.entries(files)) {
+      if (createHash('sha256').update(readFileSync(join(source, name))).digest('hex') !== hash) throw new Error(`Unverified Omni asset: ${name}`)
+      copyFileSync(join(source, name), join(destination, name))
+    }
+  }
+  chmodSync(join(target, 'runtimes/omni/bin/qwen3_asr_server'), 0o755)
+  console.log('Bundled pinned SGLang Omni native runtime and Qwen3-ASR model')
+}
 
 const nodeSource = process.env.LINGORA_NODE_BINARY
   || (

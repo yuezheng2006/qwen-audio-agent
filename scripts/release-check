@@ -132,6 +132,20 @@ if (
 ) {
   throw new Error('GitHub release job does not explicitly select its repository')
 }
+const releaseWorkflow = readFileSync('.github/workflows/release.yml', 'utf8')
+if (
+  !releaseWorkflow.includes('WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}')
+  || !releaseWorkflow.includes('Get-AuthenticodeSignature')
+  || !releaseWorkflow.includes('--config.forceCodeSigning=true')
+) {
+  throw new Error('Windows release artifacts are not signed and verified')
+}
+if (
+  desktopBuildConfig.includes('local-models/**/*')
+  || desktopBuildConfig.includes('audio-cpp/bin')
+) {
+  throw new Error('desktop package must not bundle local model weights or runtime binaries')
+}
 for (const workflow of [
   '.github/workflows/ci.yml',
   '.github/workflows/mobile.yml',

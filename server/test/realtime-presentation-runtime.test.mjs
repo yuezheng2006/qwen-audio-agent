@@ -13,6 +13,7 @@ function harness({
   playbackReceipts = true,
   announcementWindow = null,
   responseContextCleanupMs = 60_000,
+  playbackHistory = false,
 } = {}) {
   const events = []
   const records = []
@@ -24,7 +25,7 @@ function harness({
   const frontend = {
     ready: true,
     provider: { outputSampleRate: 24000 },
-    capabilities: { perResponseInstructions },
+    capabilities: { perResponseInstructions, playbackHistory },
     ensureResponse: async (...args) => calls.push(['ensureResponse', ...args]),
   }
   const terminalResponses = new Set(terminalToolResponses)
@@ -344,6 +345,44 @@ test('holds audio transcripts until playback starts and records them once', () =
   )
 })
 
+test('releases audio transcripts without playback receipts for a non-voice client', () => {
+  const { runtime, events, records } = harness({ nonVoiceClient: true })
+
+  deliver(runtime, {
+    type: 'response.audio.delta',
+    response_id: 'response-1',
+    delta: 'audio',
+    __voiceContext: { turnId: 'turn-1', turnGeneration: 1 },
+  })
+  deliver(runtime, {
+    type: 'response.audio_transcript.delta',
+    response_id: 'response-1',
+    delta: '长期记忆中的探针是',
+  })
+  deliver(runtime, {
+    type: 'response.audio_transcript.done',
+    response_id: 'response-1',
+    transcript: 'evermind-live-20260930',
+  })
+  deliver(runtime, {
+    type: 'response.done',
+    response: { id: 'response-1', status: 'completed' },
+  })
+
+  assert.deepEqual(
+    events.filter(event => event.type.startsWith('transcript.')).map(event => ({
+      type: event.type,
+      content: event.content,
+    })),
+    [
+      { type: 'transcript.delta', content: '长期记忆中的探针是' },
+      { type: 'transcript.final', content: 'evermind-live-20260930' },
+    ],
+  )
+  assert.equal(records.length, 1)
+  assert.equal(runtime.has('response-1'), false)
+})
+
 test('retires an audio response only after response, transcript and playback end', () => {
   const { runtime } = harness()
 
@@ -568,4 +607,35 @@ test('a provider failure retries an undelivered announcement', () => {
     calls.find(([name]) => name === 'retryMany'),
     ['retryMany', ['work-1']],
   )
+})
+
+
+test('playback correction survives late transcript flush and is kept for restored context', () => {
+  const { runtime, records } = harness()
+  deliver(runtime, { type: 'response.audio.delta', response_id: 'response-1', delta: 'AAAA' })
+  deliver(runtime, {
+    type: 'response.audio_transcript.done', response_id: 'response-1', transcript: '完整生成的回答',
+  })
+  const correction = {
+    type: 'response.playback_corrected', response_id: 'response-1',
+    content: '[尚未确认播放内容]', generated_text: '完整生成的回答',
+    playback: { playedMs: null, precision: 'unknown', status: 'pending' },
+  }
+  runtime.handle(correction)
+  runtime.startPlayback('response-1')
+  assert.equal(records.at(-1).content, correction.content)
+  assert.equal(records.at(-1).generatedContent, correction.generated_text)
+  runtime.cancelPlayback('response-1', { reason: 'user_interruption' })
+  runtime.handle({ ...correction, content: '已确认的一句。', playback: { playedMs: 1000, precision: 'provider-boundary', status: 'cancelled' } })
+  assert.equal(records.at(-1).content, '已确认的一句。')
+  assert.equal(records.at(-1).id, 'voice:assistant:response-1')
+})
+
+
+test('providers with playback history do not record generated transcripts as heard', () => {
+  const { runtime, records } = harness({ playbackHistory: true })
+  deliver(runtime, { type: 'response.audio.delta', response_id: 'response-1', delta: 'AAAA' })
+  runtime.startPlayback('response-1')
+  deliver(runtime, { type: 'response.audio_transcript.done', response_id: 'response-1', transcript: '未确认已播放的内容' })
+  assert.equal(records.length, 0)
 })

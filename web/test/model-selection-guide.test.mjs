@@ -62,6 +62,16 @@ test('OmniVoice is listed as a local multilingual cloning candidate without prom
   assert.match(omnivoice.limitation, /未接入/)
 })
 
+test('Nemotron diarization is explicit and not confused with ASR or voice cloning', () => {
+  const diarization = selectModels(SPEECH_MODEL_CATALOG, { category: 'diarization', scenario: 'diarization' })
+  assert.equal(diarization.length, 1)
+  assert.equal(diarization[0].id, 'diarization:nemotron-3')
+  assert.equal(diarization[0].integrated, false)
+  assert.match(diarization[0].detail, /谁在什么时候说话/)
+  assert.match(diarization[0].limitation, /匿名标签/)
+  assert(!selectModels(SPEECH_MODEL_CATALOG, { category: 'asr' }).some(model => model.id === 'diarization:nemotron-3'))
+})
+
 
 test('R2T2 is a true-streaming Agent input option without becoming the default engine', () => {
   const r2t2 = SPEECH_MODEL_CATALOG.find(model => model.id === 'asr:r2t2')
@@ -84,4 +94,71 @@ test('unified audio models keep one identity across ASR and TTS filters', () => 
   assert.equal(tts.length, 1)
   assert.equal(asr[0], tts[0])
   assert.equal(asr[0].category, 'audio')
+})
+
+test('Ming-3.0 five open-weight models and Fish Audio Drama 3 are indexed across ASR, TTS, and unified audio', () => {
+  const mingTts = SPEECH_MODEL_CATALOG.find(model => model.id === 'tts:ming')
+  assert(mingTts)
+  assert.equal(mingTts.integrated, true)
+  assert.equal(mingTts.local, true)
+  assert.equal(mingTts.model, 'inclusionAI/Ming-3.0-tts-0.5B')
+  assert(mingTts.scenarios.includes('dialect-tts'))
+  assert.match(mingTts.limitation, /0\.800%/)
+  assert.match(mingTts.limitation, /1\.584%/)
+  assert.match(mingTts.deployment, /Qwen2\.5-0\.5B/)
+  assert.match(mingTts.deployment, /1\.3B/)
+
+  const mingAsr = SPEECH_MODEL_CATALOG.find(model => model.id === 'asr:ming')
+  assert(mingAsr)
+  assert.equal(mingAsr.integrated, true)
+  assert.equal(mingAsr.local, true)
+  assert.equal(mingAsr.model, 'inclusionAI/Ming-3.0-asr-tiny')
+  assert(mingAsr.scenarios.includes('dialect-asr'))
+  assert.match(mingAsr.deployment, /8\.6B/)
+  assert.match(mingAsr.limitation, /3\.55/)
+  assert.doesNotMatch(mingAsr.detail, /Whisper/)
+  assert.doesNotMatch(mingAsr.deployment, /约 9B/)
+
+  const mingAudio = SPEECH_MODEL_CATALOG.find(model => model.id === 'audio:ming-3')
+  assert(mingAudio)
+  assert.equal(mingAudio.category, 'audio')
+  assert.equal(mingAudio.integrated, false)
+  assert.deepEqual(mingAudio.categories, ['asr', 'tts'])
+  assert.match(mingAudio.detail, /82\.00/)
+  assert.match(mingAudio.detail, /86\.74/)
+  assert.doesNotMatch(mingAudio.deployment, /21GB|单卡可跑/)
+
+  const fishCloud = SPEECH_MODEL_CATALOG.find(model => model.id === 'tts:fish')
+  assert(fishCloud)
+  assert.equal(fishCloud.integrated, true)
+  assert.equal(fishCloud.model, 'drama-3')
+  assert.match(fishCloud.limitation, /previous_takes/)
+
+  const fishLocal = SPEECH_MODEL_CATALOG.find(model => model.id === 'tts:fish-local')
+  assert(fishLocal)
+  assert.match(fishLocal.detail, /35B-A3B/)
+  assert.match(fishLocal.realtime, /88\.9ms/)
+
+  const tensorfold = SPEECH_MODEL_CATALOG.find(model => model.id === 'tts:drama-tensorfold')
+  assert(tensorfold)
+  assert.equal(tensorfold.integrated, true)
+  assert.equal(tensorfold.local, true)
+  assert.equal(tensorfold.model, 'fishaudio/drama-3')
+  assert.match(tensorfold.limitation, /vq_codes/)
+  assert.match(tensorfold.deployment, /Apple Silicon/)
+
+  const asrNext = SPEECH_MODEL_CATALOG.find(model => model.id === 'asr:qwen-audio-3.1-next')
+  assert(asrNext)
+  assert.equal(asrNext.integrated, false)
+  assert.equal(asrNext.model.includes('filetrans'), false)
+
+  const filetrans = SPEECH_MODEL_CATALOG.find(model => model.id === 'asr:qwen-audio-3.1-filetrans')
+  assert(filetrans)
+  assert.equal(filetrans.integrated, true)
+  assert.equal(filetrans.model, 'qwen-audio-3.1-asr-flash-filetrans')
+
+  const ttsNext = SPEECH_MODEL_CATALOG.find(model => model.id === 'tts:qwen-audio-3.1-next')
+  assert(ttsNext)
+  assert.equal(ttsNext.integrated, true)
+  assert.equal(ttsNext.model, 'qwen-audio-3.1-tts-next')
 })

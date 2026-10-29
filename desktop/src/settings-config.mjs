@@ -1,3 +1,4 @@
+import { normalizeWakeWordPhrases, normalizeWakeWordThreshold, normalizeWakeWordKeywordThresholds, normalizeWakeWordMaxActivePaths, DEFAULT_WAKE_WORD_PHRASES, DEFAULT_WAKE_WORD_THRESHOLD } from '../../shared/wake-word-config.mjs'
 import { parseEnv } from 'node:util'
 import {
   backendDefinition,
@@ -27,6 +28,11 @@ const DEFAULTS = {
   autoHideSeconds: 60,
   wakeShortcut: 'CommandOrControl+Shift+Space',
   wakeWordEnabled: false,
+  wakeWordPhrases: DEFAULT_WAKE_WORD_PHRASES,
+  wakeWordThreshold: DEFAULT_WAKE_WORD_THRESHOLD,
+  wakeWordKeywordThresholds: '',
+  wakeWordMaxActivePaths: 4,
+  wakeWordDualStream: false,
   ...realtimeSettingsValues(),
   agentProtocol: 'none',
   backendModel: '',
@@ -44,6 +50,11 @@ const CLIENT_SETTING_KEYS = {
   autoHideSeconds: 'QWEN_AUDIO_DESKTOP_AUTO_HIDE_SECONDS',
   wakeShortcut: 'QWEN_AUDIO_DESKTOP_WAKE_SHORTCUT',
   wakeWordEnabled: 'QWEN_AUDIO_WAKE_WORD_ENABLED',
+  wakeWordPhrases: 'QWEN_AUDIO_WAKE_WORD_PHRASES',
+  wakeWordThreshold: 'QWEN_AUDIO_WAKE_WORD_THRESHOLD',
+  wakeWordKeywordThresholds: 'QWEN_AUDIO_WAKE_WORD_KEYWORD_THRESHOLDS',
+  wakeWordMaxActivePaths: 'QWEN_AUDIO_WAKE_WORD_MAX_ACTIVE_PATHS',
+  wakeWordDualStream: 'QWEN_AUDIO_WAKE_WORD_DUAL_STREAM',
   language: 'QWEN_AUDIO_DESKTOP_LANGUAGE',
 }
 
@@ -270,6 +281,11 @@ export function parseSettings(content = '', fallback = {}) {
       'QWEN_AUDIO_DESKTOP_WAKE_SHORTCUT',
       fallback.QWEN_AUDIO_DESKTOP_WAKE_SHORTCUT ?? DEFAULTS.wakeShortcut,
     )),
+    wakeWordPhrases: normalizeWakeWordPhrases(configured(values, 'QWEN_AUDIO_WAKE_WORD_PHRASES', fallback.QWEN_AUDIO_WAKE_WORD_PHRASES ?? DEFAULTS.wakeWordPhrases)),
+    wakeWordThreshold: normalizeWakeWordThreshold(configured(values, 'QWEN_AUDIO_WAKE_WORD_THRESHOLD', fallback.QWEN_AUDIO_WAKE_WORD_THRESHOLD ?? DEFAULTS.wakeWordThreshold)),
+    wakeWordKeywordThresholds: normalizeWakeWordKeywordThresholds(configured(values, 'QWEN_AUDIO_WAKE_WORD_KEYWORD_THRESHOLDS', fallback.QWEN_AUDIO_WAKE_WORD_KEYWORD_THRESHOLDS ?? ''), configured(values, 'QWEN_AUDIO_WAKE_WORD_PHRASES', fallback.QWEN_AUDIO_WAKE_WORD_PHRASES ?? DEFAULTS.wakeWordPhrases)),
+    wakeWordMaxActivePaths: normalizeWakeWordMaxActivePaths(configured(values, 'QWEN_AUDIO_WAKE_WORD_MAX_ACTIVE_PATHS', fallback.QWEN_AUDIO_WAKE_WORD_MAX_ACTIVE_PATHS ?? DEFAULTS.wakeWordMaxActivePaths)),
+    wakeWordDualStream: String(configured(values, 'QWEN_AUDIO_WAKE_WORD_DUAL_STREAM', fallback.QWEN_AUDIO_WAKE_WORD_DUAL_STREAM ?? false)).toLowerCase() === 'true',
     wakeWordEnabled: String(
       configured(
         values,
@@ -340,6 +356,11 @@ export function normalizeSettings(settings = {}) {
       settings.wakeShortcut ?? DEFAULTS.wakeShortcut,
     ),
     wakeWordEnabled: Boolean(settings.wakeWordEnabled),
+    wakeWordPhrases: normalizeWakeWordPhrases(settings.wakeWordPhrases),
+    wakeWordThreshold: normalizeWakeWordThreshold(settings.wakeWordThreshold),
+    wakeWordKeywordThresholds: normalizeWakeWordKeywordThresholds(settings.wakeWordKeywordThresholds, settings.wakeWordPhrases),
+    wakeWordMaxActivePaths: normalizeWakeWordMaxActivePaths(settings.wakeWordMaxActivePaths),
+    wakeWordDualStream: settings.wakeWordDualStream === true,
     ...normalizeRealtimeSettings(settings, realtimeProvider),
     agentProtocol,
     backendModel: String(

@@ -10,6 +10,8 @@ import { agentProtocolLabel, backendsFromExecutables, isAllowedAgentProtocol } f
 import AppUpdateSettings from './AppUpdateSettings.jsx'
 import AudioDeviceSettings from './AudioDeviceSettings.jsx'
 import AppearanceSettings from './AppearanceSettings.jsx'
+import CapabilityCheckPanel from './CapabilityCheckPanel.jsx'
+import FocusSettings from './FocusSettings.jsx'
 import MemoryControlPanel from './MemoryControlPanel.jsx'
 import { apiUrl } from './app-paths.js'
 import { WEB_APP_VERSION } from './app-version.js'
@@ -50,6 +52,8 @@ const SETTINGS_ICONS = {
   lock: 'lock',
   scroll: 'file',
   info: 'info',
+  check: 'checkCircle',
+  focus: 'faders',
 }
 
 function ConnectionSettings({ active, providers, selected, runtime, onSelectProvider }) {
@@ -111,18 +115,24 @@ function AboutSettings({ active }) {
 
 export default function GlobalSettingsPanel({
   active,
+  onClose,
   environment,
   onEnvironmentChange,
   runtime,
   onOpenVoices,
+  onOpenModels,
   providers,
   selected,
   onSelectProvider,
   onLanguageChange,
+  onOpenDemos,
+  onOpenOnboarding,
+  enabledSurfaces,
+  onToggleSurface,
   initialPage = DEFAULT_SETTINGS_PAGE,
   onInitialPageConsumed,
 }) {
-  const [page, setPage] = useState(initialPage)
+  const [page, setPage] = useState(initialPage || DEFAULT_SETTINGS_PAGE)
   const [query, setQuery] = useState('')
   const searchRef = useRef(null)
   const panelRef = useRef(null)
@@ -153,8 +163,9 @@ export default function GlobalSettingsPanel({
   const currentVoiceRaw = runtime?.cascade?.voiceLabel || runtime?.realtimeVoiceLabel || ''
   const currentVoiceName = currentVoiceRaw ? friendlyVoiceName({ label: currentVoiceRaw }) : '尚未获取音色'
   useEffect(() => {
-    if (!active || initialPage !== 'keys') return undefined
-    setPage('keys')
+    if (!active || !flattenSettingsItems().some(item => item.id === initialPage)) return undefined
+    setPage(initialPage)
+    setQuery('')
     onInitialPageConsumed?.()
   }, [active, initialPage, onInitialPageConsumed])
   useEffect(() => {
@@ -311,6 +322,12 @@ export default function GlobalSettingsPanel({
   return (
     <section ref={panelRef} hidden={!active} className="global-settings-panel" aria-label="全局设置">
       <nav className="settings-nav" aria-label="设置分类">
+        <div className="settings-nav-header">
+          <button type="button" className="settings-back-button" onClick={onClose} aria-label="返回工作区">
+            <span aria-hidden="true">←</span>
+            <strong>设置</strong>
+          </button>
+        </div>
         <div className="settings-search">
           <input
             ref={searchRef}
@@ -355,14 +372,19 @@ export default function GlobalSettingsPanel({
           <h1>{current?.label || '设置'}</h1>
         </header>
 
+        <div hidden={page !== 'models'} className="settings-page-slot"><div className="settings-page"><section className="settings-card"><h2>本地模型与运行时</h2><p>在模型中心搜索模型、安装权重、检查运行状态并试听。账号密钥与服务地址在全局设置中管理。</p><button type="button" onClick={onOpenModels}>打开模型中心</button></section></div></div>
         <div hidden={page !== 'appearance'} className="settings-page-slot">
           <AppearanceSettings onLanguageChange={onLanguageChange} />
+        </div>
+
+        <div hidden={page !== 'focus'} className="settings-page-slot">
+          <FocusSettings enabled={enabledSurfaces} onToggle={onToggleSurface} />
         </div>
 
         <div hidden={page !== 'memory'} className="settings-page-slot">
           <div className="settings-page">
             <section className="settings-card">
-              <MemoryControlPanel active={active && page === 'memory'} />
+              <MemoryControlPanel active={active && page === 'memory'} runtime={runtime?.frontendMemory} />
             </section>
           </div>
         </div>
@@ -471,6 +493,20 @@ export default function GlobalSettingsPanel({
                 onEnvironmentChange={onEnvironmentChange}
               />
             )}
+          </div>
+        </div>
+
+        <div hidden={page !== 'check'} className="settings-page-slot">
+          <div className="settings-page">
+            {onOpenOnboarding && <section className="settings-card">
+              <h2>开始使用聆界</h2>
+              <p>检查这台电脑，了解本地模型、隐私和听写。已保存的配置会保留。</p>
+              <button type="button" onClick={onOpenOnboarding}>重新打开使用引导</button>
+            </section>}
+            <section className="settings-card">
+              <h2>能力</h2>
+              <CapabilityCheckPanel active={active && page === 'check'} environment={environment} onOpenDemos={onOpenDemos} />
+            </section>
           </div>
         </div>
 

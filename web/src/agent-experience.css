@@ -1,7 +1,7 @@
 .agent-experience { flex: 0 0 auto; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; margin: 0; color: var(--color-text-primary); }
 .agent-experience-memory .memory-control-list { padding-left: 0; }
 .agent-experience small, .agent-experience p { color: var(--color-text-secondary); font-size: var(--font-size-secondary); line-height: var(--line-relaxed); }
-.agent-experience-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.agent-experience-lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .agent-experience-line { min-width: 0; padding: var(--space-2) 0; overflow-wrap: anywhere; }
 .agent-experience-line b { color: var(--color-text-primary); font-size: var(--font-size-body); }
 .agent-experience-line span { font-size: var(--font-size-caption); color: var(--color-text-tertiary); }
@@ -17,8 +17,8 @@
 .agent-experience-links button, .agent-experience-memory button { color: var(--color-text-secondary); border: 0; background: transparent; border-radius: var(--control-radius); min-height: var(--control-height-md); padding: 0 var(--space-2); font-size: var(--font-size-caption); line-height: var(--control-line-height); }
 .agent-experience-memory { margin-top: var(--space-4); border-top: 1px solid var(--color-border); padding-top: var(--space-3); overflow-wrap: anywhere; }
 .agent-experience-limits { margin: var(--space-3) 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-caption); line-height: var(--line-relaxed); }
-.agent-experience-memory ul { padding-left: 20px; color: var(--color-text-primary); font-size: var(--font-size-body); }
-.agent-experience-memory li { margin-bottom: var(--space-2); }
+.agent-experience-memory .memory-control-list { padding-left: 20px; color: var(--color-text-primary); font-size: var(--font-size-body); }
+.agent-experience-memory .memory-control-list > li { margin-bottom: var(--space-2); }
 @media (max-width: 600px) { .agent-experience-lines { grid-template-columns: minmax(0, 1fr); } }
 
 .agent-experience > .voice-text-btn {

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "repositories": [
+    {"repository": "debpalash/VoiceStudio", "baseline": "7703ca66da77b8d130e6d1d3b2e67d979fa5a77f", "baselineKind": "reviewed-source"},
+    {"repository": "jamiepine/voicebox", "baseline": "8af7efe62fab8d33e2a5dfbedabaa45f68a5184f", "baselineKind": "reviewed-source"},
+    {"repository": "leemysw/yovoice", "baseline": null, "baselineKind": "first-commit-pin"},
+    {"repository": "xzf-thu/VoiceMem", "baseline": "6cacb3c1e7fca2679f3bf95451f6b480efd9a783", "baselineKind": "reviewed-source"},
+    {"repository": "sgl-project/sglang-omni", "baseline": "5f3a4e25dc1292f2e565ad10b37357416a07813c", "baselineKind": "packaged-voxt-source"}
+  ]
+}

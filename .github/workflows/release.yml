@@ -296,8 +296,34 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org/
       - run: npm ci
-      - name: Build Windows NSIS installer
-        run: npm run desktop:build:win
+      - name: Validate Windows release credentials
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if (-not $env:WIN_CSC_LINK -or -not $env:WIN_CSC_KEY_PASSWORD) {
+            throw "Missing GitHub Actions secrets: WIN_CSC_LINK and/or WIN_CSC_KEY_PASSWORD"
+          }
+      - name: Build and sign Windows NSIS installer
+        run: npm run desktop:build:win -- --config.forceCodeSigning=true
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Verify Windows Authenticode signatures
+        shell: pwsh
+        run: |
+          $targets = @(
+            (Get-ChildItem "dist/desktop/win-unpacked" -Recurse -Include *.exe,*.dll),
+            (Get-ChildItem "dist/desktop" -File -Filter *.exe)
+          ) | ForEach-Object { $_ }
+          if (-not $targets) { throw "No Windows executables found for signature verification" }
+          foreach ($target in $targets) {
+            $signature = Get-AuthenticodeSignature $target.FullName
+            if ($signature.Status -ne "Valid") {
+              throw "Invalid Authenticode signature ($($signature.Status)): $($target.FullName)"
+            }
+          }
       - name: Verify packaged Windows Gateway
         run: node scripts/test/desktop-package-smoke.mjs dist/desktop/win-unpacked
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

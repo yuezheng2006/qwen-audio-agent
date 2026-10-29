@@ -17,10 +17,12 @@ import './memory-control.css'
 import { Icon } from './ui/icons.jsx'
 import { apiUrl } from './app-paths.js'
 import { PERSON_BUNDLE_KIND, parsePersonBundle } from '../../shared/person-bundle.mjs'
+import { memoryCapabilityView } from './memory-capability.js'
 
 export default function MemoryControlPanel({
   active = true,
   compact = false,
+  runtime = null,
 }) {
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(false)
@@ -33,6 +35,7 @@ export default function MemoryControlPanel({
   const [refresh, setRefresh] = useState(0)
   const fileInput = useRef(null)
   const items = useMemo(() => memoryItemsFromDocuments(documents), [documents])
+  const capability = runtime ? memoryCapabilityView(runtime) : null
 
   useEffect(() => {
     if (!active) return undefined
@@ -156,6 +159,20 @@ export default function MemoryControlPanel({
 
   return (
     <div className={`memory-control${compact ? ' memory-control-compact' : ''}`}>
+      {capability && (
+        <section className="memory-provider-status" data-state={capability.state} aria-label="当前记忆能力">
+          <div>
+            <strong>{capability.label}</strong>
+            <span>{capability.status}</span>
+          </div>
+          <p>{capability.summary}</p>
+          {capability.details.length > 0 && (
+            <ul aria-label="记忆能力详情">
+              {capability.details.map(detail => <li key={detail}>{detail}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
       {!compact && (
         <p>改动立即生效。导出不含密钥。人物包可带走人设、风格特征和记忆。</p>
       )}

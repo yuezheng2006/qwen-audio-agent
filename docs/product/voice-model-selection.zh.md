@@ -35,12 +35,16 @@
 4. Breeze 的 <40ms TTFA 与 RTF 0.32 来自 H100 预热快路径；普通推理约 7.7GiB / 建议 12GB GPU，快路径约 14.4GiB / 建议 24GB GPU。权重、衍生物和自托管输出限研究 / 非商业。
 5. MiniCPM5-2B 的正式发布及 GGUF / MLX 已获官方 README 确认。榜单排名不是本机对话性能；未独立复现。
 6. VibeVoice 90 分钟 / 4 人属于长音频 TTS；官方已移除该 TTS 代码。Realtime-0.5B、ASR-7B、ASR-Streaming、ASR-BitNet 是不同部署路线。
-7. Fish Speech 当前仓库使用 FISH AUDIO RESEARCH LICENSE；不能继承云端 S2.1 的已配置状态或使用条件。
+7. Fish Speech 当前仓库使用 FISH AUDIO RESEARCH LICENSE；不能继承云端 Drama 3 的已配置状态或使用条件。
 8. Qwen Audiobook Converter 默认 English / Ryan。代码按英文标点和空格词数切分，中文长段可能无法正确拆开；缓存键未纳入语言、模型版本、指令和参考音频内容哈希。不能把缓存命中当作可靠持久化续跑。
 9. 阿里通义实验室 2026-09 补齐「降噪 / 回声 / 抢话分离」前端组合：新发 FLASepformer 与 JAEC 16k，连同既有 ZipEnhancer、DFSMN ANS 48k、FRCRN、MossFormer2、DFSMN AEC 共 7 个 ModelScope 模型。降噪 ≠ 回声消除 ≠ 说话人分离；场景组合见上表，不能把七件套当成已接入的聆界前端。
 10. FLASepformer 权重为 CC BY-NC 4.0（非商用）；JAEC / ZipEnhancer / FRCRN / MossFormer2 / DFSMN ANS 模型卡为 Apache 2.0。JAEC 仅 TDE+线性 LP，不含非线性残余抑制；原生库支持 macOS Arm64、Linux x86-64、Windows x86-64，不含 Linux Arm64 / Android / iOS。
 11. FLA-SepReformer-B（Libri2Mix-100）与 FLA-TFLocoformer-M（Libri2Mix-360）是不同检查点；`damo/` 与 `iic/` 在 ModelScope 上为同族别名，选型时按实际下载 ID 记录。当前 pipeline 整段加载，不是流式分离。
 12. 网易有道 Confucius4-R2T2（2026-09-16 开源）是基于 Qwen3-ASR 的真流式识别：160ms 出字、已提交文本只增不改。已接入独立级联 STT adapter，不替换默认百炼 ASR。自部署绑 NVIDIA + vLLM，Mac 不能跑；权重同时在 ModelScope。代码 Apache-2.0，权重走网易模型许可。
+13. inclusionAI Ming-3.0 家族（2026-10-19 开源，MIT）有 5 个权重。TTS：`Ming-3.0-tts-0.5B` 为 Qwen2.5-0.5B Dense 骨干，加 DiT patch head 与音频 tokenizer；`Ming-3.0-tts-tiny` 为 Ling V3 MoE（7.9B 总参 / 1.3B 激活），生成头相同，并支持多人对话。语言为中、英、德、西、法、韩、日，方言为川渝话与粤语；能力包括克隆、文本声音设计、情绪与节奏控制。Seed-TTS WER：0.5B 中文 0.800% / 英文 1.584%，Tiny 中文 0.820% / 英文 1.666%；Tiny 说话人相似度更高，0.5B 内容准确率略好。官方仓库写明 Tiny 输出 44.1kHz，0.5B 采样率以检查点为准。Audio：`Ming-3.0-audio-flash` 为 MoE 126B 总参 / 6.5B 激活，`Ming-3.0-audio-tiny` 为 MoE 9.3B 总参 / 2.7B 激活；结构是音频编码器 + 投影层 + MoE 语言模型，可选 Talker 做口语回答。覆盖中英口音与方言，以及语音、环境声和音乐，可用于长录音分析、问答与音频推理。非思考模式 MMAU Flash/Tiny 82.00/75.90，VoiceBench 86.74/74.29。ASR：`Ming-3.0-asr-tiny` 为 Ling-tiny-v3 + 音频编码器，8.6B 总参 / 2B 激活；中英，15 个方言测试集，支持热词与前文。官方平均错误率中文 3.55、英文 3.99，同表 Qwen3-ASR-1.7B 为 3.66 与 4.63；Ming 只在这两个均值上更低。级联已接入 `ming` STT / TTS sidecar。目录里的 integrated 只表示 sidecar，不表示这台 Mac 已安装或可以运行，也不是 ModelScope 托管推理。声音工作室的克隆服务列表不含 Ming。
+14. Fish Audio Drama 3（`fishaudio/drama-3` / `fishaudio/drama-3-int4`，35B-A3B MoE，Fish Audio 社区许可）支持最多 16 角色标签（`<|speaker:0|>`…`<|speaker:15|>`）、点级表情控制（`[sighs]`、`[laughs]`、`[whisper]`）与基于 `previous_takes` 的上下文增量修音；在 SGLang-Omni 单 H200 单流下 TTFA p50 为 88.9ms（<100ms），INT4 量化版将模型权重从 37.0GB 降至 20.8GB。已同时支持 Fish 云端 `/v1/tts` 与自托管 SGLang-Omni `/v1/audio/speech` 流式输出。
+15. Drama TensorFold（`plotarmordev/drama-tensorfold`，代码 Apache-2.0）是同一份 Drama 3 权重的 TensorFold CUDA 引擎，不是第二个模型，也不是 SGLang-Omni。可调用契约是 `POST http://127.0.0.1:18793/v1/audio/speech`，模型 ID `fishaudio/drama-3`；只接受 `input`、`voice`、`references`（转写加 `vq_codes`）、`response_format` 和 `stream`。用 `CASCADE_TTS_PROVIDER=tensorfold` 走现有 Fish 路径。运行要求 Linux、CUDA 13、GB10，这台 Apple Silicon Mac 不能跑，也不会下载权重。
+16. Qwen-Audio-3.1 里已经能调用的官方 ID：`qwen-audio-3.1-asr-flash-streaming`、`qwen-audio-3.1-asr-flash-message`、`qwen-audio-3.1-asr-flash`、`qwen-audio-3.1-asr-flash-filetrans`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.1-tts-next`、`qwen-audio-3.1-realtime-plus`。ASR-Next 只有技术报告，百炼没有模型 ID，只登记不调用。filetrans 是带时间戳和说话人的文件转写，官方表写明不支持情感识别。实时模型此前已经接入。
 
 ## 尚未解决的材料
 
@@ -234,16 +238,17 @@
 - 证据：官方 ModelScope 模型卡与项目适配器已核对 · 2026-09-07；本机未实测
 - 来源：[资料页面](https://modelscope.ai/models/BreezeBlue/Breeze-TTS-2)
 
-### Fish Audio S2.1
+### Fish Audio Drama 3
 
 - 类别：语音合成；项目已有适配。
-- 特点：支持参考音色 ID 与延迟偏好配置。
+- 特点：支持参考音色 ID 与延迟偏好配置。默认模型 `drama-3`。
 - 适合评估：实时交互、级联组合。
 - 实时性：项目已读取 HTTP PCM 流；按句提交合成
-- 部署：当前接入为云端 S2.1，需密钥与参考音色 ID
+- 部署：当前默认云端 drama-3，需密钥与参考音色 ID。仍可选 `s2.1-pro`、`s2.1-pro-free`、`s2-pro`、`s1`
 - 方言：具体方言与音色待核验
-- 限制：不能用云端可用状态代表本地 Fish Speech 已安装。
-- 证据：已核对当前项目适配器；本机性能未实测
+- 限制：不能用云端可用状态代表本地 Fish Speech 已安装。drama-3 的行为与可用性可能变化。
+- 证据：Fish Audio OpenAPI Text to Speech 已核对 · 2026-09-24；本机性能未实测
+- 来源：[资料页面](https://docs.fish.audio/api-reference/endpoint/openapi-v1/text-to-speech)
 
 ### MiniMax Speech
 
@@ -432,7 +437,7 @@
 ### Fish Speech / S2 Pro
 
 - 类别：语音合成；候选，尚未接入。
-- 特点：参考音频克隆、情绪标签及多人生成；与已接入的 Fish 云端 S2.1 分开。
+- 特点：参考音频克隆、情绪标签及多人生成；与已接入的 Fish 云端 Drama 3 分开。
 - 适合评估：本地部署、级联组合、实时交互、长音频 / 多人。
 - 实时性：官方提供 SGLang 流式路径；本地适配尚未接入
 - 部署：需自托管推理服务；官方延迟示例使用 H200，不是本机 Mac 数据

@@ -185,6 +185,14 @@
       {
         "file": "web/integration/duplex-playback.test.mjs",
         "test": "duplex hook: same-response chunks resume output and microphone and playback controls stay independent"
+      },
+      {
+        "file": "web/integration/turn-plan.test.mjs",
+        "test": "conversation: a multi-command reply shows the intent and command list"
+      },
+      {
+        "file": "web/integration/turn-plan.test.mjs",
+        "test": "conversation: a declared command is listed under actions and a missing slot stays a question"
       }
     ],
     "boundary": "浏览器核验真实UI与WebSocket重试生命周期，音频组件使用可控采样数据；生产接入现有输入/播放AnalyserNode，未进行真实麦克风或模型发声端到端测量。"

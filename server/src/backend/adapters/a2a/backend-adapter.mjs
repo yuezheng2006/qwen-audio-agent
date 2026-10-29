@@ -532,6 +532,7 @@ export class A2ABackendAdapter {
     requestTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
     legacyCompat = true,
     reuseContext = false,
+    useStreaming = true,
     label = 'A2A Agent',
   } = {}) {
     if (!agentCard && !clean(agentCardUrl)) {
@@ -560,6 +561,7 @@ export class A2ABackendAdapter {
     })
     this.legacyCompat = legacyCompat !== false
     this.reuseContext = reuseContext === true
+    this.useStreaming = useStreaming !== false
     this.label = clean(agentCard?.name || label) || 'A2A Agent'
     this.client = null
     this.agentCard = null
@@ -1066,6 +1068,8 @@ export class A2ABackendAdapter {
         metadata: undefined,
       }
       if (
+        this.useStreaming
+        &&
         this.agentCard?.capabilities?.streaming === true
         && typeof record.client.sendMessageStream === 'function'
       ) {

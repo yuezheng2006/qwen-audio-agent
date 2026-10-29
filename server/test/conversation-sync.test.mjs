@@ -419,3 +419,19 @@ test('pending records require an object consumer and do not allocate absent sess
   batch.consume()
   assert.equal(sync.sessions.size, 0)
 })
+
+
+test('playback revisions retain debug text without exposing it as spoken context', () => {
+  const sync = new ConversationSync()
+  const scope = { ownerId: 'owner', sessionId: 'session' }
+  const message = {
+    ...scope, id: 'voice:assistant:response', role: 'assistant', source: 'realtime-direct',
+    content: '已确认部分。', generatedContent: '已确认部分。尚未播放部分。',
+    playback: { playedMs: 1200, precision: 'provider-boundary' },
+  }
+  sync.record(message)
+  const restored = new ConversationSync()
+  restored.restore({ ...scope, messages: sync.list(scope) })
+  assert.equal(restored.frontendContext(scope)[0].content, message.content)
+  assert.equal(restored.list(scope)[0].generatedContent, message.generatedContent)
+})

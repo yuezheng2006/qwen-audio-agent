@@ -52,7 +52,7 @@ test(
       .getByRole("button", { name: "移除附件", exact: true })
       .waitFor();
     const drafts = [];
-    for (const name of ["继续聊", "本地文件任务", "记忆偏好", "资料问答", "客服办理"]) {
+    for (const name of ["继续聊", "本地文件任务", "记住与回忆", "资料问答", "客服办理"]) {
       const previous = await draft.inputValue();
       await page.getByRole("button", { name: "说明", exact: true }).click();
       const guide = page.getByRole("dialog", { name: "对话说明" });

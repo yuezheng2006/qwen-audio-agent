@@ -4,7 +4,11 @@ import { resolve } from 'node:path'
 import { runWithLogContext } from '../core/logger.mjs'
 import { describeActiveRealtime } from '../voice/realtime-provider.mjs'
 import { PERMISSION_DECISIONS } from '../core/work-authorization.mjs'
-import { enforceSameOrigin, isAllowedOrigin } from '../core/request-security.mjs'
+import {
+  enforceSameOrigin,
+  isAllowedOrigin,
+  isDesktopAppOrigin,
+} from '../core/request-security.mjs'
 import { gatewayBrowserPairingPage } from '../access/browser-pairing-page.mjs'
 import {
   GATEWAY_CAPABILITIES,
@@ -25,6 +29,10 @@ import {
   parseGatewayConnectionEndpoint,
 } from '../access/device-connection.mjs'
 import { replaySession } from '../session/session-replay.mjs'
+import {
+  DomainImportError,
+  classifySource,
+} from '../domain/domain-library.mjs'
 
 /** Register HTTP adapters using already-assembled services; owns no service lifecycle. */
 export function registerGatewayHttpRoutes(app, {
@@ -35,6 +43,7 @@ export function registerGatewayHttpRoutes(app, {
   publicEndpointRuntime,
   inputArbitration,
   realtimeProvider,
+  getRealtimeProvider = () => realtimeProvider,
   realtimeProviderRegistry,
   frontendMemoryRuntime,
   frontendKnowledgeRuntime,
@@ -49,8 +58,26 @@ export function registerGatewayHttpRoutes(app, {
   optionalModules,
   webrtc,
   getGateway,
+  domainLibrary,
+  domainSummariser,
+  publicDomainEntry,
+  enqueueDomainConversion,
+  conversationHistoryRuntime,
+  registerFeatureRoutes,
 }) {
   app.disable('x-powered-by')
+  app.use((req, res, next) => {
+    const origin = req.headers.origin
+    if (isDesktopAppOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin)
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With')
+      res.setHeader('Access-Control-Allow-Credentials', 'true')
+      res.setHeader('Vary', 'Origin')
+      if (req.method === 'OPTIONS') return res.status(204).end()
+    }
+    next()
+  })
   app.use(express.json({ limit: '1mb' }))
 
   // This shell contains no Gateway data. It is the only application page that
@@ -63,47 +90,11 @@ export function registerGatewayHttpRoutes(app, {
     return res.type('html').send(gatewayBrowserPairingPage())
   })
 
-  // Legacy pairing authenticates with a short-lived, one-time ticket created by
-  // a local Client. Native clients may omit Origin; browser Origins are checked
-  // before the ticket is redeemed.
-  app.post('/api/access/pair', (req, res) => {
-    if (req.headers.origin !== undefined && !isAllowedOrigin(req, {
-      allowedOrigins: config.allowedOrigins,
-      allowSecureSameOrigin: true,
-    })) {
-      return res.status(403).json({ error: 'origin not allowed' })
-    }
-    const paired = gatewayAccessRuntime.redeemPairingTicket(req.body?.code, {
-      device: req.body?.device,
-    })
-    if (!paired) {
-      return res.status(401).json({
-        error: 'pairing ticket is invalid or expired',
-        code: 'pairing_invalid',
-      })
-    }
-    const identity = {
-      ownerId: paired.device.ownerId,
-      access: 'remote',
-      credentialId: paired.credentialId,
-    }
-    gatewayAccessRuntime.issueCookie(res, identity, req)
-    return res.json({
-      access_token: paired.token,
-      owner_id: paired.device.ownerId,
-      device: paired.device,
-    })
-  })
-
   // A direct connection QR opens the browser shell with the credential in the
   // fragment. Exchange it once for an HttpOnly cookie so the token never enters
   // browser storage, application URLs, or subsequent WebSocket messages.
   app.post('/api/access/session', (req, res) => {
-    if (!isAllowedOrigin(req, {
-      allowedOrigins: config.allowedOrigins,
-      allowSecureSameOrigin: true,
-      allowLanSameOrigin: true,
-    })) {
+    if (!isAllowedOrigin(req, { authenticatedRemote: true, allowSecureSameOrigin: true })) {
       return res.status(403).json({ error: 'origin not allowed' })
     }
     const token = String(req.body?.token || '').trim()
@@ -127,18 +118,46 @@ export function registerGatewayHttpRoutes(app, {
 
   app.use((req, res, next) => {
     req.identity = gatewayAccessRuntime.resolveHttp(req, res)
-    if (!req.identity) {
-      return res.status(401).json({
-        error: 'Gateway access authentication required',
-        code: 'access_required',
-      })
-    }
     const requestId = randomUUID()
     res.setHeader('X-Request-Id', requestId)
     runWithLogContext({
       requestId,
       ownerId: req.identity?.ownerId,
-    }, next)
+    }, () => {
+      if (
+        !req.identity
+        && req.path.startsWith('/api/')
+        && req.path !== '/api/access/pair'
+        && req.headers.origin === undefined
+      ) {
+        return res.status(401).json({ error: 'authentication required' })
+      }
+      next()
+    })
+  })
+  app.post('/api/access/pair', (req, res) => {
+    if (req.headers.origin !== undefined && !isAllowedOrigin(req, {
+      authenticatedRemote: true,
+      allowSecureSameOrigin: true,
+    })) return res.status(403).json({ error: 'origin not allowed' })
+    const paired = gatewayAccessRuntime.redeemPairingTicket(req.body?.code, {
+      device: req.body?.device,
+    })
+    if (!paired) return res.status(401).json({
+      error: 'pairing ticket is invalid or expired',
+      code: 'pairing_invalid',
+    })
+    const identity = {
+      ownerId: paired.device.ownerId,
+      access: 'remote',
+      credentialId: paired.credentialId,
+    }
+    gatewayAccessRuntime.issueCookie(res, identity, req)
+    return res.json({
+      access_token: paired.token,
+      owner_id: paired.device.ownerId,
+      device: paired.device,
+    })
   })
   app.use(enforceSameOrigin)
   app.use((req, res, next) => {
@@ -246,7 +265,7 @@ export function registerGatewayHttpRoutes(app, {
   app.get('/api/health', (req, res) => {
     const backend = agent.status()
     const backendDescription = agent.describe()
-    const realtime = describeActiveRealtime(realtimeProvider, {
+    const realtime = describeActiveRealtime(getRealtimeProvider(), {
       registry: realtimeProviderRegistry,
     })
     res.json({
@@ -269,6 +288,14 @@ export function registerGatewayHttpRoutes(app, {
         ownerId: req.identity.access === 'local' ? undefined : req.identity.ownerId,
       }) || { inputEnabled: null, inputActive: false, clients: [] },
       voiceConfigured: realtime.configured,
+      frontendMode: realtime.provider === 'cascade' ? 'cascade' : realtime.provider,
+      cascade: realtime.provider === 'cascade'
+        ? {
+            provider: config.cascade?.tts?.provider,
+            model: config.cascade?.tts?.model,
+            voice: config.cascade?.tts?.voice,
+          }
+        : null,
       realtimeProvider: realtime.provider,
       realtimeLabel: realtime.label,
       realtimeModel: realtime.model,
@@ -325,6 +352,101 @@ export function registerGatewayHttpRoutes(app, {
         ...backend,
       },
     })
+  })
+
+  registerFeatureRoutes?.(app)
+
+  app.get('/api/memory', (req, res, next) => {
+    if (!frontendMemoryRuntime) return res.status(404).json({ error: 'frontend memory is not configured' })
+    try {
+      return res.json({ documents: frontendMemoryRuntime.list(req.identity.ownerId) })
+    } catch (error) {
+      return next(error)
+    }
+  })
+
+  app.patch('/api/memory', async (req, res, next) => {
+    if (!frontendMemoryRuntime) return res.status(404).json({ error: 'frontend memory is not configured' })
+    if (!Array.isArray(req.body?.changes) || req.body.changes.length === 0) {
+      return res.status(400).json({ error: 'changes must be a non-empty array' })
+    }
+    try {
+      return res.json(await frontendMemoryRuntime.apply(
+        req.identity.ownerId,
+        req.body.changes,
+        { source: 'gateway-memory-api' },
+      ))
+    } catch (error) {
+      if (error?.code === 'stale_document') return res.status(409).json({ error: error.message, code: error.code })
+      if (['invalid_edit', 'ambiguous_edit', 'edit_not_found'].includes(error?.code)) {
+        return res.status(400).json({ error: error.message, code: error.code })
+      }
+      return next(error)
+    }
+  })
+
+  app.get('/api/domain', (req, res) => {
+    if (!domainLibrary) return res.status(404).json({ error: 'domain_library_disabled' })
+    return res.json({ documents: domainLibrary.list(req.identity.ownerId).map(publicDomainEntry) })
+  })
+
+  app.post('/api/domain/import', async (req, res, next) => {
+    if (!domainLibrary) return res.status(404).json({ error: 'domain_library_disabled' })
+    const ownerId = req.identity.ownerId
+    const sourcePath = req.body?.path
+    if (classifySource(sourcePath) === 'convertible') {
+      try {
+        const target = domainLibrary.conversionTarget({ ownerId, sourcePath })
+        const task = enqueueDomainConversion({ ownerId, sourcePath, target })
+        return res.status(202).json({ status: 'converting', task_id: task.id, target: target.filename })
+      } catch (error) {
+        if (error instanceof DomainImportError) {
+          return res.status(400).json({ error: error.code, message: error.message })
+        }
+        return next(error)
+      }
+    }
+    try {
+      const entry = domainLibrary.import({ ownerId, sourcePath })
+      const summarised = domainSummariser
+        ? await domainSummariser.maybeRun({ ownerId, id: entry.id })
+        : null
+      return res.json({ document: publicDomainEntry(summarised || entry) })
+    } catch (error) {
+      if (error instanceof DomainImportError) {
+        return res.status(400).json({ error: error.code, message: error.message })
+      }
+      return next(error)
+    }
+  })
+
+  app.delete('/api/domain/:id', (req, res) => {
+    if (!domainLibrary) return res.status(404).json({ error: 'domain_library_disabled' })
+    const removed = domainLibrary.remove({ ownerId: req.identity.ownerId, id: req.params.id })
+    if (!removed) return res.status(404).json({ error: 'not_found' })
+    return res.json({ removed: publicDomainEntry(removed) })
+  })
+
+  app.get('/api/conversations', async (req, res, next) => {
+    try {
+      return res.json({ conversations: await conversationHistoryRuntime.list({ ownerId: req.identity.ownerId }) })
+    } catch (error) {
+      return next(error)
+    }
+  })
+
+  app.delete('/api/conversations/:sessionId', async (req, res, next) => {
+    try {
+      const ownerId = req.identity.ownerId
+      const active = taskManager.list({ ownerId, sessionId: req.params.sessionId })
+        .some(task => !['completed', 'failed', 'cancelled'].includes(task.status))
+      if (active) return res.status(409).json({ error: 'conversation_has_active_tasks' })
+      const removed = await conversationHistoryRuntime.remove({ ownerId, sessionId: req.params.sessionId })
+      if (!removed) return res.status(404).json({ error: 'conversation_not_found' })
+      return res.json({ deleted: true, id: req.params.sessionId, scope: 'conversation_history' })
+    } catch (error) {
+      return next(error)
+    }
   })
 
   for (const module of optionalModules) module.mountRoutes?.(app)
@@ -430,6 +552,10 @@ export function registerGatewayHttpRoutes(app, {
   // records or diagnostic logs, and Realtime consumes this same projection.
   app.get('/api/conversations/:sessionId/messages', async (req, res, next) => {
     try {
+      if (conversationHistoryRuntime.isDeleted?.({
+        ownerId: req.identity.ownerId,
+        sessionId: req.params.sessionId,
+      })) return res.status(410).json({ error: 'conversation_deleted' })
       const messages = await runtimeCommands.history({
         session_id: req.params.sessionId,
       }, { ownerId: req.identity.ownerId })
@@ -524,7 +650,7 @@ export function registerGatewayHttpRoutes(app, {
     logger,
     getGateway,
     providerRegistry: realtimeProviderRegistry,
-    providerName: realtimeProvider,
+    providerName: getRealtimeProvider(),
   })
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }))
 

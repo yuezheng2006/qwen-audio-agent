@@ -1,6 +1,7 @@
 import { providerRuntimeConfiguration } from './runtime-configuration.mjs'
 import { config, realtimeUrl } from '../../core/config.mjs'
 import { PERMISSION_DECISIONS } from '../../../../shared/permission-decisions.mjs'
+import { permissionReference } from '../tools/permission-reference.mjs'
 import {
   listDashScopeRealtimeModelProfiles,
   resolveDashScopeRealtimeModelProfile,
@@ -183,7 +184,7 @@ export const dashscopeProvider = {
         type: 'input_text',
         text: [
           '<permission_request>',
-          `permission_id=${permission.id}`,
+          `permission_id=${permissionReference(permission.id)}`,
           `task_id=${permission.taskId}`,
           `operation=${permission.summary}`,
           `allowed_decisions=${PERMISSION_DECISIONS.join(',')}`,

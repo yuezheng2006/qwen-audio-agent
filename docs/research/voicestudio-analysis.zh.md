@@ -1,8 +1,45 @@
 # VoiceStudio 仓库分析
 
+> 2026-10-12 更新：当前固定提交、52项能力及28个注册引擎的逐项核对见 [最新能力差异图谱](voicestudio-capability-map-2026-10-12.zh.md)。本文保留为历史记录；远程 Worker 等结论以新图谱为准。
+
 分析对象：<https://github.com/debpalash/VoiceStudio>
 
+## 2026-10-06 增量核查与致敬
+
+本轮通过 GitHub API 核对主线并拉取参考文件，基线为
+[`28801c89a0d56afa82e859c01d9ff82ea31e2d67`](https://github.com/debpalash/VoiceStudio/commit/28801c89a0d56afa82e859c01d9ff82ea31e2d67)。
+已读取该提交的 README、CHANGELOG、Electron CONTRACT、runtime-download.ts 与 runtime-project.ts。
+较旧分析中的 Tauri 架构描述属于历史状态：当前 0.5.7 主线已以 Electron 为维护中的桌面与 Web UI。
+
+值得参考的具体变化：
+
+- [0.5.7 变更记录](https://github.com/debpalash/VoiceStudio/blob/28801c89a0d56afa82e859c01d9ff82ea31e2d67/CHANGELOG.md)：CPU-only 安装选择、慢后端恢复、GPU 状态准确呈现、已安装 ASR 的复用。
+- [桌面运行契约](https://github.com/debpalash/VoiceStudio/blob/28801c89a0d56afa82e859c01d9ff82ea31e2d67/electron/CONTRACT.md)：启动预算与真实进程启动时间关联，低配设备延长等待；区分已有服务与自管理进程。
+- [安装器下载](https://github.com/debpalash/VoiceStudio/blob/28801c89a0d56afa82e859c01d9ff82ea31e2d67/electron/src/main/runtime-download.ts)：有界超时、只重试瞬时错误、取消优先、代理与凭据脱敏。
+
+本仓此次落地：KWS 从固定词扩展为桌面自定义词、显式就绪/错误状态；本地 audio.cpp 安装采用同进程合并请求、跨进程互斥、独立暂存目录、缓存契约核验和替换失败回滚；Linux 模型目录遵循 XDG。
+
+VoiceStudio 以 AGPL-3.0 发布。本轮致敬其产品和运行契约设计，使用本仓 Node/Electron 架构独立实现，没有复制其源码或合并远程分支。KWS 分词方案来自 sherpa-onnx 的官方 phone+ppinyin 协议，和 VoiceStudio 的本地模型安装参考分别记录。
+
+仍需后续验证：真实多人/噪声唤醒基准、各桌面平台打包、不同本地推理后端的启动预算与 GPU 探测。不能把“安装成功”当作所有设备上的推理质量证明。
+
+
 2026-09-04 补充：社区把 VoiceStudio 与 Hojo-ASR-Multi-V1 放在一起夸时，真正被买走的是「声音不出本机」和「开源 LLM 当语义大脑」，不是引擎数量。对照本仓启动台与 cascade 的复盘见 [community-voice-feedback-2026-09.zh.md](community-voice-feedback-2026-09.zh.md)。
+
+2026-09-28 更新：重新核对 VoiceStudio 当前主线后，值得迁移的重点进一步收敛为“本地语音平台化”，而不是继续堆引擎数量。最新仓库把模型安装、工作区、桌面单实例后端、统一语音 API 和 MCP 入口串成一条可验证的工作流；本仓应优先补齐这些产品接缝，并继续保持 Agent Core 与 Voice Runtime 解耦。
+
+## 最新主线对照与迁移边界
+
+| VoiceStudio 的升级 | 本仓对应现状 | 迁移决策 |
+| --- | --- | --- |
+| 按需模型安装、安装前许可确认、进度 / 取消 / 校验 | 已有本地模型目录、断点下载、许可确认和模型路由 | 保留现有 Node 实现，补齐“安装完成后重新检查能力、失败可重试”的 UI 状态 |
+| 一个 Electron 应用监督本地语音后端，避免双窗口 / 双后端 | 已有 Electron Gateway 生命周期和单窗口状态机 | 继续强化启动、占用、重连和退出状态；不引入第二套桌面壳 |
+| 同一语音后端同时服务 GUI、CLI、编辑器和 Agent | 已有 Gateway、CLI `models` / `voice` 和前台 MCP Client | 下一阶段增加对外 `speech.transcribe` / `speech.synthesize` / `speech.clone` 能力合同；先做本机 HTTP，再映射 MCP |
+| `generate_speech`、`clone_voice`、`transcribe` 等 Agent 工具 | 当前 CLI 已能调用本地模型生成，MCP 仍主要是前台工具入口 | 复用现有鉴权、文件边界和任务回执，不直接复制 VoiceStudio 的 MCP 实现 |
+| 说话人分离、批量队列、AI 水印、本地优先 | 字幕说话人字段、任务状态和 Gemini / 本地 TTS 已有；Nemotron 已登记候选 | 先接能力声明与任务契约，再接 Worker；没有真实 Worker 前不在 UI 标记“已支持” |
+| 远程 Worker / 远程下载 / GPU 自动探测 | 当前以本机 Gateway 为主，远程配置已有但音频数据边界仍需强化 | 暂不迁移远程 Worker；先把“音频是否离机、模型在哪台机器运行”做成一等状态 |
+
+迁移原则：只迁移公开协议、状态机和产品交互，不复制 AGPL-3.0 实现或其 Python / 前端依赖；每一项必须有本仓的 adapter、错误语义、取消路径和自动化测试。
 
 ## 结论
 
@@ -47,4 +84,3 @@ VoiceStudio 的核心不是“套壳某个 TTS”，而是把本地语音能力�
 ## 参考事实
 
 VoiceStudio 当前公开说明包含 Tauri + React/Vite + FastAPI + SQLite 的分层架构，支持 macOS、Windows、Linux、本地 REST/SSE/WebSocket、OpenAI-compatible audio API 和 MCP；其官方仓库 README 与语音平台文档分别说明了这些边界。
-

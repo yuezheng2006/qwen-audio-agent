@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   CURATED_CELEB_NAMES,
   DEMOTED_CELEB_NAMES,
+  designModelChipLabel,
   designServiceCaption,
   friendlyVoiceName,
   isDraftCelebVoice,
@@ -116,7 +117,7 @@ test('business selectors recommend one ready version per provider and name witho
 })
 
 test('library origin separates design from clone and keeps unknown as clone', async () => {
- const { filterVoicesByOrigin, voiceOrigin, voiceOriginLabel, voiceCardBlurb, isRecommendedLibraryVoice } = await import('../src/voice-gallery.js')
+ const { filterVoicesByOrigin, voiceOrigin, voiceOriginLabel, voiceCardBlurb, voiceAgentBinding, isRecommendedLibraryVoice } = await import('../src/voice-gallery.js')
  const voices = [
   { id: 'a', label: '克隆旁白', source: 'clone' },
   { id: 'b', label: '设计旁白', source: 'design' },
@@ -131,6 +132,16 @@ test('library origin separates design from clone and keeps unknown as clone', as
  assert.equal(filterVoicesByOrigin(voices, 'reference').length, 3)
  assert.equal(voiceCardBlurb({ label: '刘震云·北大·降噪' }), '克制清醒，家常里带一点冷幽默。')
  assert.equal(voiceCardBlurb({ label: '自定义', source: 'design', styleTags: ['温暖', '陪伴'] }), '温暖 · 陪伴')
+ assert.deepEqual(voiceAgentBinding({
+  label: '雷军·年度演讲·降噪',
+  personaId: 'leijun',
+  memoryScopes: ['user', 'memory', 'conversation'],
+ }), {
+  personaId: 'leijun',
+  skill: '雷军 Skill',
+  memory: ['偏好', '长期记忆', '当前对话'],
+  label: '记忆：偏好、长期记忆、当前对话 · 雷军 Skill',
+ })
  assert.equal(isRecommendedLibraryVoice({ label: '雷军·年度演讲·降噪' }), true)
  assert.equal(isRecommendedLibraryVoice({ label: '我的克隆' }), false)
 })
@@ -138,12 +149,27 @@ test('library origin separates design from clone and keeps unknown as clone', as
 test('design service caption stays visible and uses friendly names', () => {
   assert.equal(voiceServiceLabel('dashscope'), '通义语音')
   assert.equal(voiceServiceLabel('listenhub'), 'ListenHub 语音')
+  assert.equal(voiceServiceLabel('gemini'), 'Gemini Audio')
+  assert.equal(voiceServiceLabel('local-audiocpp'), '本地语音模型')
   assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'listenhub' }), true)
-  assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'fish' }), false)
+  assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'gemini' }), true)
+  assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'fish' }), true)
+  assert.equal(isStudioReadyProfile({ status: 'ready', provider: 'minimax' }), true)
   assert.equal(designServiceCaption(null), '尚未连接声音设计服务')
   assert.equal(designServiceCaption({ id: 'dashscope' }), '通义语音 · CosyVoice')
   assert.equal(
+    designServiceCaption({ id: 'dashscope', design_model: 'qwen-audio-3.1-tts-plus' }),
+    '通义语音 · Qwen Audio 3.1 Plus',
+  )
+  assert.equal(
+    designServiceCaption({ id: 'minimax', design_model: 'speech-2.8-hd' }),
+    '海螺语音 · Speech 2.8 HD',
+  )
+  assert.equal(designModelChipLabel('qwen-audio-3.1-tts-plus'), '3.1 Plus')
+  assert.equal(designModelChipLabel('speech-2.8-hd'), '2.8 HD')
+  assert.equal(designModelChipLabel('cosyvoice-v3.5-plus'), 'Cosy v3.5 Plus')
+  assert.equal(
     designServiceCaption({ id: 'dashscope', design_model: 'cosyvoice-v3.5-plus' }),
-    '通义语音 · CosyVoice v3.5-plus',
+    '通义语音 · CosyVoice v3.5 Plus',
   )
 })

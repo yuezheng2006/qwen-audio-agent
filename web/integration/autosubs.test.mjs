@@ -8,6 +8,7 @@ test('AutoSubs UI checks prerequisites cancels and exports corrected timed subti
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   let installed = false, submitted = 0
   await page.route('**/api/media/transcription/providers', route => route.fulfill({ json: { providers: [{ id: 'autosubs', installed, message: installed ? '程序可用；模型缓存尚未核验。' : '未找到 AutoSubs CLI' }] } }))
+  await page.route('**/api/media/transcription/readiness', route => route.fulfill({ json: { canSubmit: installed && route.request().postDataJSON().allowModelDownload, checks: [] } }))
   await page.route('**/api/media/assets', route => route.fulfill({ json: { source_ref: '/isolated.wav' } }))
   await page.route('**/api/media/jobs', route => {
     assert.deepEqual(route.request().postDataJSON().transcription_options, { provider: 'autosubs', model: 'small', diarize: false, allowModelDownload: true })

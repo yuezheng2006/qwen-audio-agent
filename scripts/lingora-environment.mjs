@@ -1,8 +1,9 @@
 /** Desktop first-run diagnostics and explicitly user-supplied cloud configuration. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, accessSync, constants } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, statfsSync, accessSync, constants } from 'node:fs'
 import { dirname, resolve, isAbsolute, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { arch, cpus, release, totalmem } from 'node:os'
 import { userConfigDirectory, userDataDirectory, loadRuntimeEnvironment } from '../shared/runtime-environment.mjs'
 import { isAllowedAgentProtocol } from '../shared/backend/roster.mjs'
 import { SERVICE_CREDENTIAL_KEYS, validateServiceCredential } from '../shared/service-credentials.mjs'
@@ -11,7 +12,8 @@ import { parseEnv } from 'node:util'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const fields = SERVICE_CREDENTIAL_KEYS
 const regionFields = ['SINGING_MINIMAX_REGION', 'SINGING_MUREKA_REGION']
-const mediaFields = [...regionFields, 'SINGING_ACE_URL', 'SINGING_SEED_PYTHON', 'SINGING_SEED_SCRIPT', 'SINGING_SEED_CHECKPOINT', 'SINGING_SEED_CONFIG', 'LINGORA_AUTOSUBS_PATH']
+const directoryFields = ['SINGING_YUE_MODEL', 'SINGING_YUE_VAE']
+const mediaFields = [...regionFields, ...directoryFields, 'SINGING_YUE_PYTHON', 'SINGING_ACE_URL', 'SINGING_SEED_PYTHON', 'SINGING_SEED_SCRIPT', 'SINGING_SEED_CHECKPOINT', 'SINGING_SEED_CONFIG', 'LINGORA_AUTOSUBS_PATH']
 const agentFields = ['AGENT_PROTOCOL', 'CLAUDE_WORKSPACE', 'CODEX_WORKSPACE', 'QWEN_AUDIO_AGENT_BACKEND_MODEL']
 export function desktopConfigPath(env = process.env) {
   return resolve(userDataDirectory(env), 'config.env')
@@ -41,7 +43,7 @@ export function updateDesktopConfig(path, input, allowed = [...fields, ...agentF
       if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password || url.search || url.hash) throw new Error('歌曲服务必须是本机 HTTP 地址')
     }
     if (value && regionFields.includes(key) && !['global', 'china'].includes(value)) throw new Error('请选择国际站或国内站')
-    if (value && mediaFields.includes(key) && !regionFields.includes(key) && key !== 'SINGING_ACE_URL' && (!isAbsolute(value) || !existsSync(value) || !statSync(value).isFile())) throw new Error('请选择已存在文件的绝对路径')
+    if (value && mediaFields.includes(key) && !regionFields.includes(key) && key !== 'SINGING_ACE_URL' && (!isAbsolute(value) || !existsSync(value) || !(directoryFields.includes(key) ? statSync(value).isDirectory() : statSync(value).isFile()))) throw new Error('请选择已存在文件的绝对路径')
     if (key === 'AGENT_PROTOCOL' && !isAllowedAgentProtocol(value)) throw new Error('不支持的 Agent 类型')
     if (value && key.endsWith('_WORKSPACE') && (!isAbsolute(value) || !existsSync(value) || !statSync(value).isDirectory())) throw new Error('工作目录必须是已存在的绝对目录')
     // dotenv quoted values are literal strings, not JSON: backslashes must not
@@ -92,7 +94,51 @@ export function savedDesktopSettings(env = process.env) {
     },
   }
 }
+// Read-only probes: a missing capability is unknown, never a successful check.
+export function deviceStatus(dataDirectory, {
+  platform = process.platform, architecture = arch, cpuInfo = cpus,
+  osRelease = release, memory = totalmem, run = spawnSync,
+  stat = statSync, statfs = statfsSync,
+} = {}) {
+  const safely = probe => { try { return probe() } catch { return null } }
+  const text = value => typeof value === 'string' && value.trim() ? value.trim() : null
+  const command = (binary, args) => safely(() => {
+    const result = run(binary, args, { encoding: 'utf8', timeout: 1500, maxBuffer: 16384, windowsHide: true })
+    return result?.status === 0 ? text(result.stdout) : null
+  })
+  const positiveBytes = value => Number.isSafeInteger(value) && value > 0 ? value : null
+  const osVersion = platform === 'darwin'
+    ? command('/usr/bin/sw_vers', ['-productVersion'])
+    : text(safely(osRelease))
+  let chip = text(safely(() => cpuInfo().find(cpu => text(cpu.model))?.model))
+  if (platform === 'darwin' && (!chip || /^(unknown|arm64|aarch64)$/i.test(chip))) {
+    chip = command('/usr/sbin/sysctl', ['-n', 'machdep.cpu.brand_string']) || chip
+  }
+  const availableDiskBytes = safely(() => {
+    if (!dataDirectory) return null
+    let directory = resolve(dataDirectory)
+    while (true) {
+      try {
+        if (stat(directory).isDirectory()) break
+      } catch (error) {
+        // Access errors cannot establish which volume contains the data.
+        if (!['ENOENT', 'ENOTDIR'].includes(error.code)) return null
+      }
+      const parent = dirname(directory)
+      if (parent === directory) return null
+      directory = parent
+    }
+    const { bavail, bsize } = statfs(directory)
+    const bytes = Number(bavail) * Number(bsize)
+    return Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null
+  })
+  return {
+    osVersion, architecture: text(safely(architecture)), chip,
+    memoryBytes: positiveBytes(safely(memory)), availableDiskBytes,
+  }
+}
 export function environmentStatus() {
+  const settings = savedDesktopSettings()
   const say = process.platform === 'darwin' && chineseSystemSpeechReady(spawnSync('/usr/bin/say', ['-v', '?'], { encoding: 'utf8', timeout: 20000 }))
   return {
     platform: process.platform,
@@ -103,7 +149,8 @@ export function environmentStatus() {
     ffprobe: works(executable('ffprobe'), ['-version']),
     ytDlp: works(executable('yt-dlp'), ['--version']),
     python: works(executable(process.platform === 'win32' ? 'python.exe' : 'python3'), ['--version']),
-    ...savedDesktopSettings(),
+    ...settings,
+    device: deviceStatus(settings.dataDirectory),
   }
 }
 export function chineseSystemSpeechReady(result) {

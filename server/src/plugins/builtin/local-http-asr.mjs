@@ -20,9 +20,33 @@ function pcm16Wav(pcm, sampleRate = 16000, channels = 1) {
   return Buffer.concat([header, audio])
 }
 
+function stripLanguageTabPrefix(raw) {
+  const text = String(raw || '').trim()
+  const tabIndex = text.indexOf('\t')
+  if (tabIndex > 0 && tabIndex <= 24) {
+    const label = text.slice(0, tabIndex).trim()
+    if (/^[A-Za-z\u4e00-\u9fff_-]+$/.test(label)) {
+      return text.slice(tabIndex + 1).trim()
+    }
+  }
+  return text
+}
+
 function responseText(payload) {
-  if (typeof payload === 'string') return payload.trim()
-  return String(payload?.text || payload?.transcript || payload?.result?.text || '').trim()
+  if (typeof payload === 'string') return stripLanguageTabPrefix(payload)
+  return stripLanguageTabPrefix(payload?.text || payload?.transcript || payload?.result?.text || '')
+}
+
+function normalizeSingleLinePrompt(value) {
+  return String(value || '').replace(/\s*\r?\n\s*/g, ' ').trim()
+}
+
+function normalizeLanguageHint(raw) {
+  const value = String(raw || '').trim().toLowerCase()
+  if (!value || value === 'auto') return ''
+  if (value === 'chinese' || value.startsWith('zh')) return 'zh'
+  if (value === 'english' || value.startsWith('en')) return 'en'
+  return value
 }
 
 export function createLocalHttpAsrPlugin({
@@ -73,17 +97,43 @@ export function createLocalHttpAsrPlugin({
       const timer = setTimeout(() => this.controller.abort(), timeoutMs)
       timer.unref?.()
       try {
-        const response = await this.fetchImpl(String(stt.url), {
-          method: 'POST',
-          headers: {
-            'content-type': 'audio/wav',
-            'x-provider': provider,
-            'x-model': String(stt.model || model),
-            ...(stt.apiKey ? { authorization: `Bearer ${stt.apiKey}` } : {}),
-          },
-          body: pcm16Wav(Buffer.concat(this.audio), Number(stt.sampleRate) || 16000),
-          signal: this.controller.signal,
-        })
+        const url = String(stt.url).trim()
+        const wav = pcm16Wav(Buffer.concat(this.audio), Number(stt.sampleRate) || 16000)
+        const prompt = normalizeSingleLinePrompt(stt.context || stt.prompt)
+        const language = normalizeLanguageHint(stt.language)
+        const useOpenAiTranscriptions = url.endsWith('/v1/audio/transcriptions')
+
+        let response
+        if (useOpenAiTranscriptions) {
+          const form = new FormData()
+          form.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav')
+          form.append('model', String(stt.model || model))
+          form.append('response_format', 'json')
+          if (language) form.append('language', language)
+          if (prompt) form.append('prompt', prompt)
+          response = await this.fetchImpl(url, {
+            method: 'POST',
+            headers: {
+              ...(stt.apiKey ? { authorization: `Bearer ${stt.apiKey}` } : {}),
+            },
+            body: form,
+            signal: this.controller.signal,
+          })
+        } else {
+          response = await this.fetchImpl(url, {
+            method: 'POST',
+            headers: {
+              'content-type': 'audio/wav',
+              'x-provider': provider,
+              'x-model': String(stt.model || model),
+              ...(language ? { 'x-language': language } : {}),
+              ...(prompt ? { 'x-context': prompt } : {}),
+              ...(stt.apiKey ? { authorization: `Bearer ${stt.apiKey}` } : {}),
+            },
+            body: wav,
+            signal: this.controller.signal,
+          })
+        }
         if (!response.ok) throw new Error(`${provider} ASR sidecar failed (HTTP ${response.status})`)
         const text = responseText(await response.json())
         this.onPartial?.(text)
@@ -129,4 +179,34 @@ export const hojoAsrPlugin = createLocalHttpAsrPlugin({
   description: '通过本地 sidecar 调用 Hojo-ASR-Multi-V1 多语言识别。',
   model: 'HojoAI/Hojo-ASR-Multi-V1',
   envUrl: 'HOJO_ASR_URL',
+})
+
+export const MING_ASR_MODELS = Object.freeze([
+  'inclusionAI/Ming-3.0-asr-tiny',
+  'inclusionAI/Ming-3.0-audio-flash',
+  'inclusionAI/Ming-3.0-audio-tiny',
+])
+
+export function normalizeMingAsrModel(raw) {
+  const value = String(raw || '').trim()
+  const key = value.toLowerCase()
+  if (!key || key === 'tiny' || key === 'asr-tiny' || key === 'ming-3.0-asr-tiny') {
+    return 'inclusionAI/Ming-3.0-asr-tiny'
+  }
+  if (key === 'flash' || key === 'audio-flash' || key === 'ming-3.0-audio-flash') {
+    return 'inclusionAI/Ming-3.0-audio-flash'
+  }
+  if (key === 'audio-tiny' || key === 'ming-3.0-audio-tiny') {
+    return 'inclusionAI/Ming-3.0-audio-tiny'
+  }
+  return value
+}
+
+export const mingAsrPlugin = createLocalHttpAsrPlugin({
+  id: 'qwaudio.stt.ming',
+  provider: 'ming',
+  label: 'Ming-3.0-ASR 本地识别',
+  description: '通过本地 sidecar 或 SGLang-Omni 调用。默认 Ming-3.0-asr-tiny 为 Ling-tiny-v3 + 音频编码器（8.6B 总参 / 2B 激活），支持中英、15 个方言测试集及热词与前文；也可改指向 audio-flash / audio-tiny。本机不安装这些权重。',
+  model: 'inclusionAI/Ming-3.0-asr-tiny',
+  envUrl: 'MING_ASR_URL',
 })

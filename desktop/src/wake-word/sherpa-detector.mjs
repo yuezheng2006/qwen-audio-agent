@@ -1,6 +1,9 @@
+import { createWakeWordStreamDetector } from './stream-detector.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { compileWakeWordKeywords } from './keywords.mjs'
+import { DEFAULT_WAKE_WORD_PHRASES, normalizeWakeWordThreshold, normalizeWakeWordKeywordThresholds, normalizeWakeWordMaxActivePaths } from '../../../shared/wake-word-config.mjs'
 import { ensureWakeWordModel, WAKE_WORD_MODEL_FILES } from './model-manager.mjs'
 
 const require = createRequire(import.meta.url)
@@ -16,13 +19,14 @@ function pcm16Base64ToFloat32(audio) {
   return samples
 }
 
-async function createEngine({ modelRoot }) {
+async function createEngine({ modelRoot, phrases, threshold, keywordThresholds, maxActivePaths }) {
   const modelDirectory = await ensureWakeWordModel(modelRoot)
   const { createKws } = require('sherpa-onnx')
-  const keywords = readFileSync(
-    resolve(modelDirectory, WAKE_WORD_MODEL_FILES.keywords),
-    'utf8',
-  )
+  const keywords = compileWakeWordKeywords(phrases, {
+    keywordThresholds,
+    tokens: readFileSync(resolve(modelDirectory, WAKE_WORD_MODEL_FILES.tokens), 'utf8'),
+    lexicon: readFileSync(resolve(modelDirectory, WAKE_WORD_MODEL_FILES.lexicon), 'utf8'),
+  })
   const keywordSpotter = createKws({
     featConfig: { samplingRate: 16000, featureDim: 80 },
     modelConfig: {
@@ -37,10 +41,10 @@ async function createEngine({ modelRoot }) {
       debug: 0,
       modelingUnit: 'cjkchar',
     },
-    maxActivePaths: 4,
+    maxActivePaths,
     numTrailingBlanks: 1,
     keywordsScore: 1.0,
-    keywordsThreshold: 0.25,
+    keywordsThreshold: normalizeWakeWordThreshold(threshold),
     // WASM cannot pass a host path through the native keywords_file field.
     // Supplying the verified local file as a buffer keeps keyword loading
     // independent of the WASM virtual filesystem.
@@ -52,7 +56,7 @@ async function createEngine({ modelRoot }) {
 }
 
 async function engineFor(options) {
-  const key = resolve(options.modelRoot)
+  const key = JSON.stringify([resolve(options.modelRoot), options.phrases, options.threshold, options.keywordThresholds, options.maxActivePaths])
   if (!engines.has(key)) {
     engines.set(key, createEngine(options).catch(error => {
       engines.delete(key)
@@ -62,23 +66,19 @@ async function engineFor(options) {
   return engines.get(key)
 }
 
-export async function createSherpaWakeWordDetector({ modelRoot }) {
-  const keywordSpotter = await engineFor({ modelRoot })
-  const stream = keywordSpotter.createStream()
+export async function createSherpaWakeWordDetector({ modelRoot, phrases = DEFAULT_WAKE_WORD_PHRASES, threshold = 0.25, keywordThresholds = '', maxActivePaths = 4, dualStream = false }) {
+  const keywordSpotter = await engineFor({
+    modelRoot, phrases, threshold: normalizeWakeWordThreshold(threshold),
+    keywordThresholds: normalizeWakeWordKeywordThresholds(keywordThresholds, phrases),
+    maxActivePaths: normalizeWakeWordMaxActivePaths(maxActivePaths),
+  })
+  const detector = createWakeWordStreamDetector(keywordSpotter, { dualStream })
   return {
     accept(audio, sampleRate = 16000) {
       const samples = pcm16Base64ToFloat32(audio)
-      if (!samples.length) return false
-      stream.acceptWaveform(sampleRate, samples)
-      while (keywordSpotter.isReady(stream)) keywordSpotter.decode(stream)
-      const result = keywordSpotter.getResult(stream)
-      if (!result.keyword) return false
-      keywordSpotter.reset(stream)
-      return true
+      return samples.length ? detector.accept(samples, sampleRate) : false
     },
-    reset() {
-      keywordSpotter.reset(stream)
-    },
+    reset: detector.reset,
   }
 }
 

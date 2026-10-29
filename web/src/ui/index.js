@@ -25,6 +25,7 @@ export { CollapsibleRoot, CollapsibleTrigger, CollapsibleContent } from './colla
 export { Label } from './label.jsx'
 export { Divider } from './separator.jsx'
 export { Button } from './button.jsx'
+export { EmptyState } from './empty-state.jsx'
 export { Select } from './select.jsx'
 export { SpotlightCard } from './bits/SpotlightCard.jsx'
 export { ShinyText } from './bits/ShinyText.jsx'

@@ -4,6 +4,7 @@ import { audioStageControls, headerMicAgentState, sampleRms } from './audio-ui/v
 import AudioOrb from './audio-ui/AudioOrb.jsx'
 import VoiceGlow from './audio-ui/VoiceGlow.jsx'
 import LiveAvatarPanel from './LiveAvatarPanel.jsx'
+import MockDigitalHumanStage from './MockDigitalHumanStage.jsx'
 import { avatarSessionOpen, avatarStatusMessage, showLiveAvatarEntry } from './realtime/avatar-state.js'
 import { captureHint, formatElapsed } from './conversation-status.js'
 import { Icon } from './ui/icons.jsx'
@@ -19,12 +20,14 @@ export default function ConversationAudioPanel({
   outputMuted = false,
   waitingForReply = status.chrome === 'thinking' || status.phase === 'thinking',
   readSamples,
+  subscribeOutputPcm,
   onAction,
   onHangup,
   onStopPlayback,
   transcriptOpen = true,
   onToggleTranscript,
   avatar,
+  digitalHumanMock = false,
   avatarMuted = false,
   onStartAvatar,
   onStopAvatar,
@@ -86,7 +89,10 @@ export default function ConversationAudioPanel({
       {inCall && (
         <p className="conversation-call-timer" aria-label="通话时长">{formatElapsed(elapsedMs)}</p>
       )}
-      <div className="conversation-call-hero">
+      <div className={`conversation-call-hero${digitalHumanMock ? ' has-mock-avatar' : ''}`}>
+        {digitalHumanMock && (
+          <MockDigitalHumanStage subscribeOutputPcm={subscribeOutputPcm} />
+        )}
         <AudioOrb
           className="conversation-call-orb"
           size={160}
@@ -121,7 +127,7 @@ export default function ConversationAudioPanel({
           )}
           <strong>{showCaption ? status.label : hint}</strong>
         </p>
-        <button
+        {showAvatar && <button
           type="button"
           className="conversation-call-btn live-avatar-toggle ui-structural-button"
           aria-label={avatarOpen ? '关闭数字人' : '数字人'}
@@ -135,10 +141,10 @@ export default function ConversationAudioPanel({
           }}
         >
           <Icon name="camera" size={20} />
-        </button>
+        </button>}
         <TiltPressButton
           className="ui-structural-button conversation-capture conversation-call-btn"
-          aria-label={captureLabel}
+          aria-label={status.takeover ? '麦克风' : captureLabel}
           aria-pressed={inputLive}
           data-chrome={chrome}
           disabled={status.disabled}
@@ -164,7 +170,13 @@ export default function ConversationAudioPanel({
       </div>
       {avatarMessage && <p className="conversation-audio-detail" role="status">{avatarMessage}</p>}
       {status.phase === 'error' && status.detail && <p className="conversation-audio-detail" role="alert">{status.detail}</p>}
-      {status.phase === 'occupied' && status.detail && <p className="conversation-audio-detail" role="status">{status.detail}</p>}
+      {status.takeover && (
+        <div className="conversation-capture-actions">
+          <button type="button" onClick={onAction}>{status.action}</button>
+          {status.detail && <p className="conversation-audio-detail" role="status">{status.detail}</p>}
+        </div>
+      )}
+      {status.phase === 'occupied' && !status.takeover && status.detail && <p className="conversation-audio-detail" role="status">{status.detail}</p>}
     </section>
   )
 }

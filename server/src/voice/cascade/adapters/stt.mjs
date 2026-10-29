@@ -4,15 +4,24 @@ import { createFasterWhisperPlugin } from '../../../plugins/builtin/faster-whisp
 import {
   fireRedAsrPlugin,
   hojoAsrPlugin,
+  mingAsrPlugin,
 } from '../../../plugins/builtin/local-http-asr.mjs'
 import { createR2t2Plugin } from '../../../plugins/builtin/r2t2.mjs'
 import { createStreamingTranscriptionAdapter } from './audio-adapter.mjs'
+import { isQwenAudio31HttpAsr } from '../../../../../shared/qwen-audio-3.1.mjs'
 
 export const STT_CAPABILITIES = Object.freeze({
   dashscope: { languages: ['zh', 'en'], dialects: ['普通话'], stream: true },
   'faster-whisper': { languages: ['多语言'], stream: false, longform: true },
   firered: { languages: ['zh', 'en'], stream: false, longform: true },
   hojo: { languages: ['zh', 'en'], stream: false },
+  ming: {
+    languages: ['zh', 'en'],
+    dialects: ['粤语', '闽南语', '上海话', '川渝话', '中文方言'],
+    stream: false,
+    longform: true,
+    contextAsr: true,
+  },
   r2t2: { languages: ['zh', 'en'], stream: true, stablePrefix: true },
 })
 
@@ -86,7 +95,10 @@ class DashScopeRecognizer {
     }
   }
 
-  start() {
+  async start() {
+    if (isQwenAudio31HttpAsr(this.task.model)) {
+      throw new Error(`${this.task.model} 是 HTTP 文件转写，不能替换级联 WebSocket ASR`)
+    }
     return this.task.connect()
   }
 
@@ -140,10 +152,12 @@ const sttPluginHost = createPluginHost({
 sttPluginHost.register(createFasterWhisperPlugin())
 sttPluginHost.register(fireRedAsrPlugin)
 sttPluginHost.register(hojoAsrPlugin)
+sttPluginHost.register(mingAsrPlugin)
 sttPluginHost.register(createR2t2Plugin())
 void sttPluginHost.activate('qwaudio.stt.faster-whisper')
 void sttPluginHost.activate('qwaudio.stt.firered')
 void sttPluginHost.activate('qwaudio.stt.hojo')
+void sttPluginHost.activate('qwaudio.stt.ming')
 void sttPluginHost.activate('qwaudio.stt.r2t2')
 
 export function createRecognizer(cascadeConfig, handlers) {

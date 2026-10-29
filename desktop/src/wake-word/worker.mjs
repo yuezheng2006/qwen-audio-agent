@@ -3,7 +3,7 @@ import { createSherpaWakeWordDetector } from './sherpa-detector.mjs'
 
 let detector = null
 
-createSherpaWakeWordDetector({ modelRoot: workerData.modelRoot })
+createSherpaWakeWordDetector(workerData)
   .then(value => {
     detector = value
     parentPort.postMessage({ type: 'ready' })
@@ -14,7 +14,9 @@ createSherpaWakeWordDetector({ modelRoot: workerData.modelRoot })
   }))
 
 parentPort.on('message', message => {
-  if (!detector || message?.type !== 'audio') return
+  if (!detector) return
+  if (message?.type === 'reset') { detector.reset(); return }
+  if (message?.type !== 'audio') return
   try {
     if (detector.accept(message.audio, message.sampleRate)) {
       parentPort.postMessage({ type: 'detected' })
@@ -24,5 +26,7 @@ parentPort.on('message', message => {
       type: 'error',
       message: error?.message || String(error),
     })
+  } finally {
+    parentPort.postMessage({ type: 'processed' })
   }
 })

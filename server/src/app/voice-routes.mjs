@@ -42,7 +42,7 @@ export function previewContentDisposition(profile, { download = false } = {}) {
   return `${kind}; filename="preview.wav"; filename*=UTF-8''${encoded}`
 }
 
-function listOwnerProfiles(service, ownerId, { status } = {}) {
+export function listOwnerProfiles(service, ownerId, { status } = {}) {
   const primary = service.list(ownerId, status ? { status } : {})?.profiles || []
   // Smoke imports historically used owner "local"; personal HTTP identity is
   // user_personal — merge so GUI/tools see the same ready voices.
@@ -256,6 +256,28 @@ export function registerVoiceRoutes(app, {
     } catch { return res.status(500).json({ error: '声音设计失败。' }) }
   })
 
+  app.post('/api/voice/design/candidates/:candidateId/save', async (req, res) => {
+    if (!voiceStudioService?.saveDesignCandidate) return unavailable(res)
+    try {
+      const result = await voiceStudioService.saveDesignCandidate(req.identity?.ownerId, req.params.candidateId)
+      return res.status(result.status === 'ok' ? 200 : 400).json(result.status === 'ok' ? result : { ...result, error: result.user_message })
+    } catch { return res.status(500).json({ error: '保存候选音色失败。' }) }
+  })
+
+  app.post('/api/voice/local-profile', (req, res) => {
+    if (!voiceStudioService?.registerLocal) return unavailable(res)
+    if (req.identity?.access !== 'local') {
+      return res.status(403).json({
+        error: '本地音色只能从本机创建。',
+        error_code: 'local_access_required',
+      })
+    }
+    const result = voiceStudioService.registerLocal(req.identity?.ownerId, req.body || {})
+    return res.status(result.status === 'ok' ? 201 : 400).json(
+      result.status === 'ok' ? result : { ...result, error: result.user_message },
+    )
+  })
+
   app.post('/api/voice/design/:profileId/status', async (req, res) => {
     if (!voiceStudioService?.refreshDesign) return unavailable(res)
     try {
@@ -269,7 +291,7 @@ export function registerVoiceRoutes(app, {
     const sample = String(req.body?.sample_data_url || '').trim()
     if (!sample) {
       return res.status(400).json({
-        error: '请先录音并应用裁剪。',
+        error: '请先录音。',
         error_code: 'sample_missing',
       })
     }
@@ -285,6 +307,8 @@ export function registerVoiceRoutes(app, {
         label: req.body?.label,
         target_model: req.body?.target_model,
         sample_data_url: sample,
+        consent_data_url: req.body?.consent_data_url,
+        consent_path: req.body?.consent_path,
       })
       if (result.status !== 'ok') {
         return res.status(result.error_code === 'provider_unconfigured' ? 409 : 400).json({
@@ -349,7 +373,7 @@ export function registerVoiceRoutes(app, {
       })
     }
     const remote = String(profile.remote_voice_id || '').trim()
-    if (!remote) {
+    if (!remote && profile.provider !== 'local-audiocpp') {
       return res.status(400).json({
         error: '音色缺少 remote_voice_id',
         error_code: 'remote_voice_required',
@@ -371,6 +395,12 @@ export function registerVoiceRoutes(app, {
           provider: engine.provider,
           dashscopeWsUrl: engine.dashscopeWsUrl,
           listenhubBaseUrl: engine.listenhubBaseUrl,
+          fishBaseUrl: engine.fishBaseUrl,
+          minimaxBaseUrl: engine.minimaxBaseUrl,
+          minimaxGroupId: engine.minimaxGroupId,
+          minimaxLanguageBoost: engine.minimaxLanguageBoost,
+          localModelRuntime: engine.localModelRuntime,
+          voiceLocator: engine.voiceLocator,
         })
         cache?.write(profileId, synthesized)
         return synthesized
@@ -409,7 +439,7 @@ export function registerVoiceRoutes(app, {
     const remote = String(
       match.profile?.remoteId || match.profile?.remote_voice_id || '',
     ).trim()
-    if (!match.profile || !remote) {
+    if (!match.profile || (!remote && match.profile.provider !== 'local-audiocpp')) {
       return res.status(404).json({
         error: match.message || '无法解析配音音色',
         error_code: 'voice_unresolved',
@@ -433,6 +463,12 @@ export function registerVoiceRoutes(app, {
         provider: engine.provider,
         dashscopeWsUrl: engine.dashscopeWsUrl,
         listenhubBaseUrl: engine.listenhubBaseUrl,
+        fishBaseUrl: engine.fishBaseUrl,
+        minimaxBaseUrl: engine.minimaxBaseUrl,
+        minimaxGroupId: engine.minimaxGroupId,
+        minimaxLanguageBoost: engine.minimaxLanguageBoost,
+        localModelRuntime: engine.localModelRuntime,
+        voiceLocator: engine.voiceLocator,
         joinPauseMs: req.body?.join_pause_ms,
         label: match.profile.label || '',
         profileId: match.profile.id || null,
@@ -490,7 +526,7 @@ export function registerVoiceRoutes(app, {
       })
       const profile = match.profile
       const remote = String(profile?.remoteId || profile?.remote_voice_id || '').trim()
-      if (!profile || !remote) {
+      if (!profile || (!remote && profile.provider !== 'local-audiocpp')) {
         return res.status(404).json({
           error: `第 ${index + 1} 个段落未选择有效音色`,
           error_code: 'story_voice_unresolved',
@@ -515,6 +551,12 @@ export function registerVoiceRoutes(app, {
         sampleRate: engine.sampleRate || 24000,
         dashscopeWsUrl: engine.dashscopeWsUrl,
         listenhubBaseUrl: engine.listenhubBaseUrl,
+        fishBaseUrl: engine.fishBaseUrl,
+        minimaxBaseUrl: engine.minimaxBaseUrl,
+        minimaxGroupId: engine.minimaxGroupId,
+        minimaxLanguageBoost: engine.minimaxLanguageBoost,
+        localModelRuntime: engine.localModelRuntime,
+        voiceLocator: engine.voiceLocator,
       })
     }
     try {
@@ -573,7 +615,7 @@ export function registerVoiceRoutes(app, {
       })
       const profile = match.profile
       const remote = String(profile?.remoteId || profile?.remote_voice_id || '').trim()
-      if (!profile || !remote) {
+      if (!profile || (!remote && profile.provider !== 'local-audiocpp')) {
         return res.status(404).json({
           error: `第 ${index + 1} 位主持未选择有效音色`,
           error_code: 'podcast_voice_unresolved',
@@ -598,6 +640,12 @@ export function registerVoiceRoutes(app, {
         sampleRate: engine.sampleRate || 24000,
         dashscopeWsUrl: engine.dashscopeWsUrl,
         listenhubBaseUrl: engine.listenhubBaseUrl,
+        fishBaseUrl: engine.fishBaseUrl,
+        minimaxBaseUrl: engine.minimaxBaseUrl,
+        minimaxGroupId: engine.minimaxGroupId,
+        minimaxLanguageBoost: engine.minimaxLanguageBoost,
+        localModelRuntime: engine.localModelRuntime,
+        voiceLocator: engine.voiceLocator,
       })
     }
     const providers = [...new Set(speakers.map(item => item.provider))]
@@ -623,7 +671,7 @@ export function registerVoiceRoutes(app, {
           audio_base64: result.wav.toString('base64'),
         })
       }
-      if (!tts.apiKey) {
+      if (providers[0] === 'dashscope' && !speakers[0].apiKey) {
         return res.status(503).json({ error: '请先配置通义语音密钥', error_code: 'studio_tts_unconfigured' })
       }
       const script = await generatePodcastScriptFn({
@@ -642,6 +690,17 @@ export function registerVoiceRoutes(app, {
           label: host.label,
           profileId: host.profileId,
           model: host.model,
+          provider: host.provider,
+          apiKey: host.apiKey,
+          sampleRate: host.sampleRate,
+          dashscopeWsUrl: host.dashscopeWsUrl,
+          listenhubBaseUrl: host.listenhubBaseUrl,
+          fishBaseUrl: host.fishBaseUrl,
+          minimaxBaseUrl: host.minimaxBaseUrl,
+          minimaxGroupId: host.minimaxGroupId,
+          minimaxLanguageBoost: host.minimaxLanguageBoost,
+          localModelRuntime: host.localModelRuntime,
+          voiceLocator: host.voiceLocator,
         }
       })
       if (!segments.length) {

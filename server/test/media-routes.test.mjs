@@ -109,7 +109,7 @@ test('transcription jobs need no target voice and retain transcript without a me
   const app = fakeApp()
   const transcript = { language: 'zh', segments: [{ id: 's1', startMs: 0, endMs: 1000, text: '你好' }] }
   const directories = []
-  registerMediaRoutes(app, { mediaOrchestrator: { execute: async input => {
+  registerMediaRoutes(app, { mediaDirectory: await mkdtemp(join(tmpdir(), 'qwaudio-media-')), mediaOrchestrator: { execute: async input => {
     assert.equal(input.mode, 'transcribe')
     assert.equal(input.voiceProfileId, '')
     directories.push(input.outputDir)
@@ -121,8 +121,28 @@ test('transcription jobs need no target voice and retain transcript without a me
     assert.equal(created.statusCode, 202)
     await new Promise(resolve => setImmediate(resolve))
     const result = response()
-    app.routes.get('GET /api/media/jobs/:id')({ params: { id: created.payload.job.id } }, result)
+    await app.routes.get('GET /api/media/jobs/:id')({ params: { id: created.payload.job.id } }, result)
     assert.deepEqual(result.payload.job.transcript, transcript)
   }
   assert.notEqual(directories[0], directories[1], 'concurrent jobs must not overwrite audio files')
+})
+
+test('transcription preflight route passes current config without exposing credentials', async () => {
+  const app = fakeApp()
+  const cascadeConfig = { stt: { provider: 'dashscope', apiKey: 'private-key' } }
+  registerMediaRoutes(app, {
+    mediaDirectory: await mkdtemp(join(tmpdir(), 'qwaudio-media-')),
+    cascadeConfig, mediaOrchestrator: {},
+    inspectReadiness: async (input, options) => {
+      assert.equal(input.provider, 'configured')
+      assert.equal(options.cascade, cascadeConfig)
+      assert.equal(options.orchestratorAvailable, true)
+      return { canSubmit: false, checks: [{ id: 'ffmpeg', status: 'blocked' }] }
+    },
+  })
+  const res = response()
+  await app.routes.get('POST /api/media/transcription/readiness')({ body: { provider: 'configured' } }, res)
+  assert.equal(res.statusCode, 200)
+  assert.equal(res.payload.canSubmit, false)
+  assert.equal(JSON.stringify(res.payload).includes('private-key'), false)
 })

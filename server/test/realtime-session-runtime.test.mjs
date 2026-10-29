@@ -588,6 +588,45 @@ test('runtime-owned context/profile/voice updates stay isolated across connectio
   assert.equal(otherFrontend.ready, true)
 })
 
+test('selected voice profile binds persona, memory scopes and the next session context', async t => {
+  const profiles = {
+    'voice-luo': {
+      id: 'profile-luo',
+      label: '罗永浩',
+      personaId: 'luoyonghao',
+      memoryScopes: ['user', 'conversation'],
+    },
+    'voice-lei': {
+      id: 'profile-lei',
+      label: '雷军',
+      personaId: 'leijun',
+      memoryScopes: ['memory'],
+    },
+  }
+  const h = harness(t, {
+    resolveVoiceProfile: (_ownerId, voiceId) => profiles[voiceId] || null,
+    memoryService: {
+      list: () => [
+        { id: 'user', scope: 'user', content: '称呼用户为老板' },
+        { id: 'memory', scope: 'memory', content: '正在评估 Pipecat' },
+      ],
+      subscribe() { return () => {} },
+    },
+  })
+
+  const first = await h.connect({ outputVoice: 'voice-luo' })
+  assert.equal(first.initialContext.personaId, 'luoyonghao')
+  assert.equal(first.initialContext.voiceProfileId, 'profile-luo')
+  assert.deepEqual(first.initialContext.memories.map(item => item.scope), ['user'])
+
+  h.runtime.updateOutputVoice('voice-lei')
+  await until(() => h.frontends.length === 2 && h.runtime.status().state === 'connected')
+  const second = h.frontends[1]
+  assert.equal(second.initialContext.personaId, 'leijun')
+  assert.equal(second.initialContext.voiceLabel, '雷军')
+  assert.deepEqual(second.initialContext.memories.map(item => item.scope), ['memory'])
+})
+
 test('client sleep actions retain the model session and wake without rebuilding it', async t => {
   const h = harness(t)
   const f = await h.connect()
@@ -744,4 +783,19 @@ test('input state separates client mute, host suspension and deactivation', asyn
   assert.deepEqual(h.runtime.inputState(), { inputEnabled: false, inputSuspended: false, inputActive: false })
   h.runtime.close()
   assert.equal(h.runtime.inputState().inputActive, false)
+})
+
+
+test('routes accepted playback offsets to the provider but ignores unknown responses', async t => {
+  const h = harness(t)
+  const f = await h.connect()
+  const receipts = []
+  f.reportPlayback = event => receipts.push(event)
+  f.emit({ type: 'response.created', response: { id: 'playback-response' } })
+  f.emit({ type: 'response.audio.delta', response_id: 'playback-response', delta: 'AAAA' })
+  h.send({ type: Input.PLAYBACK_CANCELLED, responseId: 'unknown', playedMs: 500 })
+  assert.equal(receipts.length, 0)
+  h.send({ type: Input.PLAYBACK_STARTED, responseId: 'playback-response', playedMs: 0 })
+  h.send({ type: Input.PLAYBACK_CANCELLED, responseId: 'playback-response', playedMs: 725, reason: 'user_interruption' })
+  assert.deepEqual(receipts.map(event => event.playedMs), [0, 725])
 })

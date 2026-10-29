@@ -312,8 +312,8 @@ test('POST /api/voice/preview rejects non-studio providers and allows ListenHub'
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: 'p2' }),
     })
-    assert.equal(rejected.status, 400)
-    assert.equal((await rejected.json()).error_code, 'preview_unsupported')
+    assert.equal(rejected.status, 503)
+    assert.equal((await rejected.json()).error_code, 'studio_fish_unconfigured')
 
     const allowed = await fetch(`${base}/api/voice/preview`, {
       method: 'POST',
@@ -669,8 +669,8 @@ test('POST /api/voice/podcast uses ListenHub episode API for ListenHub hosts', a
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ topic: '远程办公', speakers: [{ profile_id: 'p2' }] }),
     })
-    assert.equal(unsupported.status, 400)
-    assert.equal((await unsupported.json()).error_code, 'podcast_provider_unsupported')
+    assert.equal(unsupported.status, 503)
+    assert.equal((await unsupported.json()).error_code, 'studio_fish_unconfigured')
     const res = await fetch(`${base}/api/voice/podcast`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

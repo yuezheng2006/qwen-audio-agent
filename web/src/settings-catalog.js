@@ -14,10 +14,16 @@ export const SETTINGS_GROUPS = [
         keywords: ['主题', '语言', '字体', '密度', '深色', '浅色', '简体中文', 'theme', 'language'],
       },
       {
+        id: 'focus',
+        label: '聚焦',
+        icon: 'focus',
+        keywords: ['插件', '入口', '工作区', '显示', '能力'],
+      },
+      {
         id: 'memory',
         label: '记忆',
         icon: 'bookmark',
-        keywords: ['记忆', '忘记', '偏好', '导出', '导入', '备份', 'USER.md', 'MEMORY.md', 'memory'],
+        keywords: ['记忆', '忘记', '偏好', '语义召回', 'Evermind', 'EverOS', '导出', '导入', '备份', 'USER.md', 'MEMORY.md', 'memory'],
       },
     ],
   },
@@ -25,6 +31,7 @@ export const SETTINGS_GROUPS = [
     id: 'voice',
     label: '语音和引擎',
     items: [
+      { id: 'models', label: '模型中心', icon: 'layers', keywords: ['本地模型', '下载', '安装', '运行时', 'GGUF', 'Kokoro', 'IndexTTS', 'Qwen3', 'OmniVoice', 'VoxCPM', 'Ming', 'Ming-3.0', 'Drama 3', 'SGLang-Omni', 'TensorFold', 'Qwen Audio 3.1', '模型与配置'] },
       {
         id: 'voices',
         label: '默认对话音色',
@@ -35,7 +42,7 @@ export const SETTINGS_GROUPS = [
         id: 'connection',
         label: '模型与连接',
         icon: 'layers',
-        keywords: ['级联', '实时', 'cascade', 'realtime', '前台', '歌曲', '字幕', 'minicpm', 'speech-to-speech', '面壁'],
+        keywords: ['级联', '实时', 'cascade', 'realtime', '前台', '歌曲', '字幕', 'minicpm', 'speech-to-speech', '面壁', 'ACE-Step', 'Seed-VC', 'Mureka', 'MiniMax', 'Ming', 'Drama 3', 'SGLang-Omni', 'TensorFold', 'Qwen Audio 3.1', '地址', '区域'],
       },
       {
         id: 'audio',
@@ -53,7 +60,7 @@ export const SETTINGS_GROUPS = [
         id: 'keys',
         label: '账号与密钥',
         icon: 'key',
-        keywords: ['api', '密钥', '百炼', 'dashscope', 'openai', 'stepfun', 'gemini', 'liveavatar', '账号', '申请', '开通', '待检测', '已配置', 'minicpm', 'speech-to-speech', '面壁', '本机实时'],
+        keywords: ['api', '密钥', '百炼', 'dashscope', 'openai', 'stepfun', 'gemini', 'liveavatar', '账号', '申请', '开通', '待检测', '已配置', 'minicpm', 'speech-to-speech', '面壁', '本机实时', 'Fish', 'Fish Audio', 'MiniMax', 'Mureka', 'ACE-Step', 'ListenHub', '通义', 'Qwen', 'Google'],
       },
     ],
   },
@@ -61,6 +68,12 @@ export const SETTINGS_GROUPS = [
     id: 'system',
     label: '系统',
     items: [
+      {
+        id: 'check',
+        label: '检查',
+        icon: 'check',
+        keywords: ['能力', '依赖', '本机', '服务', '就绪', 'ffmpeg', '引导', '欢迎', '首次', 'onboarding'],
+      },
       {
         id: 'resources',
         label: '本机资源',
@@ -129,10 +142,18 @@ export function filterSettingsGroups(query, groups = SETTINGS_GROUPS) {
   return groups
     .map(group => ({
       ...group,
-      items: group.items.filter(item => {
+      items: group.items
+        .map(item => {
         const haystack = [group.label, item.label, ...(item.keywords || [])].join(' ').toLowerCase()
-        return haystack.includes(needle)
-      }),
+        if (!haystack.includes(needle)) return null
+        const exactKeyword = (item.keywords || []).some(keyword => String(keyword).toLowerCase() === needle)
+        const exactLabel = String(item.label).toLowerCase() === needle
+        const credentialMatch = item.id === 'keys' && exactKeyword
+        return { item, score: credentialMatch ? 4 : exactKeyword ? 3 : exactLabel ? 2 : 1 }
+      })
+        .filter(Boolean)
+        .sort((left, right) => right.score - left.score)
+        .map(({ item }) => item),
     }))
     .filter(group => group.items.length)
 }

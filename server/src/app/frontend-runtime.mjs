@@ -25,8 +25,10 @@ export function createFrontendRuntime({
   respondAuthorization, respondInput, permissionPolicy,
   realtimeFrontendFactory,
   frontendRetrieval = null, frontendKnowledge = null,
+  resolveVoiceProfile = null,
   spawnThinkingDescription = '',
   avatarOutputFactory = null,
+  voiceCapabilityRuntime = null,
   contentStore = null,
   readerProgressByOwner = null,
   readerSessionsByOwner = null,
@@ -48,7 +50,9 @@ export function createFrontendRuntime({
     taskOperations, backendRuntime, backendAvailability,
     respondAuthorization, respondInput, permissionPolicy, realtimeFrontendFactory,
     frontendRetrieval, frontendKnowledge, spawnThinkingDescription,
-    avatarOutputFactory, contentStore, readerProgressByOwner, readerSessionsByOwner,
+    resolveVoiceProfile,
+    avatarOutputFactory, voiceCapabilityRuntime, contentStore,
+    readerProgressByOwner, readerSessionsByOwner,
   }
 
   return {

@@ -7,6 +7,8 @@ import { PreferencePromoter } from './learning/preference-promoter.mjs'
 import { ProfileObserver } from './learning/profile-observer.mjs'
 import { MemorySessionObserver } from './session-observer.mjs'
 
+export { FrontendMemoryRuntime, MemorySessionObserver }
+
 export function createMemoryModule({ config, logger, conversationSync, textModelCall,
   audit, memoryProvider, frontendMemory } = {}) {
   let defaultMemoryProvider = null

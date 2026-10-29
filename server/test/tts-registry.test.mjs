@@ -11,7 +11,7 @@ import { getCascadeTtsPlatformMetadata } from '../../shared/cascade-tts-plugins.
 test('tts registry lists hosted and local TTS plugins', () => {
   assert.deepEqual(
     listTtsProviders().sort(),
-    ['breeze', 'dashscope', 'firered', 'fish', 'listenhub', 'macos-say', 'minimax', 'omnivoice', 'piper', 'voicebox'],
+    ['breeze', 'dashscope', 'firered', 'fish', 'gemini', 'listenhub', 'local-audiocpp', 'macos-say', 'ming', 'minimax', 'omnivoice', 'piper', 'voicebox'],
   )
 })
 
@@ -32,6 +32,17 @@ test('tts providers expose platform runtime and data boundary metadata', () => {
     platformApiVersion: '0.1',
     platformCapabilities: ['speech.synthesize', 'speech.voice-clone', 'speech.voice-design'],
     runtime: 'local-sidecar',
+    dataBoundary: 'local',
+  })
+  assert.deepEqual(getCascadeTtsPlatformMetadata('local-audiocpp'), {
+    platformApiVersion: '0.1',
+    platformCapabilities: [
+      'speech.synthesize',
+      'speech.voice-clone',
+      'speech.voice-design',
+      'model.install',
+    ],
+    runtime: 'local-managed',
     dataBoundary: 'local',
   })
   assert.equal(getCascadeTtsPlatformMetadata('unknown'), null)
@@ -91,10 +102,13 @@ test('macOS system TTS adapter converts generated AIFF to PCM through injected c
 test('voicebox synthesizer follows asynchronous generation to audio', async () => {
   const chunks = []
   let historyCalls = 0
+  const wav = Buffer.alloc(44)
+  wav.write('RIFF', 0); wav.write('WAVE', 8)
   const synthesizer = new VoiceBoxSynthesizer({
     tts: { voice: 'profile-1', sampleRate: 24000, voiceboxBaseUrl: 'http://voicebox.test' },
   }, {
     onAudio: buffer => chunks.push(buffer),
+    wavToPcm: async () => Buffer.from([5, 6, 7, 8]),
     fetchImpl: async (url, options = {}) => {
       const value = String(url)
       if (value.endsWith('/health')) return { ok: true, headers: { get: () => '' } }
@@ -109,7 +123,7 @@ test('voicebox synthesizer follows asynchronous generation to audio', async () =
       }
       if (value.includes('/audio/')) return {
         ok: true,
-        arrayBuffer: async () => Uint8Array.from([5, 6, 7]).buffer,
+        arrayBuffer: async () => wav,
       }
       throw new Error(`unexpected request: ${value} ${options.method || 'GET'}`)
     },
@@ -118,7 +132,7 @@ test('voicebox synthesizer follows asynchronous generation to audio', async () =
   synthesizer.sendText('你好。')
   await synthesizer.finish()
   assert.equal(historyCalls, 2)
-  assert.deepEqual([...chunks[0]], [5, 6, 7])
+  assert.deepEqual([...chunks[0]], [5, 6, 7, 8])
 })
 
 test('createSynthesizer rejects unknown providers', () => {

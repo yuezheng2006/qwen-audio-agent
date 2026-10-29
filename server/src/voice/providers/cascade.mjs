@@ -16,9 +16,18 @@ export const cascadeProvider = {
   label: 'Cascade（本地级联）',
   inputSampleRate: 16000,
   outputSampleRate: 24000,
-  protocol: openAiCompatibleProtocol,
+  protocol: {
+    ...openAiCompatibleProtocol,
+    playbackReceipt: event => ({
+      type: 'conversation.playback',
+      response_id: event.responseId,
+      status: event.type.slice('playback.'.length),
+      played_ms: event.playedMs,
+    }),
+  },
 
   capabilities: {
+    playbackHistory: true,
     // Cascade recreates its local TTS session when the client changes voice.
     sessionOutputVoice: true,
   },
@@ -34,7 +43,7 @@ export const cascadeProvider = {
       ? config.cascade?.stt?.url
       : config.cascade?.stt?.apiKey)
     && config.cascade?.llm?.apiKey
-    && config.cascade?.tts?.apiKey,
+    && (config.cascade?.tts?.local === true || config.cascade?.tts?.apiKey),
   ),
   missingKeyMessage: '请先配置 DASHSCOPE_API_KEY（或各 CASCADE_*_API_KEY）',
   connectTimeoutMessage: '连接本地级联语音服务超时',
@@ -44,6 +53,7 @@ export const cascadeProvider = {
   classifyError: message => dashscopeProvider.classifyError(message),
 
   buildSession: ({ agentContext, sessionOptions }) => ({
+    playback_tracking: true,
     instructions: buildFrontendInstructions(agentContext),
     tools: getRealtimeTools(),
     modalities: agentContext?.textOnly === true ? ['text'] : ['text', 'audio'],

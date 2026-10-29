@@ -32,6 +32,11 @@ const wakeShortcut = document.querySelector('#wake-shortcut')
 const recordWakeShortcut = document.querySelector('#record-wake-shortcut')
 const resetWakeShortcut = document.querySelector('#reset-wake-shortcut')
 const wakeWordEnabled = document.querySelector('#wake-word-enabled')
+const wakeWordPhrases = document.querySelector('#wake-word-phrases')
+const wakeWordThreshold = document.querySelector('#wake-word-threshold')
+const wakeWordKeywordThresholds = document.querySelector('#wake-word-keyword-thresholds')
+const wakeWordMaxActivePaths = document.querySelector('#wake-word-max-active-paths')
+const wakeWordDualStream = document.querySelector('#wake-word-dual-stream')
 const desktopLanguage = document.querySelector('#desktop-language')
 const backendList = document.querySelector('#backend-list')
 const backendPicker = document.querySelector('.backend-picker')
@@ -707,6 +712,11 @@ function formSettings() {
     autoHideSeconds: Number(autoHideSeconds.value),
     wakeShortcut: wakeShortcut.value,
     wakeWordEnabled: wakeWordEnabled.checked,
+    wakeWordPhrases: wakeWordPhrases.value,
+    wakeWordThreshold: Number(wakeWordThreshold.value),
+    wakeWordKeywordThresholds: wakeWordKeywordThresholds.value,
+    wakeWordMaxActivePaths: Number(wakeWordMaxActivePaths.value),
+    wakeWordDualStream: wakeWordDualStream.checked,
     ...realtimeForm.values(),
     agentProtocol: selectedBackend(),
     backendModel: backendModel.value,
@@ -725,6 +735,11 @@ function fingerprint(value) {
     autoHideSeconds: value.autoHideSeconds,
     wakeShortcut: value.wakeShortcut,
     wakeWordEnabled: value.wakeWordEnabled,
+    wakeWordPhrases: value.wakeWordPhrases,
+    wakeWordThreshold: value.wakeWordThreshold,
+    wakeWordKeywordThresholds: value.wakeWordKeywordThresholds,
+    wakeWordMaxActivePaths: value.wakeWordMaxActivePaths,
+    wakeWordDualStream: value.wakeWordDualStream,
     ...realtimeSettingsValues(value),
     agentProtocol: value.agentProtocol,
     backendModel: value.backendModel,
@@ -983,6 +998,11 @@ function render() {
   autoHideSeconds.value = hideValue
   wakeShortcut.value = settings.wakeShortcut
   wakeWordEnabled.checked = settings.wakeWordEnabled || false
+  wakeWordPhrases.value = settings.wakeWordPhrases || '你好千问'
+  wakeWordThreshold.value = settings.wakeWordThreshold ?? 0.25
+  wakeWordKeywordThresholds.value = settings.wakeWordKeywordThresholds || ''
+  wakeWordMaxActivePaths.value = settings.wakeWordMaxActivePaths ?? 4
+  wakeWordDualStream.checked = settings.wakeWordDualStream === true
   desktopLanguage.value = settings.language || 'auto'
   applyLanguage(desktopLanguage.value)
   recordingWakeShortcut = false
@@ -1010,6 +1030,11 @@ for (const control of [
   backendCredential,
   nodePathInput,
   wakeWordEnabled,
+  wakeWordPhrases,
+  wakeWordThreshold,
+  wakeWordKeywordThresholds,
+  wakeWordMaxActivePaths,
+  wakeWordDualStream,
   desktopLanguage,
 ]) {
   control.addEventListener('input', () => {
@@ -1184,3 +1209,15 @@ window.qwenAudioAgentDesktop.loadSettings().then(value => {
 setInterval(() => {
   void refreshRuntime()
 }, 2000)
+
+
+async function refreshWakeWordStatus() {
+  try {
+    const status = await window.qwenAudioAgentDesktop.loadWakeWordStatus()
+    const labels = { disabled: t('唤醒引擎未启用'), loading: t('正在准备本地唤醒模型…'), ready: t('本地唤醒模型已就绪'), error: t('唤醒引擎不可用') }
+    document.querySelector('#wake-word-status').textContent = status.error && status.state === 'error'
+      ? `${labels.error}：${status.error}` : labels[status.state] || ''
+  } catch { /* The settings window may be closing. */ }
+}
+void refreshWakeWordStatus()
+setInterval(() => { void refreshWakeWordStatus() }, 2000)

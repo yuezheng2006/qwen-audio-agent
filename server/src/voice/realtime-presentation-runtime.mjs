@@ -14,6 +14,7 @@ import {
 import { realtimeResponseId } from './response-lifecycle.mjs'
 
 const PRESENTATION_RESPONSE_EVENTS = new Set([
+  'response.playback_corrected',
   'response.created',
   'response.audio.delta',
   'response.output_audio.delta',
@@ -218,8 +219,24 @@ export class RealtimePresentationRuntime {
   }
 
   handle(event) {
+    if (event?.type === 'response.turn_plan') {
+      const id = realtimeResponseId(event)
+      const context = ensureResponseContext(this.contexts, id, this.fallbackContext())
+      this.send({
+        type: GatewayServerEvent.TURN_PLAN,
+        responseId: id,
+        intents: Array.isArray(event.intents) ? event.intents : [],
+        commands: Array.isArray(event.commands) ? event.commands : [],
+        ...this.publicContext(context),
+      })
+      return true
+    }
     if (!PRESENTATION_RESPONSE_EVENTS.has(event?.type)) return false
     if (event.type === 'response.created') return true
+    if (event.type === 'response.playback_corrected') {
+      this.#playbackCorrected(event)
+      return true
+    }
     if (
       event.type === 'response.audio.delta'
       || event.type === 'response.output_audio.delta'
@@ -243,6 +260,34 @@ export class RealtimePresentationRuntime {
       this.#responseDone(event)
     }
     return true
+  }
+
+  #playbackCorrected(event) {
+    const id = realtimeResponseId(event)
+    const context = this.contexts.get(id)
+    if (!context || !event.content) return
+    if (context.origin === 'model' && containsReservedProtocolEnvelope(event.generated_text)) return
+    context.playbackCorrection = event
+    this.conversationSync.record({
+      ...context,
+      ownerId: this.ownerId,
+      sessionId: this.sessionId,
+      id: `voice:assistant:${id}`,
+      role: 'assistant',
+      content: event.content,
+      generatedContent: event.generated_text,
+      playback: event.playback,
+      source: context.origin === 'model' ? 'realtime-direct' : 'agent-presentation',
+    })
+    if (event.playback?.status === 'cancelled') {
+      this.send({
+        type: GatewayServerEvent.TRANSCRIPT_FINAL,
+        role: 'assistant',
+        content: event.content,
+        responseId: id,
+        ...this.publicContext(context),
+      })
+    }
   }
 
   #contextFor(event) {
@@ -350,6 +395,7 @@ export class RealtimePresentationRuntime {
     const id = realtimeResponseId(event)
     const context = this.contexts.get(id)
     const awaitsPlayback = this.getPlaybackReceipts()
+    const nonVoiceClient = this.getNonVoiceClient()
     const terminalToolResponse = this.toolCalls.consumeTerminalToolResponse(id)
     const responseTurnId = context?.turnId || this.turns.turnId
     const responseStatus = event.response?.status
@@ -380,7 +426,7 @@ export class RealtimePresentationRuntime {
         responseId: id,
         turnId: responseTurnId,
       })
-      if ((!context?.hasAudio || !awaitsPlayback) && !toolFollowUpPending) {
+      if ((!context?.hasAudio || !awaitsPlayback || nonVoiceClient) && !toolFollowUpPending) {
         this.send({
           type: GatewayServerEvent.VOICE_STATE,
           state: 'idle',
@@ -391,7 +437,7 @@ export class RealtimePresentationRuntime {
     } else if (!context.hasAudio && responseTurnId === this.turns.committedTurnId && !this.turns.userSpeaking) {
       this.send({ type: GatewayServerEvent.VOICE_STATE, state: 'idle', turnId: responseTurnId })
     }
-    if (context?.hasAudio && !failed) {
+    if (context?.hasAudio && !failed && !nonVoiceClient) {
       context.responseDone = true
       this.#finishContextIfComplete(id, context)
       if (!awaitsPlayback) {
@@ -399,7 +445,13 @@ export class RealtimePresentationRuntime {
         if (this.contexts.has(id)) this.#scheduleContextCleanup(id, context)
       }
     } else {
-      const nonVoiceClient = this.getNonVoiceClient()
+      if (context?.hasAudio && nonVoiceClient) {
+        context.playbackEnded = true
+        this.playbackTurns.delete(id)
+        this.announcementWindow.finishPlayback(id, {
+          awaitsToolFollowUp: toolFollowUpPending,
+        })
+      }
       const completedNonVoiceAnnouncement = (
         context?.origin === 'announcement'
         && nonVoiceClient
@@ -509,7 +561,10 @@ export class RealtimePresentationRuntime {
       && context.origin === 'model'
       && containsReservedProtocolEnvelope(content),
     )
-    if (final && !invalidModelProtocol) {
+    if (citations.length) context.citations = citations
+    const waitsForPlaybackHistory = this.getFrontend()?.capabilities?.playbackHistory
+      && context.hasAudio && !context.playbackCorrection
+    if (final && !invalidModelProtocol && !waitsForPlaybackHistory) {
       this.conversationSync.record({
         ownerId: this.ownerId,
         sessionId: this.sessionId,
@@ -521,6 +576,11 @@ export class RealtimePresentationRuntime {
           : 'agent-presentation',
         ...(citations.length ? { citations } : {}),
         ...context,
+        ...(context.playbackCorrection ? {
+          content: context.playbackCorrection.content,
+          generatedContent: context.playbackCorrection.generated_text,
+          playback: context.playbackCorrection.playback,
+        } : {}),
       })
     }
     this.send({

@@ -24,6 +24,47 @@ function setup() {
   return { dir, samplePath, catalog, store }
 }
 
+test('registers a ready local model voice with a discriminated locator', () => {
+  const { dir, catalog, store } = setup()
+  try {
+    const service = createVoiceStudioService({ store, catalog, providers: new Map() })
+    const result = service.registerLocal('owner', {
+      label: '本地 Vivian',
+      model_id: 'qwen3-tts-customvoice-q8',
+      voice_locator: { type: 'preset-speaker', speaker: 'Vivian' },
+    })
+    assert.equal(result.status, 'ok')
+    assert.equal(result.profile.provider, 'local-audiocpp')
+    assert.equal(result.profile.targetModel, 'qwen3-tts-customvoice-q8')
+    assert.deepEqual(result.profile.voice_locator, {
+      type: 'preset-speaker',
+      speaker: 'Vivian',
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('resolves the agent binding profile from a runtime voice id', () => {
+  const { dir, catalog, store } = setup()
+  try {
+    const stored = store.upsert('owner', {
+      label: '雷军·年度演讲·降噪',
+      provider: 'dashscope',
+      remoteId: 'voice-leijun',
+      status: 'ready',
+    })
+    const service = createVoiceStudioService({ store, catalog, providers: new Map() })
+    const resolved = service.resolveVoiceProfile('owner', 'voice-leijun')
+    assert.equal(resolved.id, stored.id)
+    assert.equal(resolved.personaId, 'leijun')
+    assert.deepEqual(resolved.memoryScopes, ['user', 'memory', 'conversation'])
+    assert.equal(service.resolveVoiceProfile('owner', 'missing'), null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('clone preset with mock provider then confirm persists voice', async () => {
   const { dir, catalog, store } = setup()
   const calls = []
@@ -176,7 +217,7 @@ test('confirm resets the model when switching providers without a profile target
     await service.confirm('owner', { profile_id: profile.id, restart: false })
     assert.deepEqual(persisted, [{
       provider: 'fish',
-      model: 's2.1-pro-free',
+      model: 'drama-3',
       voice: 'ref-1',
       voiceLabel: 'Fish 音色',
     }])
@@ -286,7 +327,7 @@ test('confirm resets the model when switching providers without a profile target
     await service.confirm('owner', { profile_id: profile.id, restart: false })
     assert.deepEqual(persisted, [{
       provider: 'fish',
-      model: 's2.1-pro-free',
+      model: 'drama-3',
       voice: 'ref-1',
       voiceLabel: 'Fish 音色',
     }])
@@ -544,6 +585,17 @@ test('sample resolver materializes browser audio for providers that need a publi
   }
 })
 
+test('sample resolver accepts browser recorder codec parameters', () => {
+  const resolver = createSampleResolver({
+    presetsDir: tmpdir(),
+    catalog: { resolveSamplePath: () => null },
+  })
+  const value = 'data:audio/webm;codecs=opus;base64,UklGRg=='
+  const sample = resolver.resolve({ sample_data_url: value })
+  assert.equal(sample.kind, 'url')
+  assert.equal(sample.url, value)
+})
+
 test('browser audio clone gives an actionable error without public sample hosting', () => {
   const dir = mkdtempSync(join(tmpdir(), 'voice-sample-assets-'))
   try {
@@ -563,4 +615,71 @@ test('browser audio clone gives an actionable error without public sample hostin
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('local voice retries reuse the persisted identity across store reloads without overwriting metadata', () => {
+  const { dir, catalog, store } = setup()
+  const input = {
+    model_id: 'clone-model', label: '我的声音',
+    voice_locator: { type: 'reference-sample', sampleRef: '/samples/my.wav', transcript: '参考原文。' },
+  }
+  try {
+    const create = activeStore => createVoiceStudioService({ store: activeStore, catalog, providers: new Map() })
+    const first = create(store).registerLocal('owner', input)
+    assert.equal(first.status, 'ok')
+    for (let retry = 0; retry < 10; retry++) {
+      assert.equal(create(store).registerLocal('owner', input).profile.id, first.profile.id)
+    }
+    assert.equal(store.list('owner').length, 1)
+    store.patch('owner', first.profile.id, { label: '已命名的声音', favorite: true })
+    for (let restart = 0; restart < 3; restart++) {
+      const reloaded = createVoiceProfileStore({ dir: join(dir, 'profiles') })
+      const result = create(reloaded).registerLocal('owner', input)
+      assert.equal(result.reused, true)
+      assert.equal(result.profile.id, first.profile.id)
+      assert.equal(result.profile.label, '已命名的声音')
+      assert.equal(result.profile.favorite, true)
+      assert.deepEqual(result.profile.voice_locator, { type: 'reference-sample', sample_ref: '/samples/my.wav', transcript: '参考原文。' })
+      assert.equal(reloaded.list('owner').length, 1)
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('local registration separates owners, models, references and corrected transcripts', () => {
+  const { dir, catalog, store } = setup()
+  try {
+    const service = createVoiceStudioService({ store, catalog, providers: new Map() })
+    const base = { model_id: 'model-a', voice_locator: { type: 'reference-sample', sampleRef: '/a.wav', transcript: '原文' } }
+    const original = service.registerLocal('owner', base)
+    for (const input of [
+      { ...base, model_id: 'model-b' },
+      { ...base, voice_locator: { ...base.voice_locator, sampleRef: '/b.wav' } },
+      { ...base, voice_locator: { ...base.voice_locator, transcript: '修正原文' } },
+    ]) {
+      const result = service.registerLocal('owner', input)
+      assert.equal(result.status, 'ok')
+      assert.notEqual(result.profile.id, original.profile.id)
+    }
+    const other = service.registerLocal('other-owner', base)
+    assert.notEqual(other.profile.id, original.profile.id)
+    assert.equal(store.list('owner').length, 4)
+    assert.equal(store.list('other-owner').length, 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('local registration rejects empty or remote locators without creating ready assets', () => {
+  const { dir, catalog, store } = setup()
+  try {
+    const service = createVoiceStudioService({ store, catalog, providers: new Map() })
+    for (const locator of [
+      { type: 'reference-sample', sampleRef: ' ' },
+      { type: 'preset-speaker', speaker: '' },
+      { type: 'designed-voice', description: '' },
+      { type: 'remote-id', id: 'remote-voice' },
+      { type: 'unknown' },
+    ]) {
+      assert.equal(service.registerLocal('owner', { model_id: 'model', voice_locator: locator }).status, 'failed')
+    }
+    assert.equal(store.list('owner').length, 0)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

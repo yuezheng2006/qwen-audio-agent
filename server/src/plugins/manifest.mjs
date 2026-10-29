@@ -20,6 +20,21 @@ function listOfStrings(value, field) {
   return [...new Set(value.map(clean))]
 }
 
+function voiceIntentDeclarations(value) {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) throw new Error('插件 voiceIntents 必须是数组')
+  return value.map(item => {
+    const intent = clean(item?.intent)
+    const tool = clean(item?.tool)
+    if (!intent || !tool) throw new Error('插件 voiceIntents 缺少 intent 或 tool')
+    return Object.freeze({
+      intent,
+      tool,
+      label: clean(item?.label) || intent,
+    })
+  })
+}
+
 export function validatePluginManifest(manifest) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error('插件 Manifest 必须是对象')
@@ -42,6 +57,7 @@ export function validatePluginManifest(manifest) {
     capabilities: listOfStrings(manifest.capabilities, 'capabilities'),
     platforms: listOfStrings(manifest.platforms, 'platforms'),
     permissions: listOfStrings(manifest.permissions, 'permissions'),
+    voiceIntents: voiceIntentDeclarations(manifest.voiceIntents),
     ...validatePlatformManifestMetadata(manifest),
   })
 }

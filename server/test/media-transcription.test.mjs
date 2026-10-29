@@ -32,3 +32,13 @@ test('aligned transcription adapter accepts direct segment arrays and rejects ba
     transcribe: async () => ({ segments: [{ start: 1, end: 1, text: 'bad' }] }),
   }).transcribeAligned({ audioRef: 'audio://1' }), /invalid timing/)
 })
+
+test('selected local engine reaches the runtime instead of silently falling back to configured ASR', async () => {
+  const adapter = createAlignedTranscriptionAdapter({ provider: 'dashscope', transcribe: async input => {
+    assert.equal(input.provider, 'mlx-whisper')
+    assert.equal(input.model, '/local/model')
+    return { segments: [{ start: 0, end: 1, text: '本地识别' }] }
+  } })
+  const result = await adapter.transcribeAligned({ audioRef: '/local/audio.wav', provider: 'mlx-whisper', model: '/local/model' })
+  assert.equal(result.provider, 'mlx-whisper')
+})

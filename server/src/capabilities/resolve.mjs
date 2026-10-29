@@ -59,6 +59,12 @@ export async function resolveCapabilityRegistry(config = {}, {
   await registerPluginsFromDirectories(pluginHost, pluginDirectories)
   await pluginHost.activateAll()
   registry.setPluginHealth(pluginHost.health())
+  for (const plugin of pluginHost.list()) {
+    if (plugin.status !== 'active') continue
+    for (const declaration of plugin.voiceIntents || []) {
+      registry.registerVoiceIntent(declaration)
+    }
+  }
 
   registry.registerTool(createWebSearchTool({ fetchImpl }))
   for (const tool of createEpisodeMemoryTools({

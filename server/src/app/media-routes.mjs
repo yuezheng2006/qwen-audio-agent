@@ -3,6 +3,8 @@ import { extname, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { inspectTranscriptionReadiness } from '../media/transcription-readiness.mjs'
+import { createMediaJobStore } from '../media/media-job-store.mjs'
 import { inspectAutoSubs } from '../media/autosubs-transcription.mjs'
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -23,8 +25,11 @@ function unavailable(res) {
 
 export function registerMediaRoutes(app, {
   mediaOrchestrator = null,
+  cascadeConfig = {},
+  inspectReadiness = inspectTranscriptionReadiness,
   mediaDirectory,
   outputDirectory,
+  jobDirectory,
   inspectTranscriptionProvider = inspectAutoSubs,
   maxUploadBytes = 256 * 1024 * 1024,
   ytDlpPath = process.env.YTDLP_BIN || 'yt-dlp',
@@ -34,16 +39,30 @@ export function registerMediaRoutes(app, {
 } = {}) {
   const root = resolve(mediaDirectory || resolve(process.cwd(), 'media-assets'))
   const outputRoot = resolve(outputDirectory || resolve(process.cwd(), 'media-output'))
-  const jobs = new Map()
-  const outputs = new Map()
+  const store = createMediaJobStore({ directory: resolve(jobDirectory || join(root, '.jobs')) })
+  const { jobs, outputs, owners } = store
   const controllers = new Map()
-  const owners = new Map()
+  let closing = false
+  const storageAvailable = async res => {
+    try { await store.flush(); return true }
+    catch { res.status(503).json({ error: '任务记录暂时无法保存或读取，请检查磁盘空间与权限后重启服务。', error_code: 'media_job_storage_unavailable' }); return false }
+  }
+  const saveSnapshot = (id, job, outputRef) => store.save({ ...jobs.get(id), ...job, id, updatedAt: Date.now() }, owners.get(id), outputRef || outputs.get(id))
   const owner = req => req.identity?.ownerId || 'local'
   const accessible = (req, id) => jobs.has(id) && owners.get(id) === owner(req)
 
   app.get('/api/media/transcription/providers', async (_req, res) => {
     try { return res.json({ providers: [{ id: 'autosubs', ...await inspectTranscriptionProvider() }] }) }
     catch { return res.status(503).json({ error: '无法检测本地转录服务，请重试。' }) }
+  })
+
+  app.post('/api/media/transcription/readiness', async (req, res) => {
+    try {
+      const result = await inspectReadiness(req.body || {}, { cascade: cascadeConfig, orchestratorAvailable: Boolean(mediaOrchestrator), inspectAutoSubsImpl: inspectTranscriptionProvider })
+      return res.json(result)
+    } catch (error) {
+      return res.status(error instanceof TypeError ? 400 : 503).json({ error: error instanceof TypeError ? error.message : '环境检查失败，请重试。' })
+    }
   })
 
   app.post('/api/media/assets', async (req, res) => {
@@ -110,7 +129,8 @@ export function registerMediaRoutes(app, {
   })
 
   app.post('/api/media/jobs', async (req, res) => {
-    if (!mediaOrchestrator) return unavailable(res)
+    if (!mediaOrchestrator || closing) return unavailable(res)
+    if (!await storageAvailable(res)) return
     const sourceRef = clean(req.body?.source_ref)
     const mode = clean(req.body?.mode) || 'dub'
     if (!['dub', 'transcribe'].includes(mode)) return res.status(400).json({ error: '不支持的媒体任务类型。' })
@@ -130,12 +150,20 @@ export function registerMediaRoutes(app, {
       currentPhase: null,
       sourceRef,
       targetLanguage,
+      filename: clean(req.body?.filename).slice(0, 240),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
     }
     jobs.set(jobId, initial)
     owners.set(jobId, owner(req))
+    try { await store.save(initial, owner(req)) } catch { await storageAvailable(res); return }
+    if (closing) {
+      await saveSnapshot(jobId, { status: 'failed', errorCode: 'media_job_interrupted', error: '服务正在停止，请稍后重新提交。' })
+      return unavailable(res)
+    }
     const controller = new AbortController()
     controllers.set(jobId, controller)
-    void mediaOrchestrator.execute({
+    void Promise.resolve().then(() => mediaOrchestrator.execute({
       ...req.body,
       jobId,
       mode,
@@ -152,25 +180,32 @@ export function registerMediaRoutes(app, {
       onEvent: event => {
         if (controller.signal.aborted) return
         const outputRef = clean(event.artifact?.outputRef)
-        jobs.set(jobId, outputRef ? { ...event.job, outputRef } : event.job)
-        if (event.type === 'media.phase.completed' && event.phase === 'remux' && outputRef) {
-          outputs.set(jobId, outputRef)
-        }
+        const finalOutput = event.type === 'media.phase.completed' && event.phase === 'remux' ? outputRef : ''
+        void saveSnapshot(jobId, event.phase === 'transcribe_aligned' && event.type === 'media.phase.completed' ? { ...event.job, transcript: event.artifact } : event.job, finalOutput).catch(() => controller.abort())
       },
-    }).then(result => {
+    })).then(async result => {
       if (controller.signal.aborted) return
       const outputRef = clean(result.artifacts?.output?.outputRef)
-      jobs.set(jobId, outputRef ? { ...result.job, outputRef } : result.job)
-      if (outputRef) outputs.set(jobId, outputRef)
-    }).catch(error => {
+      await saveSnapshot(jobId, outputRef ? { ...result.job, outputRef } : result.job, outputRef)
+    }).catch(async error => {
       if (controller.signal.aborted) return
-      if (error.job) jobs.set(jobId, error.job)
-      else jobs.set(jobId, { ...initial, status: 'failed', error: error.message })
+      await saveSnapshot(jobId, error.job || { status: 'failed', error: error.message }).catch(() => controller.abort())
     }).finally(() => controllers.delete(jobId))
     return res.status(202).json({ status: 'queued', job: initial })
   })
 
-  app.get('/api/media/jobs/:id', (req, res) => {
+  app.get('/api/media/jobs', async (req, res) => {
+    if (!await storageAvailable(res)) return
+    const mode = clean(req.query?.mode)
+    const limit = Math.min(100, Math.max(1, Number(req.query?.limit) || 20))
+    const entries = [...jobs.values()].filter(job => accessible(req, job.id) && (!mode || job.mode === mode))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, limit)
+      .map(({ id, status, mode, filename, createdAt, updatedAt, errorCode }) => ({ id, status, mode, filename, createdAt, updatedAt, errorCode }))
+    return res.json({ status: 'ok', jobs: entries })
+  })
+
+  app.get('/api/media/jobs/:id', async (req, res) => {
+    if (!await storageAvailable(res)) return
     const id = clean(req.params.id)
     const job = accessible(req, id) ? jobs.get(id) : null
     if (!job) return res.status(404).json({ error: '媒体任务不存在。', error_code: 'media_job_not_found' })
@@ -178,6 +213,7 @@ export function registerMediaRoutes(app, {
   })
 
   app.get('/api/media/jobs/:id/output', async (req, res) => {
+    if (!await storageAvailable(res)) return
     const id = clean(req.params.id)
     if (!accessible(req, id)) return res.status(404).json({ error: '媒体任务不存在。' })
     const outputRef = outputs.get(id) || clean(jobs.get(id)?.outputRef)
@@ -191,16 +227,27 @@ export function registerMediaRoutes(app, {
     }
   })
 
-  app.post('/api/media/jobs/:id/cancel', (req, res) => {
+  app.post('/api/media/jobs/:id/cancel', async (req, res) => {
+    if (!await storageAvailable(res)) return
     const id = clean(req.params.id)
     if (!accessible(req, id)) return res.status(404).json({ error: '媒体任务不存在。' })
     const job = jobs.get(id)
     if (!['completed', 'failed', 'cancelled'].includes(job.status)) {
       controllers.get(id)?.abort()
-      jobs.set(id, { ...job, status: 'cancelled', error: null })
+      try { await saveSnapshot(id, { ...job, status: 'cancelled', error: null }) } catch { await storageAvailable(res); return }
     }
     return res.json({ status: 'ok', job: jobs.get(id) })
   })
 
-  return { jobs, root }
+  return { jobs, root, ready: store.ready, flush: store.flush, async close() {
+    closing = true
+    await store.ready
+    for (const [id, controller] of controllers) {
+      controller.abort()
+      if (!['completed', 'failed', 'cancelled'].includes(jobs.get(id)?.status)) {
+        await saveSnapshot(id, { status: 'failed', errorCode: 'media_job_interrupted', error: '服务已停止，任务已中断。请确认后重新提交，不会自动重试。' })
+      }
+    }
+    await store.flush()
+  } }
 }

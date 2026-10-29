@@ -12,6 +12,7 @@ test('ui kit joins class names and vendors React Bits as tokenized copies', () =
   assert.match(workbench, /DropdownMenuRoot/)
   assert.match(workbench, /PopoverRoot/)
   assert.match(workbench, /<Button/)
+  assert.match(workbench, /Gemini Audio/)
   assert.match(workbench, /from '\.\/synthesis-history\.js'/)
   assert.match(readFileSync(new URL('../src/studio/HistoryRecords.jsx', import.meta.url), 'utf8'), /HistoryList/)
   assert.match(readFileSync(new URL('../src/studio/HistoryRecords.jsx', import.meta.url), 'utf8'), /DialogRoot/)
@@ -68,6 +69,14 @@ test('ui kit joins class names and vendors React Bits as tokenized copies', () =
   assert.doesNotMatch(readFileSync(new URL('../src/StudioOverview.jsx', import.meta.url), 'utf8'), /overview-demo/)
   assert.doesNotMatch(readFileSync(new URL('../src/VoiceStudioPanel.jsx', import.meta.url), 'utf8'), /样本与演示/)
   assert.doesNotMatch(readFileSync(new URL('../src/VoiceStudioPanel.jsx', import.meta.url), 'utf8'), /voice-studio-header/)
+})
+
+test('VoiceStudio homepage makes the free local lane explicit', () => {
+  const overview = readFileSync(new URL('../src/StudioOverview.jsx', import.meta.url), 'utf8')
+  assert.match(overview, /免费本地配音工作台/)
+  assert.match(overview, /软件开源免费/)
+  assert.match(overview, /本地模型可选/)
+  assert.match(overview, /云端服务按 Provider 规则计费/)
 })
 
 test('media page chrome is a single form-toggle row, like podcast', () => {

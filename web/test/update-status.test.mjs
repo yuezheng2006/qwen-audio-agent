@@ -70,6 +70,6 @@ test('rail keeps agent home first and parks verticals off the home grid', () => 
     showSettings: false,
   }), true)
   assert.deepEqual(APP_RAIL_VERTICALS.map(item => item.label), [
-    '播客', '声音库', '声音设计', '声音克隆', '转录', '翻译', '歌曲',
+    '播客', '声音库', '声音设计', '声音克隆', '转录', '翻译', '歌曲', '模型与配置',
   ])
 })

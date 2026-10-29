@@ -10,12 +10,25 @@ import { createMacOsSaySynthesizer } from './macos-say-tts.mjs'
 import { createLocalHttpTtsSynthesizer } from './local-http-tts.mjs'
 import { createPiperSynthesizer } from './piper-tts.mjs'
 import { createOmniVoiceSynthesizer } from './omnivoice-tts.mjs'
+import { createLocalAudioCppSynthesizer } from './local-audiocpp-tts.mjs'
+import { createGeminiSynthesizer } from './gemini-tts.mjs'
 import { createStreamingAudioAdapter } from './audio-adapter.mjs'
+import {
+  QwenAudio31FlashSynthesizer,
+  QwenAudio31NextSynthesizer,
+} from '../../dashscope-audio-http.mjs'
+import {
+  QWEN_AUDIO_31_TTS_FLASH,
+  QWEN_AUDIO_31_TTS_NEXT,
+} from '../../../../../shared/qwen-audio-3.1.mjs'
 
 // Streaming TTS adapter contract: one synthesizer per response.
 //
 //   const synthesizer = createSynthesizer(config, {
 //     onAudio(pcmBuffer),     // PCM16 at config.tts.sampleRate
+//     onTextBoundary({ textEnd, audioEndMs }), // optional, provider-confirmed;
+//       // cumulative UTF-16 text offset and cumulative PCM duration in ms.
+//       // Never infer this boundary from the time sendText() was called.
 //   })
 //   await synthesizer.start()
 //   synthesizer.sendText('第一句。')
@@ -98,9 +111,16 @@ class DashScopeSynthesizer {
 
 /** Runtime factories for registered cascade TTS plugins. */
 export const TTS_PROVIDERS = {
-  dashscope: (cascadeConfig, handlers) => (
-    new DashScopeSynthesizer(cascadeConfig, handlers)
-  ),
+  dashscope: (cascadeConfig, handlers) => {
+    const model = String(cascadeConfig?.tts?.model || '')
+    if (model === QWEN_AUDIO_31_TTS_NEXT) {
+      return new QwenAudio31NextSynthesizer(cascadeConfig, handlers)
+    }
+    if (model === QWEN_AUDIO_31_TTS_FLASH) {
+      return new QwenAudio31FlashSynthesizer(cascadeConfig, handlers)
+    }
+    return new DashScopeSynthesizer(cascadeConfig, handlers)
+  },
   voicebox: (cascadeConfig, handlers) => (
     createVoiceBoxSynthesizer(cascadeConfig, handlers)
   ),
@@ -130,8 +150,21 @@ export const TTS_PROVIDERS = {
       defaultBaseUrl: 'http://127.0.0.1:8788',
     })
   ),
+  ming: (cascadeConfig, handlers) => (
+    createLocalHttpTtsSynthesizer(cascadeConfig, handlers, {
+      provider: 'ming',
+      baseUrlKey: 'mingBaseUrl',
+      defaultBaseUrl: 'http://127.0.0.1:8000',
+    })
+  ),
   piper: (cascadeConfig, handlers) => createPiperSynthesizer(cascadeConfig, handlers),
   omnivoice: (cascadeConfig, handlers) => createOmniVoiceSynthesizer(cascadeConfig, handlers),
+  'local-audiocpp': (cascadeConfig, handlers) => (
+    createLocalAudioCppSynthesizer(cascadeConfig, handlers)
+  ),
+  gemini: (cascadeConfig, handlers) => (
+    createGeminiSynthesizer(cascadeConfig, handlers)
+  ),
 }
 
 export function listTtsProviders() {
@@ -152,15 +185,45 @@ export function createSynthesizer(cascadeConfig, handlers) {
 
 const TTS_CAPABILITIES = {
   dashscope: { languages: ['zh', 'en'], stream: true, paralinguistic: true },
-  fish: { languages: ['zh', 'en'], clone: true, stream: true, longform: true },
+  fish: {
+    languages: ['zh', 'en', 'ja', 'ko', 'de', 'es', 'fr'],
+    clone: true,
+    edit: true,
+    paralinguistic: true,
+    multiSpeaker: true,
+    stream: true,
+    longform: true,
+  },
   minimax: { languages: ['zh', 'en'], clone: true, stream: true, longform: true },
   listenhub: { languages: ['zh', 'en'], longform: true },
   breeze: { languages: ['zh', 'en'], clone: true, design: true, edit: true, paralinguistic: true },
   firered: { languages: ['zh', 'en'], clone: true, longform: true },
+  ming: {
+    languages: ['zh', 'en', 'de', 'es', 'fr', 'ko', 'ja'],
+    dialects: ['川渝话', '广粤话'],
+    clone: true,
+    design: true,
+    paralinguistic: true,
+    longform: true,
+  },
   omnivoice: { languages: ['zh', 'en'], clone: true, design: true, dialects: ['中文方言'] },
+  'local-audiocpp': {
+    languages: ['多语言'],
+    clone: true,
+    design: true,
+    longform: true,
+    local: true,
+  },
   piper: { languages: ['多语言'] },
   'macos-say': { languages: ['zh', 'en'] },
   voicebox: { languages: ['多语言'], clone: true, design: true },
+  gemini: {
+    languages: ['zh', 'en'],
+    clone: true,
+    design: true,
+    paralinguistic: true,
+    stream: false,
+  },
 }
 
 /** Product-level adapter for batch and workflow surfaces. */
@@ -173,7 +236,7 @@ export function createTtsAudioAdapter(providerId, cascadeConfig = {}) {
     sampleRate: Number(cascadeConfig?.tts?.sampleRate) || 24000,
     create: handlers => TTS_PROVIDERS[key](cascadeConfig, handlers),
     check: async () => {
-      const local = ['macos-say', 'piper', 'omnivoice', 'voicebox', 'breeze', 'firered'].includes(key)
+      const local = ['macos-say', 'piper', 'omnivoice', 'local-audiocpp', 'voicebox', 'breeze', 'firered', 'ming'].includes(key)
       const apiKey = String(cascadeConfig?.tts?.apiKey || '').trim()
       if (!local && !apiKey) return { status: 'missing', detail: '云端语音服务缺少 API 密钥' }
       return { status: 'unverified', detail: local ? '本地执行器待烟测' : '密钥已配置，服务待验证' }

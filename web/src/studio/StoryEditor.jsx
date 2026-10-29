@@ -598,7 +598,7 @@ export default function StoryEditor({ open, onOpenGallery }) {
             disabled={topic.trim() ? !canGenerate : !canRenderScript}
             onClick={() => generate(topic.trim() ? undefined : segments)}
           >
-            <Icon name="play" size={18} />
+            <Icon name="play" size={16} />
             <span>{busy ? busyLabel : '生成节目'}</span>
           </Button>
         </div>

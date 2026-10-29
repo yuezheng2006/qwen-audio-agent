@@ -21,6 +21,7 @@ export default function PodcastPanel({
   nativeGatewayReady,
   onOpenGallery,
   onOpenClone,
+  onOpenModels,
 }) {
   return (
     <div className="podcast-panel">
@@ -52,6 +53,7 @@ export default function PodcastPanel({
             nativeGatewayReady={nativeGatewayReady}
             onOpenGallery={onOpenGallery}
             onOpenClone={onOpenClone}
+            onOpenModels={onOpenModels}
           />
         </div>
         <div hidden={form !== 'show'}>

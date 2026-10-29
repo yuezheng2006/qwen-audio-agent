@@ -21,9 +21,9 @@ test('populated workbench: voice rows preserve hierarchy and exclusive local sel
   return route.fulfill({status:503,json:{error:'isolated unconfigured API'}})
  }
  await page.route('**/api/**',api)
- await page.goto(url);await openStudioView(page,'合成');await page.waitForFunction(()=>document.querySelectorAll('.podcast-stage > :not([hidden]) .studio-voice-option').length===8)
+ await page.goto(url);await openStudioView(page,'合成');await page.waitForFunction(()=>document.querySelectorAll('.podcast-stage > :not([hidden]) .studio-voice-option').length===7)
  const stage=page.locator('.podcast-stage > :not([hidden])')
- const rows=stage.locator('.studio-voice-option');assert.equal(await rows.count(),8)
+ const rows=stage.locator('.studio-voice-option');assert.equal(await rows.count(),7)
  await mkdir('/tmp/lingora-populated-workbench-qa',{recursive:true})
  for(const width of [320,375,414,768,1280]){
   await page.setViewportSize({width,height:900})

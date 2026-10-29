@@ -69,6 +69,17 @@ function remoteVoiceId(profile) {
   return String(profile?.remoteId || profile?.remote_voice_id || '').trim()
 }
 
+function hasUsableVoice(profile) {
+  if (!profile || !['ready', 'confirmed'].includes(profile.status)) return false
+  if (profile.provider !== 'local-audiocpp') return Boolean(remoteVoiceId(profile))
+  const locator = profile.voiceLocator || profile.voice_locator || {}
+  if (!String(profile.targetModel || profile.target_model || '').trim()) return false
+  if (locator.type === 'reference-sample') return Boolean(String(locator.sampleRef || locator.sample_ref || '').trim())
+  if (locator.type === 'preset-speaker') return Boolean(String(locator.speaker || '').trim())
+  if (locator.type === 'designed-voice') return Boolean(String(locator.description || '').trim())
+  return false
+}
+
 function normalizeAuthorToken(author) {
   return String(author || '')
     .trim()
@@ -106,13 +117,13 @@ function profileMatchesAuthor(profile, authorToken) {
   }
   // Non-celeb: first segment before ·
   const head = label.includes('·') ? label.split('·')[0] : label
-  return head === authorToken
+  return head.trim() === authorToken
 }
 
 function usableProfiles(profiles, { allowDraftCelebs = false } = {}) {
   const rows = Array.isArray(profiles) ? profiles : []
   return rows.filter(profile => {
-    if (!remoteVoiceId(profile)) return false
+    if (!hasUsableVoice(profile)) return false
     const status = String(profile?.status || '')
     if (profile.source === 'design' && !['ready', 'confirmed'].includes(status)) return false
     if (status === 'failed' || status === 'cloning') return false
@@ -147,7 +158,7 @@ export function resolveAuthorVoice({
   if (explicitId) {
     const hit = list.find(item => item.id === explicitId)
       || (Array.isArray(profiles) ? profiles.find(item => item.id === explicitId) : null)
-    if (hit && remoteVoiceId(hit) && (hit.source !== 'design' || ['ready', 'confirmed'].includes(hit.status))) {
+    if (hasUsableVoice(hit)) {
       return {
         match_type: 'profile_id',
         profile: hit,
@@ -157,6 +168,7 @@ export function resolveAuthorVoice({
         message: `使用指定音色 ${friendlyVoiceName(hit)}（${hit.label || hit.id}）`,
       }
     }
+    return { match_type: 'none', profile: null, author: String(author || '').trim(), candidates: [], fallback: false, message: '指定音色不存在或尚未就绪，请重新选择音色。' }
   }
 
   const explicitVoice = String(voice || '').trim()
@@ -205,7 +217,7 @@ export function resolveAuthorVoice({
     }
   }
 
-  const fbProfile = fallbackProfile && remoteVoiceId(fallbackProfile)
+  const fbProfile = hasUsableVoice(fallbackProfile)
     ? fallbackProfile
     : null
   const fbVoice = String(fallbackVoice || '').trim()

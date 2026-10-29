@@ -2,6 +2,7 @@ import {
   buildFrontendContext,
   composeFrontendPrompt,
   resolveAssistantProfile,
+  resolvePersonaSkill,
 } from '../conversation/frontend-agent-context.mjs'
 import { MEMORY_DOCUMENTS } from '../core/memory-scopes.mjs'
 import { FrontendToolRegistry } from './tools/frontend-tool-registry.mjs'
@@ -187,7 +188,7 @@ const memoryTool = {
   type: 'function',
   function: {
     name: MEMORY_TOOL_NAME,
-    description: '管理当前用户的长期个性化和记忆。用户要求记住、修改或遗忘长期信息时必须调用。直接设定或纠正称呼、关系、助手名称、表达方式或默认做法时，默认写入 user；明确限定“这次”、“今天”或“暂时”时不保存。长期事实与决定写入 memory。每次调用执行一个 read、append 或 replace；同一句话有多项持久修改时逐项调用。不要保存后台工作记录、密码、密钥、验证码或令牌；工具成功前不得声称已经记住。',
+    description: '管理当前用户的长期个性化和记忆。用户要求记住、修改或遗忘长期信息时必须调用。用户用“之前那个”、“上次提过的”等模糊表达询问跨会话信息时，使用 read 并填写自然语言 query 做语义查询，不要读取并复述全部记忆。直接设定或纠正称呼、关系、助手名称、表达方式或默认做法时，默认写入 user；明确限定“这次”、“今天”或“暂时”时不保存。长期事实与决定写入 memory。每次调用执行一个 read、append 或 replace；同一句话有多项持久修改时逐项调用。不要保存后台工作记录、密码、密钥、验证码或令牌；工具成功前不得声称已经记住。',
     parameters: {
       type: 'object',
       properties: {
@@ -204,6 +205,7 @@ const memoryTool = {
         old_text: { type: 'string', description: 'replace 时使用：在已提供或 read 返回的相应上下文中恰好出现一次的原文。' },
         new_text: { type: 'string', description: 'replace 时使用：替换后的内容；空字符串表示删除。' },
         content: { type: 'string', description: 'append 时追加的简洁、可读 Markdown 内容。' },
+        query: { type: 'string', description: 'read 时可选：要从长期记忆中语义查找的简洁自然语言问题；模糊跨会话指代时必须填写。' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -581,13 +583,25 @@ export const inputRequestResponseInstructions = [
 
 export function buildFrontendInstructions(agentContext = {}) {
   const skills = getActiveCapabilityRegistry()?.skillsPrompt?.() || ''
+  const personaSkill = resolvePersonaSkill(agentContext)
+  // A physically pruned build must not leak memory context merely because an
+  // embedding host sent the old capability list. The registry is the local
+  // source of truth for what this build can actually expose.
+  const context = frontendToolRegistry.has(MEMORY_TOOL_NAME)
+    ? agentContext
+    : { ...agentContext, memories: [] }
   return [
-    composeFrontendPrompt(agentContext),
+    composeFrontendPrompt(context),
     '# Assistant Profile',
     '<assistant_profile authority="persona_only">',
-    resolveAssistantProfile(agentContext),
+    resolveAssistantProfile(context),
     '</assistant_profile>',
-    buildFrontendContext(agentContext),
+    ...(personaSkill ? [
+      '<persona_skill authority="persona_method_only">',
+      personaSkill,
+      '</persona_skill>',
+    ] : []),
+    buildFrontendContext(context),
     skills,
   ].filter(Boolean).join('\n\n')
 }

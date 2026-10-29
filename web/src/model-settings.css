@@ -1,0 +1,114 @@
+/* Model management: one task per view, grouped variants, quiet surfaces. */
+#root .model-catalogue { display: grid; gap: var(--space-6, 24px); width: 100%; min-width: 0; }
+#root .model-settings-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-block-end: 24px; border-block-end: 1px solid var(--color-border); }
+#root .model-settings-sections { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--color-bg-raised); border-radius: 12px; }
+#root .model-settings-sections button { padding: 8px 16px; min-height: 40px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+#root .model-settings-sections button[aria-pressed="true"] { background: var(--color-bg-surface); color: var(--color-text-primary); border-color: var(--color-border); font-weight: 600; }
+#root .model-settings-search { display: flex; align-items: center; gap: 8px; flex: 0 1 320px; min-width: 0; padding-inline: 12px; border: 1px solid var(--color-border-strong); border-radius: 8px; background: var(--color-bg-surface); }
+#root .model-settings-search input { width: 100%; min-width: 0; min-height: 40px; border: 0; background: transparent; padding: 8px 0; color: var(--color-text-primary); font: inherit; font-size: 13px; }
+#root .model-settings-search:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+#root .model-settings-search input:focus { outline: none; }
+#root .model-settings-search-symbol { font-size: 24px; color: var(--color-text-secondary); }
+#root .model-settings-view { display: grid; gap: 24px; min-width: 0; }
+#root .model-settings-view[hidden] { display: none; }
+#root .model-catalogue .model-settings-view .catalogue-panel { padding: 0; border: 0; background: transparent; box-shadow: none; min-width: 0; }
+#root .model-catalogue .catalogue-panel-header { padding: 0; margin: 0 0 16px; border: 0; min-height: 0; display: flex; gap: 12px; align-items: center; }
+#root .model-catalogue .catalogue-panel-header > strong { font-size: 16px; }
+#root .model-settings-title { flex: 1; min-width: 0; }
+#root .model-settings-title h3, #root .model-settings-intro h3 { margin: 0; font-size: 18px; line-height: 1.5; }
+#root .model-settings-title p, #root .model-settings-intro p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
+#root .model-settings-intro { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+#root .model-catalogue .catalogue-refresh { min-height: 36px; padding: 8px 12px; font-size: 13px; }
+#root .model-catalogue .local-model-advanced { margin: 0 0 16px; padding: 0; display: block; }
+#root .model-catalogue .local-model-advanced summary { padding: 8px 0; color: var(--color-text-secondary); font-size: 13px; }
+#root .model-catalogue .local-model-advanced[open] { padding: 16px; background: var(--color-bg-raised); border-radius: 12px; }
+#root .model-catalogue .local-model-advanced[open] summary { padding-block: 0 16px; }
+#root .model-installed-filter { display: flex; align-items: center; gap: 8px; width: fit-content; margin-block: 0 16px; color: var(--color-text-secondary); font-size: 13px; cursor: pointer; }
+#root .model-installed-filter input { width: 16px; height: 16px; min-height: 0; accent-color: var(--color-accent); }
+#root .model-catalogue .catalogue-filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 0; margin: 0 0 24px; }
+#root .model-catalogue .catalogue-filters button { min-height: 32px; padding: 4px 12px; border-radius: 8px; font-size: 12px; background: transparent; }
+#root .model-catalogue .catalogue-filters button[aria-pressed="true"] { color: var(--color-accent); background: var(--color-accent-muted); border-color: var(--color-accent); }
+#root .model-catalogue .catalogue-model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; padding: 0; align-items: stretch; }
+#root .model-catalogue .catalogue-model-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 24px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg-surface); box-shadow: none; }
+#root .model-catalogue .catalogue-model-card.is-selected { border-color: var(--color-accent); }
+#root .model-catalogue .catalogue-model-card > strong { font-size: 16px; line-height: 1.5; font-weight: 600; }
+#root .model-catalogue .catalogue-model-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--color-text-tertiary); }
+#root .model-catalogue .model-state-pill { padding: 4px 8px; border-radius: 6px; background: var(--color-bg-raised); color: var(--color-text-secondary); }
+#root .model-catalogue .model-state-pill.is-ready { color: var(--color-success); }
+#root .model-variant-picker { display: grid; gap: 8px; margin-block: 4px 8px; color: var(--color-text-secondary); font-size: 12px; }
+#root .model-variant-picker select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-border-strong); border-radius: 8px; color: var(--color-text-primary); background: var(--color-bg-canvas); font: inherit; }
+#root .model-catalogue .local-model-card > .local-model-actions { margin-block-start: auto; gap: 8px; }
+#root .model-catalogue .local-model-actions button { min-height: 36px; padding: 8px 12px; border-radius: 8px; font-size: 12px; }
+#root .model-card-management { padding-block-start: 4px; color: var(--color-text-secondary); font-size: 12px; }
+#root .model-card-management summary { cursor: pointer; padding-block: 4px; }
+#root .model-card-management[open] { display: grid; gap: 12px; }
+#root .model-card-management code, #root .model-card-management small { display: block; margin-block-start: 8px; overflow-wrap: anywhere; }
+#root .model-card-management .local-model-actions { margin-block-start: 12px; }
+#root .model-catalogue .environment-note { margin: 0 0 16px; font-size: 12px; line-height: 1.7; }
+#root .model-catalogue .local-model-workbench { margin-block-start: 24px; padding: 24px; border-radius: 12px; gap: 16px; }
+#root .model-catalogue .catalogue-model-card p { font-size: 13px; line-height: 1.7; margin: 0; }
+#root .model-catalogue .catalogue-model-card small { font-size: 12px; line-height: 1.6; }
+#root .model-catalogue .catalogue-engine-row { gap: 16px; padding: 16px; border-block-end: 1px solid var(--color-border); }
+@media (max-width: 640px) {
+  #root .model-settings-search { flex-basis: 100%; }
+  #root .model-settings-toolbar { gap: 12px; }
+  #root .model-catalogue .catalogue-model-card, #root .model-catalogue .local-model-workbench { padding: 16px; }
+}
+@media (hover: hover) {
+  #root .model-settings-sections button:hover:not([aria-pressed="true"]) { background: var(--color-bg-surface); }
+  #root .model-card-management summary:hover { color: var(--color-text-primary); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .model-settings-sections button { transition: background-color 150ms ease-out, color 150ms ease-out; }
+}
+
+#root .model-filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+#root .model-filter-row .model-installed-filter { order: 2; margin: 0; }
+#root .model-catalogue .model-filter-row .catalogue-filters { margin: 0; }
+
+/* Keep installation controls compact while preserving field grouping. */
+#root .studio-settings-page .model-catalogue { gap: 16px; }
+#root .studio-settings-page .model-settings-toolbar { padding-bottom: 12px; }
+#root .studio-settings-page .studio-settings-heading { margin-bottom: 0; }
+#root .studio-settings-page .model-settings-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+#root .studio-settings-page .model-settings-title p { margin: 0; }
+#root .model-catalogue .local-model-panel > .local-model-advanced[open] { padding: 12px 16px; margin-block: 0 16px; border: 1px solid var(--color-border); background: var(--color-bg-canvas); }
+#root .model-catalogue .local-model-panel > .local-model-advanced[open] > summary { padding-bottom: 12px; font-weight: 600; color: var(--color-text-primary); }
+#root .model-install-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: end; }
+#root .model-catalogue .model-install-fields > .local-model-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0; }
+#root .model-catalogue .model-install-fields > .local-model-import { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0; }
+#root .model-catalogue .local-model-import > button { min-width: 64px; }
+#root .model-catalogue .local-model-advanced .voice-field { gap: 6px; }
+#root .model-install-maintenance { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; }
+#root .model-install-maintenance p { margin: 0; flex: 1 1 260px; }
+#root .model-install-maintenance button { min-height: 32px; padding: 4px 12px; font-size: 12px; }
+#root .studio-settings-page .model-filter-row { margin-bottom: 12px; }
+#root .studio-settings-page .model-catalogue .catalogue-model-card { padding: 16px; gap: 8px; }
+@media (max-width: 800px) {
+ #root .model-install-fields { grid-template-columns: 1fr; gap: 12px; }
+}
+
+/* Task-focused model rows: identify, choose variant, act. */
+#root .studio-settings-page .model-catalogue .model-compact-list { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden; }
+#root .studio-settings-page .model-compact-list .local-model-card { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 240px) 180px; gap: 8px 20px; align-items: center; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; }
+#root .studio-settings-page .model-compact-list .local-model-card:last-child { border-bottom: 0; }
+#root .studio-settings-page .model-compact-list .local-model-card.is-selected { background: var(--color-accent-muted); }
+#root .model-row-heading { display: grid; gap: 4px; min-width: 0; }
+#root .model-row-heading > strong { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+#root .model-row-heading .catalogue-model-meta { justify-content: flex-start; gap: 8px; }
+#root .model-row-heading .model-state-pill { padding: 0; background: transparent; }
+#root .model-compact-list .model-variant-picker { margin: 0; gap: 4px; }
+#root .model-compact-list .model-variant-picker > span { display: none; }
+#root .model-compact-list .local-model-actions { margin: 0; justify-content: flex-end; }
+#root .model-compact-list .model-card-management { grid-column: 1 / -1; padding: 0; font-size: 11px; }
+#root .model-compact-list .model-card-management summary { width: fit-content; padding: 0; }
+#root .model-compact-list progress { grid-column: 1 / -1; width: 100%; }
+#root .voice-studio-stage > [role="tabpanel"] > .studio-settings-page { gap: 16px; }
+#root .studio-settings-page .studio-settings-heading .catalogue-settings-link { padding: 8px 12px; min-height: 36px; background: transparent; }
+@media (max-width: 850px) {
+ #root .studio-settings-page .model-compact-list .local-model-card { grid-template-columns: minmax(0, 1fr) minmax(160px, 220px); }
+ #root .model-compact-list .local-model-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (max-width: 500px) {
+ #root .studio-settings-page .model-compact-list .local-model-card { grid-template-columns: minmax(0, 1fr); }
+}

@@ -80,7 +80,7 @@ test('sends model, token limit, auth and serialized tools', async () => {
   assert.equal(fake.state.body.max_tokens, 321)
   assert.equal(fake.state.body.stream, true)
   assert.deepEqual(fake.state.body.tools, tools)
-  assert.equal(fake.state.body.parallel_tool_calls, false)
+  assert.equal(fake.state.body.parallel_tool_calls, true)
   await fake.close()
 })
 

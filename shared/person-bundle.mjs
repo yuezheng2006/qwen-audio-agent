@@ -69,7 +69,7 @@ export function createPersonBundle({
       label: clean(voice?.label) || displayName,
       personaId: clean(voice?.personaId) || id,
       styleTags: [...new Set((voice?.styleTags || extracted.style.slice(0, 3)).map(clean).filter(Boolean))],
-      memoryScopes: [...new Set((voice?.memoryScopes || ['user', 'conversation']).map(clean).filter(Boolean))],
+      memoryScopes: [...new Set((voice?.memoryScopes || ['user', 'memory', 'conversation']).map(clean).filter(Boolean))],
       ...(clean(voice?.provider) ? { provider: clean(voice.provider) } : {}),
       ...(clean(voice?.remoteVoiceId) ? { remoteVoiceId: clean(voice.remoteVoiceId) } : {}),
     },

@@ -183,6 +183,21 @@
   line-height: var(--line-tight);
 }
 
+.live-translate-playback {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.live-translate-playback select {
+  width: 100%;
+  min-width: 0;
+}
+
+.live-translate-playback .studio-form-hint {
+  margin: 0;
+}
+
 #root .live-translate-setup .ui-toggle-group {
   display: flex;
   flex-wrap: nowrap;
@@ -437,6 +452,15 @@
 }
 
 @media (max-width: 700px) {
+  .live-translate-languages {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    min-width: 0;
+    width: 100%;
+    padding-inline-end: 0;
+    margin-inline-end: 0;
+    border-inline-end: 0;
+  }
+
   .live-translate-stage {
     grid-template-columns: 1fr;
     grid-template-rows: repeat(2, minmax(0, 1fr));

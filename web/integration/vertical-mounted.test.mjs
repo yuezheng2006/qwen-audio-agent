@@ -83,7 +83,10 @@ test('studio mounted library: successful mutations report refresh failure withou
   await page.goto(url);await openStudioView(page,'声音库')
   await page.getByRole('listitem').filter({hasText:'保留旁白'}).getByRole('button',{name:'设为对话音色',exact:true}).click()
   await page.getByRole('button',{name:'确认切换并开新会话',exact:true}).click()
-  await page.getByText('默认音色已保存，但列表刷新失败；请刷新列表，不必再次设置。',{exact:true}).waitFor()
+  // Confirming a voice now opens a fresh conversation; revisit the retained library.
+  await page.getByRole('textbox',{name:'对话输入',exact:true}).waitFor()
+  await openStudioView(page,'声音库')
+  await page.getByRole('status').filter({hasText:'刷新失败'}).waitFor({timeout:20000})
   assert.deepEqual(mutations,['confirm'])
   await page.getByRole('button',{name:'更多操作 待删样本',exact:true}).click();await page.getByRole('menuitem',{name:'删除 待删样本',exact:true}).click();await page.getByRole('button',{name:'确认删除音色',exact:true}).click()
   await page.getByText('音色已删除，但列表刷新失败；请刷新列表，不必重复删除。',{exact:true}).waitFor()

@@ -6,6 +6,7 @@ import { friendlyVoiceLabel } from '../../../shared/voice-label.mjs'
 const PERSONA_START = /<!--\s*persona:start[\s\S]*?-->/
 const PERSONA_END = /<!--\s*persona:end\s*-->/
 const PERSONA_NAME_TOKEN = /\{\{persona_name\}\}/g
+const MAX_PERSONA_SKILL_CHARS = 3500
 
 /** Display name → persona file id (without .md). */
 export const PERSONA_BY_DISPLAY_NAME = Object.freeze({
@@ -121,6 +122,27 @@ export function loadPersonaBody(personaId, {
   const raw = readFileSync(path, 'utf8').trim()
   if (!raw) throw new Error(`persona file empty: ${path}`)
   return stripSkillFrontmatter(raw)
+}
+
+/**
+ * Load the selected persona's reasoning method separately from its compact
+ * VOICE.md identity slice. Missing skills are a valid generic-persona state.
+ */
+export function loadPersonaSkillBody(personaId, {
+  dir = personasDir(),
+  extraDirs = [],
+  maxChars = MAX_PERSONA_SKILL_CHARS,
+} = {}) {
+  const id = String(personaId || '').trim().toLowerCase()
+  if (!id || id === 'generic') return ''
+  if (!/^[a-z0-9_-]+$/.test(id)) throw new Error('invalid persona id')
+  const roots = [dir, ...extraDirs.filter(Boolean)]
+  const path = roots
+    .map(root => resolve(root, id, 'SKILL.md'))
+    .find(candidate => existsSync(candidate))
+  if (!path) return ''
+  const body = stripSkillFrontmatter(readFileSync(path, 'utf8'))
+  return [...body].slice(0, Math.max(0, Number(maxChars) || 0)).join('')
 }
 
 export function applyPersonaBlock(prompt, personaBody, {

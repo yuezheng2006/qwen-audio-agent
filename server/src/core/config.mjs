@@ -1,4 +1,6 @@
 import { dirname, resolve } from 'path'
+import { existsSync } from 'node:fs'
+import { resolveRuntimePaths } from '../../../shared/runtime-paths.mjs'
 import { fileURLToPath } from 'url'
 import {
   defaultBackendWorkspace,
@@ -15,11 +17,14 @@ import {
   resolveRealtimeFrontendConfiguration,
 } from '../../../shared/realtime-provider-catalog.mjs'
 import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugins.mjs'
+import { normalizeQwenAudio31AsrModel } from '../../../shared/qwen-audio-3.1.mjs'
 import { resolveDomainLibraryEnabled } from '../../../shared/domain-library-policy.mjs'
 import { resolveLiveAvatarConfig } from '../avatar/config.mjs'
 import {
-  normalizeMemoryProviderSelection,
-} from '../../../shared/memory-provider-catalog.mjs'
+  REALTIME_PROVIDERS,
+  realtimeSettingsFromEnvironment,
+  realtimeSettingsConnection,
+} from '../../../shared/realtime-provider-definitions.mjs'
 import {
   loadFrontendProfile,
   resolveFrontendProfileConfiguration,
@@ -244,22 +249,48 @@ export function resolveCascadeDashScopeWsUrl(env = process.env) {
   return env.CASCADE_DASHSCOPE_WS_URL || DEFAULT_CASCADE_DASHSCOPE_WS_URL
 }
 
+function normalizeMingAsrModel(raw) {
+  const value = String(raw || '').trim()
+  const key = value.toLowerCase()
+  if (!key || key === 'tiny' || key === 'asr-tiny' || key === 'ming-3.0-asr-tiny') {
+    return 'inclusionAI/Ming-3.0-asr-tiny'
+  }
+  if (key === 'flash' || key === 'audio-flash' || key === 'ming-3.0-audio-flash') {
+    return 'inclusionAI/Ming-3.0-audio-flash'
+  }
+  if (key === 'audio-tiny' || key === 'ming-3.0-audio-tiny') {
+    return 'inclusionAI/Ming-3.0-audio-tiny'
+  }
+  return value
+}
+
 function resolveCascadeStt(env, sharedKey) {
   const provider = (env.CASCADE_STT_PROVIDER || 'dashscope').toLowerCase()
   const sidecar = {
     firered: { model: 'FireRedASR2-AED', url: env.FIRERED_ASR_URL || '' },
     hojo: { model: 'HojoAI/Hojo-ASR-Multi-V1', url: env.HOJO_ASR_URL || '' },
+    ming: {
+      model: normalizeMingAsrModel(env.MING_ASR_MODEL || 'inclusionAI/Ming-3.0-asr-tiny'),
+      url: env.MING_ASR_URL || '',
+    },
     r2t2: {
       model: 'netease-youdao/Confucius4-R2T2',
       url: env.R2T2_ASR_URL || DEFAULT_R2T2_ASR_URL,
     },
   }[provider] || { model: 'qwen-audio-3.0-asr-flash-streaming', url: '' }
+  const rawModel = env.CASCADE_STT_MODEL || sidecar.model
   return {
     provider,
-    // DashScope inference duplex ASR。官方实时推荐 qwen-audio-3.0-asr-flash-streaming；
+    // DashScope inference duplex ASR。默认仍是 qwen-audio-3.0-asr-flash-streaming。
+    // 3.1 流式与 message 可用 CASCADE_STT_MODEL=3.1-streaming / 3.1-message。
+    // qwen-audio-3.1-asr-flash 与 filetrans 是 HTTP，不能放进这条 WebSocket。
     // fun-asr-realtime 仍可用但部分快照将下线；qwen3-asr-flash(-realtime) 非此协议。
     // R2T2 是国内可自托管的真流式 sidecar，不替换默认 DashScope。
-    model: env.CASCADE_STT_MODEL || sidecar.model,
+    model: provider === 'ming'
+      ? normalizeMingAsrModel(rawModel)
+      : provider === 'dashscope'
+        ? normalizeQwenAudio31AsrModel(rawModel)
+        : rawModel,
     apiKey: provider === 'r2t2'
       ? (env.R2T2_SECRET_KEY || env.CASCADE_STT_API_KEY || '')
       : (env.CASCADE_STT_API_KEY || sharedKey),
@@ -269,16 +300,22 @@ function resolveCascadeStt(env, sharedKey) {
       max: 48000,
     }),
     language: env.CASCADE_STT_LANGUAGE || (provider === 'r2t2' ? 'Chinese' : ''),
-    context: env.CASCADE_STT_CONTEXT || env.R2T2_CONTEXT || '',
+    context: env.CASCADE_STT_CONTEXT || env.MING_ASR_CONTEXT || env.R2T2_CONTEXT || '',
   }
 }
 
 export function resolveCascadeConfig(env = process.env) {
+  const localVadModel = resolve(resolveRuntimePaths({ env }).modelDirectory, 'silero-vad', 'silero_vad.onnx')
+  const vadModelPath = env.CASCADE_VAD_MODEL_PATH || (existsSync(localVadModel) ? localVadModel : resolve(root, 'models/silero-vad/silero_vad.onnx'))
+  const localTurnModel = resolve(resolveRuntimePaths({ env }).modelDirectory, 'smart-turn', 'smart-turn-v3.2-cpu.onnx')
+  const turnModelPath = env.CASCADE_SMART_TURN_MODEL_PATH || (existsSync(localTurnModel) ? localTurnModel : resolve(root, 'models/smart-turn/smart-turn-v3.2-cpu.onnx'))
   const sharedKey = env.QWEN_AUDIO_REALTIME_API_KEY || env.DASHSCOPE_API_KEY || ''
   return {
     host: '127.0.0.1',
     port: numberSetting(env.CASCADE_PORT, 0, { min: 0, max: 65535 }),
     dashscopeWsUrl: resolveCascadeDashScopeWsUrl(env),
+    dashscopeWorkspaceId: String(env.DASHSCOPE_WORKSPACE_ID || env.SFM_WORKSPACE_ID || '').trim(),
+    dashscopeRegion: String(env.DASHSCOPE_REGION || 'cn-beijing').trim() || 'cn-beijing',
     stt: resolveCascadeStt(env, sharedKey),
     llm: {
       baseUrl: (
@@ -302,7 +339,17 @@ export function resolveCascadeConfig(env = process.env) {
       deadlineMs: numberSetting(env.CASCADE_TURN_CONTEXT_DEADLINE_MS, 250, { min: 0, max: 2000 }),
     },
     tts: resolveCascadeTtsConfig(env, sharedKey),
+    turnDetection: {
+      provider: ['auto', 'off', 'smart-turn'].includes(env.CASCADE_TURN_DETECTION) ? env.CASCADE_TURN_DETECTION : 'auto',
+      modelPath: turnModelPath,
+      threshold: numberSetting(env.CASCADE_SMART_TURN_THRESHOLD, 0.5, { min: 0.01, max: 0.99 }),
+      timeoutMs: numberSetting(env.CASCADE_SMART_TURN_TIMEOUT_MS, 1000, { min: 100, max: 5000 }),
+      maxWaitMs: numberSetting(env.CASCADE_SMART_TURN_MAX_WAIT_MS, 2000, { min: 100, max: 5000 }),
+    },
     vad: {
+      provider: ['silero', 'energy', 'auto'].includes(env.CASCADE_VAD_PROVIDER) ? env.CASCADE_VAD_PROVIDER : 'auto',
+      modelPath: vadModelPath,
+      speechThreshold: numberSetting(env.CASCADE_VAD_SPEECH_THRESHOLD, 0.5, { min: 0.01, max: 0.99 }),
       threshold: numberSetting(
         env.CASCADE_VAD_THRESHOLD,
         0.012,
@@ -346,6 +393,9 @@ export const config = {
   root,
   configDirectory: runtimeEnvironment.configDirectory,
   dataDirectory: runtimeEnvironment.dataDirectory,
+  stateDirectory: runtimeEnvironment.stateDirectory,
+  cacheDirectory: runtimeEnvironment.cacheDirectory,
+  modelDirectory: runtimeEnvironment.modelDirectory,
   host: process.env.HOST || '127.0.0.1',
   // PORT=0 lets an embedded host (e.g. the desktop app) fall back to a
   // random loopback port and learn it from the child process report.
@@ -720,11 +770,11 @@ export const config = {
   domainLibraryEnabled: resolveDomainLibraryEnabled(process.env),
   domainDocumentDirectory: resolve(
     runtimeEnvironment.dataDirectory,
-    'workspace/domain',
+    'knowledge/documents',
   ),
   domainIndexPath: resolve(
     runtimeEnvironment.dataDirectory,
-    'domain-index.json',
+    'knowledge/index.json',
   ),
   contentDir: process.env.CONTENT_DIR
     ? resolve(process.env.CONTENT_DIR)

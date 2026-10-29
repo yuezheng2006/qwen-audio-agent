@@ -85,6 +85,8 @@ export class SessionConversationHistory {
           messageId: message.id,
           historyPosition: message.historyPosition,
           content: message.content,
+          ...(message.generatedContent !== undefined ? { generatedContent: message.generatedContent } : {}),
+          ...(message.playback ? { playback: { ...message.playback } } : {}),
           inputs: message.inputs || [],
           taskIds: message.taskIds || [],
           citations: message.citations || [],

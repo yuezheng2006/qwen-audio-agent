@@ -13,6 +13,7 @@ import {
   DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL,
   realtimeModelCatalog,
 } from '../../shared/realtime-model-catalog.mjs'
+import { permissionReference } from '../src/voice/tools/permission-reference.mjs'
 
 const PCM_REPLY = Buffer.alloc(480).toString('base64')
 
@@ -232,7 +233,10 @@ for (const { key, model } of cases) {
       assert.equal((await frontend.injectPermission(permission)).completed, true)
       await flush()
       assert.equal(peer.replies, 1)
-      const identity = peer.messages.findIndex(message => JSON.stringify(message).includes('auth_1'))
+      const modelFacingId = ['dashscope', 'cascade'].includes(key)
+        ? permissionReference('auth_1')
+        : 'auth_1'
+      const identity = peer.messages.findIndex(message => JSON.stringify(message).includes(modelFacingId))
       assert.ok(identity >= 0)
       assert.ok(JSON.stringify(peer.messages[identity]).includes('job_1'))
     })

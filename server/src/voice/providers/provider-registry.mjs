@@ -35,6 +35,7 @@ const CAPABILITY_FLAGS = [
   'conversationItemIdEcho',
   'acknowledgesConversationItems',
   'sessionOutputVoice',
+  'playbackHistory',
   'restoreConversationContext',
   'conversationItems',
   'automaticToolResponses',

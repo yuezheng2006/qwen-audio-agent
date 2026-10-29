@@ -52,6 +52,7 @@ export default function AudioDeviceSettings({ active }) {
             ))}
           </select>
         </label>
+        <p className="studio-form-hint">播放内容转写在实时翻译里选「播放内容」。本页输入仍是麦克风。macOS 需要你自己准备虚拟声卡；这里不会安装 BlackHole，也没有 ScreenCaptureKit、WASAPI 或 Pulse 采集。</p>
         <label className="voice-field">
           <span><Icon name="speaker" size={16} /> 输出</span>
           <select aria-label="输出设备" value={outputId} onChange={event => choose('output', event.target.value)}>

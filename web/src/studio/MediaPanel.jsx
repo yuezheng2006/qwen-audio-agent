@@ -14,6 +14,7 @@ export default function MediaPanel({
   onFormChange,
   needsCloudSetup,
   onOpenSettings,
+  initialTranscriptionScene = 'transcribe',
 }) {
   return (
     <div className="media-panel">
@@ -36,7 +37,7 @@ export default function MediaPanel({
       </header>
       <div className="media-stage">
         <div hidden={form !== 'transcribe'}>
-          <TranscriptionPanel open={open && form === 'transcribe'} />
+          <TranscriptionPanel open={open && form === 'transcribe'} onOpenSettings={onOpenSettings} initialScene={initialTranscriptionScene} />
         </div>
         <div hidden={form !== 'dub'}>
           {needsCloudSetup ? (

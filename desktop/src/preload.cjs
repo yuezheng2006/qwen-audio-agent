@@ -30,6 +30,15 @@ contextBridge.exposeInMainWorld('qwenAudioAgentDesktop', {
     )
   },
   openSettings: () => ipcRenderer.send('qwen-audio-agent:open-settings'),
+  onOpenWorkspace: callback => {
+    if (typeof callback !== 'function') return () => {}
+    const listener = (_event, workspace) => callback(workspace || {})
+    ipcRenderer.on('qwen-audio-agent:open-workspace', listener)
+    return () => ipcRenderer.removeListener(
+      'qwen-audio-agent:open-workspace',
+      listener,
+    )
+  },
   loadSurface: () => ipcRenderer.invoke('qwen-audio-agent:surface-load'),
   setSurface: mode => ipcRenderer.invoke(
     'qwen-audio-agent:surface-set',
@@ -74,6 +83,7 @@ contextBridge.exposeInMainWorld('qwenAudioAgentDesktop', {
       listener,
     )
   },
+  loadWakeWordStatus: () => ipcRenderer.invoke('qwen-audio-agent:wake-word-status'),
   loadSettings: () => ipcRenderer.invoke('qwen-audio-agent:settings-load'),
   loadRuntimeStatus: () => ipcRenderer.invoke(
     'qwen-audio-agent:settings-runtime-status',

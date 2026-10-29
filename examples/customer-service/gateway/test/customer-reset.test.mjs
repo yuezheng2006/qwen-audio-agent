@@ -43,6 +43,7 @@ test('真实 Gateway/A2A/MCP 挂起后换客户，旧任务、批准和核验清
   })
   const task = runtimeCommands.createTask({ message: { parts: [{ type: 'text', text: '取消订单' }] } },
     { ownerId, sessionId: conversationId })
+  await new Promise(resolve => setTimeout(resolve, 1500))
   await pendingInput
   assert.equal(agent.executor.suspended.size, 1)
   const token = [...agent.executor.suspended.values()][0].operation.token

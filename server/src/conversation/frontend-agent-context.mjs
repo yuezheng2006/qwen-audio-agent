@@ -4,7 +4,13 @@ import { config } from '../core/config.mjs'
 import { canonicalScope, isDirectiveScope } from '../core/memory-scopes.mjs'
 import { recentConversationMessages } from '../../../shared/conversation-history.mjs'
 import { episodeSection } from './episode/context.mjs'
-import { applyPersonaBlock, loadPersonaBody, resolveActivePersona } from './persona.mjs'
+import { voiceCapabilitySummary } from '../../../shared/voice-capability-manifest.mjs'
+import {
+  applyPersonaBlock,
+  loadPersonaBody,
+  loadPersonaSkillBody,
+  resolveActivePersona,
+} from './persona.mjs'
 
 const PROMPT_FILE = 'PROMPT.md'
 const ASSISTANT_FILE = 'ASSISTANT.md'
@@ -98,6 +104,14 @@ export function resolveAssistantProfile(agentContext = {}) {
     return loadAssistantProfile()
   }
   return [...sessionProfile].slice(0, MAX_ASSISTANT_CHARS).join('')
+}
+
+export function resolvePersonaSkill(agentContext = {}) {
+  if (!hasBoundPersona(agentContext)) return ''
+  const persona = resolveActivePersona(agentContext)
+  return loadPersonaSkillBody(persona.id, {
+    extraDirs: [config.personsDir],
+  })
 }
 
 function hasBoundPersona(agentContext = {}) {
@@ -206,6 +220,7 @@ export function buildFrontendContext({
   workspace = '',
   knowledgeHits = [],
   recalledEpisodes = [],
+  speechCapabilities = [],
   now = new Date(),
 } = {}) {
   const normalizedClient = normalizeClientContext(client)
@@ -219,6 +234,17 @@ export function buildFrontendContext({
       : []),
     '</runtime_context>',
   ].join('\n')
+  const voiceCapabilities = Array.isArray(speechCapabilities) && speechCapabilities.length
+    ? [
+      '## Voice Capability Status',
+      '这是当前运行环境提供的语音能力事实。严格区分生命周期：不能把 configured 说成 verified，也不能把 integrated 说成当前可用。',
+      '<voice_capabilities authority="runtime_status">',
+      JSON.stringify(voiceCapabilitySummary(speechCapabilities))
+        .replaceAll('<', '\\u003c')
+        .replaceAll('>', '\\u003e'),
+      '</voice_capabilities>',
+    ].join('\n')
+    : ''
   return [
     userPreferencesSection(workspace === 'support' ? [] : memories),
     memorySection(workspace === 'support' ? [] : memories),
@@ -238,6 +264,7 @@ export function buildFrontendContext({
       locale: normalizedClient.locale,
       now,
     }).join('\n'),
+    voiceCapabilities,
     runtimeContext,
   ].filter(Boolean).join('\n\n')
 }

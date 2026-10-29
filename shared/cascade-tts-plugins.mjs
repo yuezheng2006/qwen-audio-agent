@@ -9,6 +9,45 @@
 const plugins = new Map()
 const aliases = new Map()
 
+/** Fish Audio Drama 3 official API model identifier (2026-10-13 release). */
+export const DEFAULT_FISH_TTS_MODEL = 'drama-3'
+
+/** Ming-3.0-TTS default open-weight model identifier (2026-10-19 release). */
+export const DEFAULT_MING_TTS_MODEL = 'inclusionAI/Ming-3.0-tts-0.5B'
+
+export const MING_TTS_MODELS = Object.freeze([
+  'inclusionAI/Ming-3.0-tts-0.5B',
+  'inclusionAI/Ming-3.0-tts-tiny',
+  'inclusionAI/Ming-3.0-audio-flash',
+  'inclusionAI/Ming-3.0-audio-tiny',
+])
+
+export function normalizeMingTtsModel(raw) {
+  const value = String(raw || '').trim()
+  const key = value.toLowerCase()
+  if (!key || key === '0.5b' || key === 'tts-0.5b' || key === 'ming-3.0-tts-0.5b') {
+    return 'inclusionAI/Ming-3.0-tts-0.5B'
+  }
+  if (key === 'tiny' || key === 'tts-tiny' || key === 'ming-3.0-tts-tiny') {
+    return 'inclusionAI/Ming-3.0-tts-tiny'
+  }
+  if (key === 'flash' || key === 'audio-flash' || key === 'ming-3.0-audio-flash') {
+    return 'inclusionAI/Ming-3.0-audio-flash'
+  }
+  if (key === 'audio-tiny' || key === 'ming-3.0-audio-tiny') {
+    return 'inclusionAI/Ming-3.0-audio-tiny'
+  }
+  return value
+}
+
+export function normalizeFishTtsModel(raw) {
+  const value = String(raw || '').trim()
+  const key = value.toLowerCase()
+  if (!key || key === 'drama3' || key === 'drama-3') return DEFAULT_FISH_TTS_MODEL
+  if (key === 'int4' || key === 'drama-3-int4') return 'fishaudio/drama-3-int4'
+  return value
+}
+
 function trimUrl(value, fallback) {
   return String(value || fallback).replace(/\/+$/, '')
 }
@@ -125,7 +164,7 @@ function shortLabel(prefix, id, head = 8, tail = 6) {
     : `${prefix} ${id}`
 }
 
-/** Map short Flash/Plus aliases onto hosted Qwen-Audio-3.0-TTS model ids. */
+/** Map short aliases onto hosted Qwen-Audio TTS model ids. Bare `flash` stays 3.0. */
 export function normalizeDashScopeTtsModel(raw) {
   const key = String(raw || '').trim().toLowerCase()
   if (!key || key === 'flash') return 'qwen-audio-3.0-tts-flash'
@@ -133,7 +172,37 @@ export function normalizeDashScopeTtsModel(raw) {
   if (key === 'qwen-audio-3.0-tts' || key === 'qwen-audio-tts') {
     return 'qwen-audio-3.0-tts-flash'
   }
+  if (key === '3.1' || key === '3.1-flash' || key === 'qwen-audio-3.1-tts') {
+    return 'qwen-audio-3.1-tts-flash'
+  }
+  if (key === '3.1-next' || key === 'tts-next') return 'qwen-audio-3.1-tts-next'
   return String(raw).trim()
+}
+
+export const DRAMA_TENSORFOLD_MODEL = 'fishaudio/drama-3'
+export const DRAMA_TENSORFOLD_URL = 'http://127.0.0.1:18793'
+
+export function isDramaTensorfoldRuntime(env = {}) {
+  const runtime = String(env.FISH_TTS_RUNTIME || env.CASCADE_TTS_PROVIDER || '').trim().toLowerCase()
+  if (runtime === 'tensorfold' || runtime === 'drama-tensorfold') return true
+  const model = String(env.CASCADE_TTS_MODEL || env.FISH_TTS_MODEL || '').trim().toLowerCase()
+  return model === 'tensorfold' || model === 'drama-tensorfold'
+}
+
+function tensorfoldReferences(raw) {
+  if (!raw.startsWith('[')) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter(item => item && Array.isArray(item.vq_codes) && item.vq_codes.length)
+      .map(item => ({
+        text: String(item.text || '').trim(),
+        vq_codes: item.vq_codes,
+      }))
+  } catch {
+    return []
+  }
 }
 
 registerCascadeTtsPlugin({
@@ -232,28 +301,99 @@ registerCascadeTtsPlugin({
     runtime: 'remote',
     dataBoundary: 'remote-explicit',
   },
-  aliases: ['fishaudio', 'fish-audio'],
+  aliases: ['fishaudio', 'fish-audio', 'drama-3', 'fish-drama-3', 'tensorfold', 'drama-tensorfold'],
   preserve: true,
-  cascadeLabel: 'Cascade（VAD→STT→LLM→Fish Audio S2.1）',
+  cascadeLabel: 'Cascade（VAD→STT→LLM→Fish Audio Drama 3）',
   envKeys: [
     'FISH_API_KEY',
     'FISH_REFERENCE_ID',
     'FISH_TTS_MODEL',
     'FISH_TTS_LATENCY',
     'FISH_API_BASE_URL',
+    'FISH_REF_AUDIO',
+    'FISH_REF_TEXT',
+    'FISH_REFERENCES',
+    'FISH_PREVIOUS_TAKES',
+    'FISH_SGLANG_OMNI',
+    'FISH_TTS_RUNTIME',
+    'FISH_TENSORFOLD_VOICE',
+    'TENSORFOLD_TTS_URL',
   ],
   resolveConfig(env, { sharedKey }) {
+    const refAudio = String(env.FISH_REF_AUDIO || '').trim()
+    const refText = String(env.FISH_REF_TEXT || '').trim()
+    const rawReferences = String(env.FISH_REFERENCES || '').trim()
+    let fishReferences = []
+    if (rawReferences.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(rawReferences)
+        if (Array.isArray(parsed)) {
+          fishReferences = parsed
+            .filter(item => item && String(item.audio_path || '').trim())
+            .map(item => ({
+              audio_path: String(item.audio_path).trim(),
+              text: String(item.text || '').trim(),
+            }))
+        }
+      } catch {
+        fishReferences = []
+      }
+    }
+    if (!fishReferences.length && refAudio) {
+      fishReferences = [{ audio_path: refAudio, text: refText }]
+    }
+    const rawPreviousTakes = String(env.FISH_PREVIOUS_TAKES || '').trim()
+    let fishPreviousTakes = []
+    if (rawPreviousTakes) {
+      if (rawPreviousTakes.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(rawPreviousTakes)
+          if (Array.isArray(parsed)) {
+            fishPreviousTakes = parsed.map(item => String(item || '').trim()).filter(Boolean)
+          }
+        } catch {
+          fishPreviousTakes = [rawPreviousTakes]
+        }
+      } else {
+        fishPreviousTakes = [rawPreviousTakes]
+      }
+    }
+    const sglangOmni = ['1', 'true', 'yes', 'on'].includes(
+      String(env.FISH_SGLANG_OMNI || '').trim().toLowerCase(),
+    )
+    const tensorfold = isDramaTensorfoldRuntime(env)
+    const requestedModel = normalizeFishTtsModel(
+      env.CASCADE_TTS_MODEL || env.FISH_TTS_MODEL || DEFAULT_FISH_TTS_MODEL,
+    )
+    const tensorfoldClips = tensorfold ? tensorfoldReferences(rawReferences) : []
     return {
-      model: env.CASCADE_TTS_MODEL || env.FISH_TTS_MODEL || 's2.1-pro-free',
-      voice: (
-        env.CASCADE_TTS_VOICE_ID
-        || env.CASCADE_TTS_VOICE
-        || env.FISH_REFERENCE_ID
-        || ''
-      ),
+      model: tensorfold
+        ? (requestedModel === 'tensorfold' || requestedModel === 'drama-tensorfold' || requestedModel === DEFAULT_FISH_TTS_MODEL
+          ? DRAMA_TENSORFOLD_MODEL
+          : requestedModel)
+        : requestedModel,
+      voice: tensorfold
+        ? (env.FISH_TENSORFOLD_VOICE || env.CASCADE_TTS_VOICE || '')
+        : (
+          env.CASCADE_TTS_VOICE_ID
+          || env.CASCADE_TTS_VOICE
+          || env.FISH_REFERENCE_ID
+          || ''
+        ),
       apiKey: env.CASCADE_TTS_API_KEY || env.FISH_API_KEY || sharedKey,
-      fishBaseUrl: trimUrl(env.FISH_API_BASE_URL, 'https://api.fish.audio'),
+      fishBaseUrl: trimUrl(
+        env.FISH_API_BASE_URL || (tensorfold ? env.TENSORFOLD_TTS_URL : ''),
+        tensorfold ? DRAMA_TENSORFOLD_URL : 'https://api.fish.audio',
+      ),
       fishLatency: env.FISH_TTS_LATENCY || env.CASCADE_TTS_LATENCY || 'balanced',
+      ...(tensorfold ? { sampleRate: 44100, fishTensorfold: true } : {}),
+      ...(tensorfold
+        ? (tensorfoldClips.length ? { fishTensorfoldReferences: tensorfoldClips } : {})
+        : {
+          ...(fishReferences.length ? { fishReferences } : {}),
+          ...(fishPreviousTakes.length ? { fishPreviousTakes } : {}),
+          ...(sglangOmni ? { fishSglangOmni: true } : {}),
+        }),
     }
   },
   displayName(id) {
@@ -308,6 +448,59 @@ registerCascadeTtsPlugin({
   },
   displayName(id) {
     return shortLabel('Breeze', id)
+  },
+})
+
+registerCascadeTtsPlugin({
+  id: 'ming',
+  platform: {
+    platformApiVersion: '0.1',
+    platformCapabilities: [
+      'speech.synthesize',
+      'speech.voice-clone',
+      'speech.voice-design',
+    ],
+    runtime: 'local-sidecar',
+    dataBoundary: 'local',
+  },
+  aliases: ['ming-tts', 'ming3', 'ming-3.0', 'ming-3.0-tts'],
+  preserve: true,
+  cascadeLabel: 'Cascade（VAD→STT→LLM→Ming-3.0-TTS）',
+  envKeys: [
+    'MING_TTS_URL',
+    'MING_TTS_MODEL',
+    'MING_TTS_TASK',
+    'MING_TTS_REF_AUDIO',
+    'MING_TTS_REF_TEXT',
+    'MING_TTS_DIALECT',
+    'CASCADE_TTS_INSTRUCTION',
+    'CASCADE_TTS_SPEED',
+    'CASCADE_TTS_PITCH',
+    'CASCADE_TTS_VOLUME',
+  ],
+  resolveConfig(env, { sharedKey }) {
+    const instruction = String(env.CASCADE_TTS_INSTRUCTION || '').trim()
+    const refAudio = String(env.MING_TTS_REF_AUDIO || '').trim()
+    const refText = String(env.MING_TTS_REF_TEXT || '').trim()
+    const task = String(env.MING_TTS_TASK || '').trim()
+    const dialect = String(env.MING_TTS_DIALECT || '').trim()
+    return {
+      model: normalizeMingTtsModel(
+        env.CASCADE_TTS_MODEL || env.MING_TTS_MODEL || DEFAULT_MING_TTS_MODEL,
+      ),
+      voice: env.CASCADE_TTS_VOICE_ID || env.CASCADE_TTS_VOICE || '',
+      apiKey: env.CASCADE_TTS_API_KEY || sharedKey,
+      mingBaseUrl: trimUrl(env.MING_TTS_URL, 'http://127.0.0.1:8000'),
+      sampleRate: 44100,
+      ...(instruction ? { instruction } : {}),
+      ...(refAudio ? { refAudio } : {}),
+      ...(refText ? { refText } : {}),
+      ...(task ? { task } : {}),
+      ...(dialect ? { dialect } : {}),
+    }
+  },
+  displayName(id) {
+    return shortLabel('Ming', id)
   },
 })
 
@@ -397,6 +590,66 @@ registerCascadeTtsPlugin({
   },
 })
 
+export function normalizeGeminiTtsModel(raw) {
+  const key = String(raw || '').trim().toLowerCase()
+  if (!key || key === 'flash' || key === 'gemini-3.8-flash-tts') return 'gemini-3.8-flash-tts'
+  if (key === 'flash-lite' || key === 'lite' || key === 'gemini-3.8-flash-lite-tts') {
+    return 'gemini-3.8-flash-lite-tts'
+  }
+  return String(raw).trim()
+}
+
+registerCascadeTtsPlugin({
+  id: 'gemini',
+  platform: {
+    platformApiVersion: '0.1',
+    platformCapabilities: ['speech.synthesize', 'speech.voice-design', 'speech.voice-clone'],
+    runtime: 'remote',
+    dataBoundary: 'remote-explicit',
+  },
+  aliases: ['gemini-tts', 'google-tts', 'gemini-flash-tts'],
+  preserve: false,
+  cascadeLabel: 'Cascade（VAD→STT→LLM→Gemini 3.8 Flash TTS）',
+  envKeys: [
+    'GOOGLE_API_KEY',
+    'GEMINI_API_KEY',
+    'GOOGLE_LIVE_API_KEY',
+    'GEMINI_TTS_MODEL',
+    'GEMINI_TTS_VOICE',
+    'GEMINI_TTS_STYLE',
+    'GEMINI_API_BASE_URL',
+  ],
+  resolveConfig(env) {
+    const model = normalizeGeminiTtsModel(
+      env.GEMINI_TTS_MODEL || env.CASCADE_TTS_MODEL || 'gemini-3.8-flash-tts',
+    )
+    return {
+      model,
+      voice: (
+        env.CASCADE_TTS_VOICE_ID
+        || env.CASCADE_TTS_VOICE
+        || env.GEMINI_TTS_VOICE
+        || 'Kore'
+      ),
+      apiKey: (
+        env.GOOGLE_API_KEY
+        || env.GEMINI_API_KEY
+        || env.GOOGLE_LIVE_API_KEY
+        || env.CASCADE_TTS_API_KEY
+        || ''
+      ),
+      instruction: String(env.GEMINI_TTS_STYLE || env.CASCADE_TTS_INSTRUCTION || '').trim(),
+      geminiBaseUrl: trimUrl(
+        env.GEMINI_API_BASE_URL,
+        'https://generativelanguage.googleapis.com/v1beta',
+      ),
+    }
+  },
+  displayName(id) {
+    return id ? `Gemini · ${id}` : 'Gemini 预置音色'
+  },
+})
+
 registerCascadeTtsPlugin({
   id: 'omnivoice',
   platform: {
@@ -420,5 +673,42 @@ registerCascadeTtsPlugin({
   },
   displayName(id) {
     return id ? `OmniVoice · ${id}` : 'OmniVoice 自动音色'
+  },
+})
+
+registerCascadeTtsPlugin({
+  id: 'local-audiocpp',
+  platform: {
+    platformApiVersion: '0.1',
+    platformCapabilities: [
+      'speech.synthesize',
+      'speech.voice-clone',
+      'speech.voice-design',
+      'model.install',
+    ],
+    runtime: 'local-managed',
+    dataBoundary: 'local',
+  },
+  aliases: ['audio-cpp', 'audiocpp', 'local-model'],
+  preserve: false,
+  cascadeLabel: '本地模型（audio.cpp）',
+  envKeys: [
+    'LOCAL_AUDIOCPP_MODEL_ID',
+    'LOCAL_AUDIOCPP_SPEAKER',
+    'LOCAL_AUDIOCPP_REFERENCE_AUDIO',
+    'LOCAL_AUDIOCPP_REFERENCE_TEXT',
+  ],
+  resolveConfig(env) {
+    return {
+      model: env.LOCAL_AUDIOCPP_MODEL_ID || env.CASCADE_TTS_MODEL || 'omnivoice-q8',
+      voice: env.LOCAL_AUDIOCPP_SPEAKER || env.CASCADE_TTS_VOICE_ID || env.CASCADE_TTS_VOICE || '',
+      referenceAudio: env.LOCAL_AUDIOCPP_REFERENCE_AUDIO || '',
+      referenceText: env.LOCAL_AUDIOCPP_REFERENCE_TEXT || '',
+      instruction: env.CASCADE_TTS_INSTRUCTION || '',
+      local: true,
+    }
+  },
+  displayName(id) {
+    return id ? `本地模型 · ${id}` : '本地模型'
   },
 })

@@ -1,0 +1,187 @@
+{
+  "date": "2026-10-06",
+  "source": "https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html",
+  "archiveSha256": "68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6",
+  "platform": "macOS-26.4.1-arm64-arm-64bit-Mach-O",
+  "threshold": 0.25,
+  "model": "chunk-8, int8 encoder/joiner, float32 decoder",
+  "input": "16000 Hz mono, 100 ms frames, 1000 ms trailing silence",
+  "scope": "Offline official fixture replay through production detector. Human-recording provenance unspecified by source. Not microphone end-to-end or FAR/FRR benchmark.",
+  "cases": [
+    {
+      "fixture": "test_wavs/zh_3.wav",
+      "phrases": "文森特卡索",
+      "durationMs": 8030.0625,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "710e79fb3450042be50bb2f6432a2a549b53577aea041a577e53a926fcabb614"
+    },
+    {
+      "fixture": "test_wavs/zh_3.wav",
+      "phrases": "法国",
+      "durationMs": 8030.0625,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "710e79fb3450042be50bb2f6432a2a549b53577aea041a577e53a926fcabb614"
+    },
+    {
+      "fixture": "test_wavs/zh_4.wav",
+      "phrases": "蒋友伯",
+      "durationMs": 4599.125,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "d46ca3a2ce52b5059f3d84e2cfdc62907e8579faa7078b1becaea614dd41b35d"
+    },
+    {
+      "fixture": "test_wavs/zh_4.wav",
+      "phrases": "女儿",
+      "durationMs": 4599.125,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "d46ca3a2ce52b5059f3d84e2cfdc62907e8579faa7078b1becaea614dd41b35d"
+    },
+    {
+      "fixture": "test_wavs/zh_5.wav",
+      "phrases": "周望军",
+      "durationMs": 4152.9375,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "55321b6d1ab4bd9a16928957a52cf943b2ae864543cca7f39e9844b4889e9bb8"
+    },
+    {
+      "fixture": "test_wavs/zh_5.wav",
+      "phrases": "落实",
+      "durationMs": 4152.9375,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "55321b6d1ab4bd9a16928957a52cf943b2ae864543cca7f39e9844b4889e9bb8"
+    },
+    {
+      "fixture": "test_wavs/en_0.wav",
+      "phrases": "LIGHT UP",
+      "durationMs": 6625,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f"
+    },
+    {
+      "fixture": "test_wavs/en_1.wav",
+      "phrases": "LOVELY CHILD",
+      "durationMs": 16715,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a"
+    },
+    {
+      "fixture": "test_wavs/en_1.wav",
+      "phrases": "LIGHT UP",
+      "durationMs": 16715,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a"
+    },
+    {
+      "fixture": "test_wavs/en_0.wav",
+      "phrases": "LOVELY CHILD",
+      "durationMs": 6625,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f"
+    },
+    {
+      "fixture": "test_wavs/zh_3.wav",
+      "phrases": "LIGHT UP",
+      "durationMs": 8030.0625,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "710e79fb3450042be50bb2f6432a2a549b53577aea041a577e53a926fcabb614"
+    },
+    {
+      "fixture": "test_wavs/zh_4.wav",
+      "phrases": "LIGHT UP",
+      "durationMs": 4599.125,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "d46ca3a2ce52b5059f3d84e2cfdc62907e8579faa7078b1becaea614dd41b35d"
+    },
+    {
+      "fixture": "test_wavs/zh_5.wav",
+      "phrases": "LIGHT UP",
+      "durationMs": 4152.9375,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "55321b6d1ab4bd9a16928957a52cf943b2ae864543cca7f39e9844b4889e9bb8"
+    },
+    {
+      "fixture": "test_wavs/en_0.wav",
+      "phrases": "小峰小峰",
+      "durationMs": 6625,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f"
+    },
+    {
+      "fixture": "test_wavs/en_1.wav",
+      "phrases": "小峰小峰",
+      "durationMs": 16715,
+      "detections": 0,
+      "expectedDetection": false,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "5143a6ba93c4b274e2c4ac22deb75c2c48936c853f0519add1de828b6c79cc5a"
+    },
+    {
+      "fixture": "test_wavs/en_0.wav",
+      "phrases": "小峰小峰,LIGHT UP",
+      "durationMs": 6625,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f"
+    },
+    {
+      "fixture": "test_wavs/zh_3.wav",
+      "phrases": "文森特卡索,LIGHT UP",
+      "durationMs": 8030.0625,
+      "detections": 1,
+      "expectedDetection": true,
+      "benchmark": false,
+      "exitCode": 0,
+      "sha256": "710e79fb3450042be50bb2f6432a2a549b53577aea041a577e53a926fcabb614"
+    }
+  ],
+  "runtime": {
+    "node": "v24.15.0",
+    "sherpaOnnx": "1.13.4",
+    "localDependencyModification": "Existing node_modules/sherpa-onnx/index.js passes a moduleArg object to synchronous WASM initialization. Clean installation and packaged Desktop were not validated."
+  }
+}

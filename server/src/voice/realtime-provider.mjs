@@ -27,6 +27,7 @@ export {
   NOTES_TOOL_NAME,
   KNOWLEDGE_SEARCH_TOOL_NAME,
   CONTENT_CONTROL_TOOL_NAME,
+  MEMORY_TOOL_NAME,
   RESPOND_PERMISSION_TOOL_NAME,
   TOOLS,
   frontendToolRegistry,
@@ -88,6 +89,8 @@ const DEFAULT_CAPABILITIES = Object.freeze({
   perResponseInstructions: false,
   // Applies a client-selected output voice when creating a fresh Session.
   sessionOutputVoice: false,
+  // Emits authoritative history corrections from client playback receipts.
+  playbackHistory: false,
   // Echoes a client-assigned item id in conversation.item.created. Some
   // providers acknowledge the item but replace its id, so those providers
   // must opt out and use the single pending item waiter instead.
@@ -1236,6 +1239,11 @@ export class RealtimeFrontend {
         })
       },
     })
+  }
+
+  reportPlayback(event) {
+    const payload = this.protocol.playbackReceipt?.(event)
+    if (payload) this.send(payload)
   }
 
   send(payload, options = {}) {

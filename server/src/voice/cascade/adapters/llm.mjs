@@ -42,7 +42,7 @@ export async function streamChat(llmConfig, {
   }
   if (tools.length) {
     body.tools = tools
-    body.parallel_tool_calls = false
+    body.parallel_tool_calls = true
   }
   if (toolChoice) body.tool_choice = toolChoice
   const response = await fetch(`${llmConfig.baseUrl}/chat/completions`, {

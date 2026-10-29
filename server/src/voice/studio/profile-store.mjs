@@ -123,6 +123,38 @@ function safeOwnerFile(ownerId) {
   return `${raw.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80)}.json`
 }
 
+const VOICE_LOCATOR_TYPES = new Set([
+  'remote-id',
+  'reference-sample',
+  'preset-speaker',
+  'designed-voice',
+])
+
+export function normalizeVoiceLocator(profile = {}) {
+  const source = profile.voiceLocator || profile.voice_locator
+  const type = String(source?.type || '').trim()
+  if (type && !VOICE_LOCATOR_TYPES.has(type)) {
+    const error = new Error(`不支持的音色定位类型：${type}`)
+    error.code = 'voice_locator_invalid'
+    throw error
+  }
+  if (type === 'reference-sample') {
+    return {
+      type,
+      sampleRef: String(source.sampleRef || source.sample_ref || profile.sampleRef || '').trim(),
+      transcript: String(source.transcript || '').trim(),
+    }
+  }
+  if (type === 'preset-speaker') {
+    return { type, speaker: String(source.speaker || '').trim() }
+  }
+  if (type === 'designed-voice') {
+    return { type, description: String(source.description || '').trim() }
+  }
+  const id = String(source?.id || source?.remote_voice_id || profile.remoteId || profile.remote_voice_id || '').trim()
+  return { type: 'remote-id', id }
+}
+
 function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
   const ts = now()
   const id = String(profile.id || randomUUID())
@@ -141,6 +173,7 @@ function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
     memoryScopes,
     personaId: profile.personaId ? String(profile.personaId).trim().slice(0, 64) : null,
   })
+  const voiceLocator = normalizeVoiceLocator(profile)
   return {
     label: String(profile.label || ''),
     source: String(profile.source || 'preset'),
@@ -158,6 +191,7 @@ function normalizeProfile(ownerId, profile = {}, { now, isNew }) {
     providerPayload: profile.providerPayload ?? null,
     confirmedAt: profile.confirmedAt ?? null,
     ...profile,
+    voiceLocator,
     favorite,
     tags,
     personaId: trained.personaId ? String(trained.personaId).trim().slice(0, 64) : null,
@@ -200,6 +234,7 @@ export function createVoiceProfileStore({
       const trained = enrichVoiceProfileTraining(item)
       return {
         ...trained,
+        voiceLocator: normalizeVoiceLocator(trained),
         favorite: normalizeFavorite(trained?.favorite),
         tags: safeTagsFromStored(trained?.tags),
         personaId: trained?.personaId ? String(trained.personaId).trim().slice(0, 64) : null,

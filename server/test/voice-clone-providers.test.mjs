@@ -182,6 +182,8 @@ test('minimax importId works; enroll unsupported when disabled', async () => {
 
   assert.equal(p.id, 'minimax')
   assert.equal(p.capabilities().canEnroll, false)
+  assert.equal(p.capabilities().canDesign, true)
+  assert.equal(p.capabilities().designModel, 'speech-2.8-hd')
   assert.equal(p.capabilities().canImportId, true)
   await assert.rejects(
     () => p.enroll({ label: 'm', sample: { kind: 'url', url: 'https://x' } }),
@@ -189,6 +191,34 @@ test('minimax importId works; enroll unsupported when disabled', async () => {
   )
   const imported = await p.importId({ label: 'm', remoteId: 'voice-1' })
   assert.equal(imported.remoteId, 'voice-1')
+})
+
+test('minimax voice design uses the latest speech model and keeps a ready voice', async () => {
+  const calls = []
+  const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(16, 1)]).toString('hex')
+  const p = createMinimaxCloneProvider({
+    apiKey: 'k',
+    baseUrl: 'https://api.minimaxi.com',
+    groupId: '',
+    fetchImpl: async (url, options) => {
+      calls.push({ url, body: JSON.parse(options.body) })
+      return { ok: true, json: async () => ({ voice_id: 'ttv-voice-1', trial_audio: mp3, base_resp: { status_code: 0, status_msg: 'success' } }) }
+    },
+  })
+  const created = await p.design({ description: '温暖女声', previewText: '欢迎来到聆界，一起听一个新的故事。' })
+  assert.equal(calls[0].url, 'https://api.minimaxi.com/v1/voice_design')
+  assert.equal(calls[0].body.prompt, '温暖女声')
+  assert.equal(created.remoteId, 'ttv-voice-1')
+  assert.equal(created.targetModel, 'speech-2.8-hd')
+  assert.equal(created.ready, true)
+  assert.equal(created.previewAudio.response_format, 'mp3')
+  assert.equal(await p.designStatus(created.remoteId), 'OK')
+  const before = calls.length
+  await assert.rejects(
+    () => p.design({ description: '温暖女声', previewText: '欢迎来到聆界，一起听一个新的故事。', targetModel: 'speech-01-turbo' }),
+    /合成模型/,
+  )
+  assert.equal(calls.length, before)
 })
 
 test('registry exposes dashscope fish minimax listenhub', () => {

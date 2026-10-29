@@ -1,4 +1,8 @@
-export const CLONE_TARGET_SECONDS = 15
+export const CLONE_TARGET_SECONDS = 10
+
+// Public-domain classical text gives the recorder a stable, repeatable sample
+// for provider comparisons without asking users to improvise a script.
+export const CLONE_RECORDING_SCRIPT = '白日依山尽，黄河入海流。欲穷千里目，更上一层楼。'
 
 export const CLONE_GUIDE_TIPS = Object.freeze([
   {
@@ -9,7 +13,7 @@ export const CLONE_GUIDE_TIPS = Object.freeze([
   {
     icon: 'moonStars',
     title: '选择安静的环境',
-    body: '自然、流畅地说 5–15 秒，用平时的语调和说话方式。',
+    body: '请按页面文案完整朗读，保持平时的语速和语调。',
   },
   {
     icon: 'speaker',
@@ -18,7 +22,7 @@ export const CLONE_GUIDE_TIPS = Object.freeze([
   },
 ])
 
-export const CLONE_PAGE_SUMMARY = '仅需 5–15 秒清晰人声即可克隆音色。'
+export const CLONE_PAGE_SUMMARY = '按稿朗读约 10 秒，录音会自动停止。'
 
 export function formatCloneClock(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0))
@@ -37,9 +41,23 @@ export function cloneCallHint({
 } = {}) {
   if (busy && !recording) return '准备中'
   if (recording) return '我在听'
-  if (hasSample) return '可以提取'
+  if (hasSample) return '样本已录入'
   if (sourceMode === 'upload') return '选择文件'
   return '点按开始'
+}
+
+export function cloneSampleFilename(blob, fallback = '我的声音样本') {
+  const named = blob instanceof File ? String(blob.name || '').trim() : ''
+  if (named && !/[\\/]/.test(named)) return named
+  const type = String(blob?.type || '').toLowerCase()
+  const ext = type.includes('wav') ? 'wav'
+    : type.includes('mpeg') || type.includes('mp3') ? 'mp3'
+    : type.includes('mp4') || type.includes('m4a') ? 'm4a'
+    : type.includes('ogg') ? 'ogg'
+    : type.includes('flac') ? 'flac'
+    : type.includes('webm') ? 'webm'
+    : 'wav'
+  return `${fallback}.${ext}`
 }
 
 export function cloneOrbState({ recording = false, busy = false, hasSample = false } = {}) {

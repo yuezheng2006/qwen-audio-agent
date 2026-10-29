@@ -2,6 +2,7 @@ import {
   buildFrontendContext,
   composeFrontendPrompt,
   resolveAssistantProfile,
+  resolvePersonaSkill,
 } from '../conversation/frontend-agent-context.mjs'
 import { FrontendToolRegistry } from './tools/frontend-tool-registry.mjs'
 import { optionalFrontendFeatures } from './optional-features.mjs'
@@ -163,16 +164,25 @@ export const inputRequestResponseInstructions = [
 ].join(' ')
 
 export function buildFrontendInstructions(agentContext = {}) {
+  const context = frontendToolRegistry.has('memory')
+    ? agentContext
+    : { ...agentContext, memories: [] }
+  const personaSkill = resolvePersonaSkill(context)
   return [
-    composeFrontendPrompt(agentContext),
+    composeFrontendPrompt(context),
     ...optionalFrontendFeatures.filter(feature => feature.entries.some(entry => (
-      frontendToolRegistry.isEnabled(entry.definition.function.name, agentContext)
+      frontendToolRegistry.isEnabled(entry.definition.function.name, context)
     ))).map(feature => feature.instructions).filter(Boolean),
     '# Assistant Profile',
     '<assistant_profile authority="persona_only">',
-    resolveAssistantProfile(agentContext),
+    resolveAssistantProfile(context),
     '</assistant_profile>',
-    ...optionalFrontendFeatures.map(feature => feature.context?.(agentContext)).filter(Boolean),
-    buildFrontendContext(agentContext),
+    ...(personaSkill ? [
+      '<persona_skill authority="persona_method_only">',
+      personaSkill,
+      '</persona_skill>',
+    ] : []),
+    ...optionalFrontendFeatures.map(feature => feature.context?.(context)).filter(Boolean),
+    buildFrontendContext(context),
   ].join('\n\n')
 }

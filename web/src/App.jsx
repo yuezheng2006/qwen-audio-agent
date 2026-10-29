@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { APP_RAIL_CORE, APP_RAIL_FOOTER, APP_RAIL_VERTICALS, conversationMicChromeVisible, railItemIsActive } from './app-rail.js'
+import { readSurfaceEnabled, writeSurfaceEnabled } from './surface-plugins.js'
 import { Icon } from './ui/icons.jsx'
 import { TiltPressButton } from './ui/index.js'
 import {
@@ -15,8 +16,10 @@ import {
   mergeConversationHistory,
   upsertAssistantTranscript,
   upsertUserTranscript,
+  attachTurnPlan,
 } from './message-order.js'
 import MessageContent from './MessageContent.jsx'
+import TurnPlanList from './TurnPlanList.jsx'
 import LingoraMark from './LingoraMark.jsx'
 import { defaultVoiceStudioView } from './voice-studio-launchpad.js'
 import MultimodalComposer from './composer/MultimodalComposer.jsx'
@@ -32,12 +35,15 @@ import {
   speakerTalksOnMessage,
 } from './conversation-speaker.js'
 import { avatarSessionOpen } from './realtime/avatar-state.js'
+import { digitalHumanMockEnabled } from './realtime/digital-human-mock.js'
 import DemoLibraryPanel from './DemoLibraryPanel.jsx'
 import DesktopFluidOrb from './desktop/DesktopFluidOrb.jsx'
 import DesktopSpriteOrb from './desktop/DesktopSpriteOrb.jsx'
 import DomainLibraryPanel from './KnowledgeLibraryPanel.jsx'
 import ConversationHistory from './ConversationHistory.jsx'
 import GlobalSettingsPanel from './GlobalSettingsPanel.jsx'
+import OnboardingDialog from './OnboardingDialog.jsx'
+import useOnboarding from './useOnboarding.js'
 import { LIBRARY_PERSONAS } from './library-personas.js'
 import VoiceStudioPanel from './VoiceStudioPanel.jsx'
 import { loadServiceFlags } from './service-credentials.js'
@@ -65,9 +71,11 @@ const RAIL_ICONS = {
   transcribe: 'file',
   translate: 'translate',
   singing: 'music',
+  catalogue: 'faders',
   library: 'list',
   settings: 'gear',
 }
+
 import {
   isBuiltinOrbSkin,
 } from '../../shared/orb-skin-catalog.mjs'
@@ -252,6 +260,7 @@ export default function App() {
   const [showDomainLibrary, setShowDomainLibrary] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [settingsPage, setSettingsPage] = useState(DEFAULT_SETTINGS_PAGE)
+  const [enabledSurfaces, setEnabledSurfaces] = useState(() => readSurfaceEnabled())
   const [desktopTaskLayout, setDesktopTaskLayout] = useState({
     placement: 'below',
     orbOffsetX: 0,
@@ -261,15 +270,39 @@ export default function App() {
   const [spriteAnimationCues, setSpriteAnimationCues] = useState([])
   const [spriteOrbFailed, setSpriteOrbFailed] = useState(false)
   const [desktopLifecycle, setDesktopLifecycle] = useState('active')
-  const [showVoiceStudio, setShowVoiceStudio] = useState(!desktopOrbMode)
+  const digitalHumanMock = digitalHumanMockEnabled({
+    search: typeof window === 'undefined' ? '' : window.location.search,
+    stored: typeof window === 'undefined' ? '' : window.localStorage.getItem('lingora.digitalHuman') || '',
+    env: import.meta.env?.VITE_DIGITAL_HUMAN_MOCK || '',
+  })
+  const [showVoiceStudio, setShowVoiceStudio] = useState(!desktopOrbMode && !digitalHumanMock)
   const [showTranscript, setShowTranscript] = useState(true)
   const [showDemos, setShowDemos] = useState(false)
   const [studioDemoDraft, setStudioDemoDraft] = useState(null)
   const [studioInitialView, setStudioInitialView] = useState(defaultVoiceStudioView)
   const [studioView, setStudioView] = useState(defaultVoiceStudioView)
   const [studioViewEpoch, setStudioViewEpoch] = useState(0)
+  const settingsReturn = useRef(null)
+  useEffect(() => {
+    if (!showSettings) settingsReturn.current = { showVoiceStudio, showDomainLibrary, studioView }
+  }, [showSettings, showVoiceStudio, showDomainLibrary, studioView])
+  const returnFromSettings = () => {
+    const previous = settingsReturn.current
+    setShowSettings(false)
+    if (!previous) return
+    setShowVoiceStudio(previous.showVoiceStudio)
+    setShowDomainLibrary(previous.showDomainLibrary)
+    if (previous.showVoiceStudio) {
+      setStudioInitialView(previous.studioView)
+      setStudioView(previous.studioView)
+      setStudioViewEpoch(value => value + 1)
+    }
+  }
+
   const [composerDraft, setComposerDraft] = useState(null)
   const [nativeEnvironment, setNativeEnvironment] = useState(null)
+  const onboarding = useOnboarding({ enabled: !desktopOrbMode, onEnvironmentChange: setNativeEnvironment })
+  const [transcriptionScene, setTranscriptionScene] = useState('transcribe')
   const [nativeClient, setNativeClient] = useState(null)
   const [nativeGateway, setNativeGateway] = useState(null)
   const [desktopSurfaceMode, setDesktopSurfaceMode] = useState(
@@ -296,6 +329,10 @@ export default function App() {
   const sessionIdRef = useRef(sessionId)
   sessionIdRef.current = sessionId
   const spriteAnimationCue = spriteAnimationCues[0] || null
+
+  useEffect(() => {
+    if (showDomainLibrary && !enabledSurfaces.has('library')) setShowDomainLibrary(false)
+  }, [enabledSurfaces, showDomainLibrary])
 
   useEffect(() => {
     let cancelled = false
@@ -396,6 +433,18 @@ export default function App() {
       // A rejected host transition leaves the current presentation intact.
     }
   }, [noteInteraction])
+
+  useEffect(() => {
+    const bridge = window.qwenAudioAgentDesktop
+    if (!desktopOrbMode || typeof bridge?.onOpenWorkspace !== 'function') return undefined
+    return bridge.onOpenWorkspace(workspace => {
+      if (workspace?.id !== 'settings') return
+      setSettingsPage('keys')
+      setShowSettings(true)
+      setShowVoiceStudio(false)
+      setShowDomainLibrary(false)
+    })
+  }, [])
 
   const triggerSpriteAnimation = useCallback((eventName, { priority = false } = {}) => {
     if (!desktopOrbMode || isBuiltinOrbSkin(orbSkinId)) return
@@ -686,6 +735,19 @@ export default function App() {
     if (event.type === 'transcript.discard' && event.role === 'user') {
       setMessages(items => discardUserTranscript(items, event.turnId))
     }
+    if (event.type === 'turn.plan' && event.responseId) {
+      const responseId = event.responseId
+      const id = `voice:${responseId}`
+      const turnId = responseTurnMap.current.get(responseId) || event.turnId || currentTurnId.current
+      setMessages(items => attachTurnPlan(items, {
+        id,
+        turnId,
+        plan: {
+          intents: event.intents || [],
+          commands: event.commands || [],
+        },
+      }))
+    }
     if (event.type === 'response.started') {
       activeVoiceResponse.current = event.responseId
       if (event.turnId) {
@@ -971,6 +1033,11 @@ export default function App() {
     voiceState: voice.visualState || voice.state,
     tasksWorking: desktopHasWorkingTasks,
   })
+  // VoiceStudio is a separate task surface. A stale realtime conversation
+  // error must not paint its chrome red after the Gateway has recovered.
+  const headerOrbVisualState = showVoiceStudio
+    ? 'idle'
+    : orbVisualState
   const conversation = conversationStatus({
     connectionState: voice.connectionState,
     voiceState: voice.state,
@@ -1431,7 +1498,11 @@ export default function App() {
           <button
             onClick={event => {
               event.stopPropagation()
-              window.qwenAudioAgentDesktop?.openSettings()
+              setSettingsPage('keys')
+              setShowSettings(true)
+              setShowVoiceStudio(false)
+              setShowDomainLibrary(false)
+              void changeDesktopSurface('panel')
             }}
             aria-label={t('设置')}
             title={t('设置')}
@@ -1547,12 +1618,14 @@ export default function App() {
         live={message.live}
         citations={message.citations}
       />
+      {message.plan && <TurnPlanList plan={message.plan} />}
       {message.interrupted && <small className="interrupted">{t('已打断')}</small>}
     </article>
   }
 
   const workspaceState = { showVoiceStudio, showDomainLibrary, showSettings, studioView }
   const openWorkspace = (id, view) => {
+    if (view === 'transcribe') setTranscriptionScene('transcribe')
     if (id === 'conversation') {
       setShowSettings(false)
       setShowVoiceStudio(false)
@@ -1613,7 +1686,7 @@ export default function App() {
       </div>
       <div className="topbar-actions">
         {desktopOrbMode && <div className="status">
-          <i className={orbVisualState} /><span>{showVoiceStudio ? ({ idle: '待命', listening: '正在听', processing: '处理中', speaking: '正在说', working: '任务处理中', starting: '启动中', error: '连接异常' }[orbVisualState] || '待命') : (conversation.caption || conversation.label)}</span>
+          <i className={headerOrbVisualState} /><span>{showVoiceStudio ? ({ idle: '待命', listening: '正在听', processing: '处理中', speaking: '正在说', working: '任务处理中', starting: '启动中', error: '连接异常' }[headerOrbVisualState] || '待命') : (conversation.caption || conversation.label)}</span>
         </div>}
       {desktopOrbMode && realtimeProviders.length > 1 && <select
         className="ghost frontend-provider"
@@ -1703,7 +1776,7 @@ export default function App() {
           })}
         </div>
         <div className="rail-group rail-vertical-group rail-vertical">
-          {APP_RAIL_VERTICALS.map(item => {
+          {APP_RAIL_VERTICALS.filter(item => enabledSurfaces.has(item.id)).map(item => {
             const active = railItemIsActive(item.id, workspaceState)
             return (
               <button
@@ -1722,7 +1795,7 @@ export default function App() {
         </div>
       </nav>
       <div className="rail-group rail-end">
-        {APP_RAIL_FOOTER.map(item => {
+        {APP_RAIL_FOOTER.filter(item => item.id === 'settings' || enabledSurfaces.has(item.id)).map(item => {
           const active = railItemIsActive(item.id, workspaceState)
           return (
             <button
@@ -1748,18 +1821,40 @@ export default function App() {
       </div>
     </aside>}
 
+    <OnboardingDialog
+      open={onboarding.open}
+      environment={nativeEnvironment}
+      loading={onboarding.loading}
+      error={onboarding.error}
+      onRefresh={onboarding.refresh}
+      onClose={onboarding.close}
+      onComplete={onboarding.complete}
+      onOpenModels={() => { onboarding.close(); openWorkspace('catalogue', 'catalogue') }}
+      onOpenDictation={() => {
+        onboarding.complete()
+        setEnabledSurfaces(writeSurfaceEnabled('transcribe', true, enabledSurfaces))
+        openWorkspace('transcribe', 'transcribe')
+        setTranscriptionScene('dictation')
+      }}
+    />
     <section className={`workspace${showVoiceStudio ? ' workspace-voice-studio' : showDomainLibrary ? ' workspace-library' : showSettings ? ' workspace-settings' : ''}`}>
       <GlobalSettingsPanel
         active={showSettings}
+        onClose={returnFromSettings}
         initialPage={settingsPage}
-        onInitialPageConsumed={() => setSettingsPage(DEFAULT_SETTINGS_PAGE)}
+        onInitialPageConsumed={() => setSettingsPage(null)}
         environment={nativeEnvironment}
         onEnvironmentChange={setNativeEnvironment}
+        onOpenOnboarding={onboarding.show}
         runtime={runtimeSnapshot}
         providers={realtimeProviders}
         selected={realtimeProvider}
         onSelectProvider={selectRealtimeProvider}
         onLanguageChange={() => setLanguageRevision(value => value + 1)}
+        onOpenDemos={() => setShowDemos(true)}
+        enabledSurfaces={enabledSurfaces}
+        onToggleSurface={(id, on) => setEnabledSurfaces(writeSurfaceEnabled(id, on, enabledSurfaces))}
+        onOpenModels={() => { setShowSettings(false); setShowDomainLibrary(false); setStudioInitialView('catalogue'); setStudioView('catalogue'); setStudioViewEpoch(value => value + 1); setShowVoiceStudio(true) }}
         onOpenVoices={() => { setShowSettings(false); setStudioInitialView('gallery'); setStudioView('gallery'); setShowVoiceStudio(true) }}
       />
       <DomainLibraryPanel
@@ -1772,9 +1867,20 @@ export default function App() {
       <VoiceStudioPanel
         open={showVoiceStudio}
         onOpenConversation={() => { setShowVoiceStudio(false); setShowSettings(false); setShowDomainLibrary(false) }}
+        onStartNarration={text => {
+          setEnabledSurfaces(current => current.has('podcast')
+            ? current
+            : writeSurfaceEnabled('podcast', true, current))
+          setStudioDemoDraft({ id: crypto.randomUUID(), text })
+          setStudioInitialView('launchpad')
+          setStudioViewEpoch(value => value + 1)
+          setShowSettings(false)
+          setShowDomainLibrary(false)
+          setShowVoiceStudio(true)
+        }}
         onOpenLibrary={() => { setShowVoiceStudio(false); setShowSettings(false); setShowDomainLibrary(true) }}
-        onOpenSettings={() => {
-          setSettingsPage('keys')
+        onOpenSettings={(page = 'keys') => {
+          setSettingsPage(typeof page === 'string' ? page : 'keys')
           setShowSettings(true)
           setShowVoiceStudio(false)
           setShowDomainLibrary(false)
@@ -1786,11 +1892,13 @@ export default function App() {
         onViewChange={setStudioView}
         runtime={runtimeSnapshot}
         nativeEnvironment={nativeEnvironment}
+        initialTranscriptionScene={transcriptionScene}
         onEnvironmentChange={setNativeEnvironment}
         nativeGatewayReady={healthValidated || nativeGateway?.reachable === true}
         onRuntimeChange={setRuntimeSnapshot}
         onModeSwitching={() => {}}
         onConversationVoiceSelected={applyConversationVoice}
+        enabledSurfaces={enabledSurfaces}
       />
       <div className={`conversation-canvas${showTranscript ? ' is-transcript' : ''}`}>
       <div
@@ -1816,6 +1924,7 @@ export default function App() {
           gatewayReady={healthValidated}
           backend={backend}
           voiceConnectionState={voice.connectionBlocked ? 'occupied' : voice.connectionState}
+          memory={runtimeSnapshot?.frontendMemory}
           listening={conversation.chrome === 'listening'}
           speaking={conversation.chrome === 'speaking'}
           onExample={text => setComposerDraft({ id: crypto.randomUUID(), text })}
@@ -1830,7 +1939,7 @@ export default function App() {
           {turn.afterActivities.map(renderMessage)}
         </section>)}
       </div>
-      <ConversationAudioPanel avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} transcriptOpen={showTranscript} onToggleTranscript={() => setShowTranscript(visible => !visible)} onHangup={disableVoice} onAction={() => {
+      <ConversationAudioPanel digitalHumanMock={digitalHumanMock} avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} subscribeOutputPcm={voice.subscribeOutputPcm} transcriptOpen={showTranscript} onToggleTranscript={() => setShowTranscript(visible => !visible)} onHangup={disableVoice} onAction={() => {
         const action = capturePrimaryAction(conversation, {
           outputActive: voice.outputActive,
           voiceEnabled,
@@ -1894,7 +2003,7 @@ export default function App() {
 
     </section>
     <DemoLibraryPanel open={showDemos} onOpenChange={setShowDemos}
-      onConversation={text => { setShowVoiceStudio(false); setShowDomainLibrary(false); setComposerDraft({ id: crypto.randomUUID(), text }) }}
+      onConversation={text => { setShowSettings(false); setShowVoiceStudio(false); setShowDomainLibrary(false); setComposerDraft({ id: crypto.randomUUID(), text }) }}
       onNavigate={view => { if (view === 'library') { setShowSettings(false); setShowDomainLibrary(true); setShowVoiceStudio(false) } else { setStudioInitialView(view); setStudioViewEpoch(value => value + 1); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) } }}
       onAppendText={text => { setStudioDemoDraft({ id: crypto.randomUUID(), text }); setStudioInitialView('launchpad'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }}
     />

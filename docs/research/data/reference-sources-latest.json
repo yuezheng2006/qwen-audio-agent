@@ -1,0 +1,1018 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-10-13T03:50:31.046553+00:00",
+  "scope": "Pinned source snapshots; no upstream execution, model download, dependency upgrade or merge",
+  "repositories": [
+    {
+      "repository": "debpalash/VoiceStudio",
+      "head": "36862c1157a25db7f7b885efba50a072ddf70e45",
+      "tree": "e5a042d87feab21423dfd29f8a986f253eb66e82",
+      "commitDate": "2026-10-12T19:59:07Z",
+      "title": "Merge pull request #2777 from debpalash/fix/supervise-test-budget",
+      "baseline": "7703ca66da77b8d130e6d1d3b2e67d979fa5a77f",
+      "baselineKind": "reviewed-source",
+      "comparison": {
+        "status": "ahead",
+        "ahead_by": 11,
+        "behind_by": 0,
+        "total_commits": 11
+      },
+      "commits": [
+        {
+          "sha": "5b0024ec2dffe6c3055943211b084b784acebd31",
+          "title": "chore(release): fold unreleased changes into 0.5.7 and skip the retired analytics token"
+        },
+        {
+          "sha": "3c92184e9894c8fc57970584b11201325d48a347",
+          "title": "fix(deps): update hydra-core, Mako, multidict and rustls past security advisories"
+        },
+        {
+          "sha": "a6d94b96cf25d97eb615812716b8f1a818f6d713",
+          "title": "docs(changelog): tell API and MCP users about first-use licence acceptance"
+        },
+        {
+          "sha": "658d4932b98e15da42d40b6ab404a9df5da1efbe",
+          "title": "fix(cosyvoice): repair existing installs when the sidecar requirements change"
+        },
+        {
+          "sha": "2fb9bf23e42da002de1fab61e661066e956365f1",
+          "title": "Merge pull request #2772 from debpalash/chore/release-prep-0.5.7"
+        },
+        {
+          "sha": "46a1d80d772820d3b4b44754492d56a1420e2da8",
+          "title": "fix(first-run): quiet fresh-install settings reads and clarify setup dialogs"
+        },
+        {
+          "sha": "b0570104c058706e51e264bab7e48d27573e84f5",
+          "title": "docs(changelog): first-run fixes for 0.5.7"
+        },
+        {
+          "sha": "8ab55107e67e70d16d01638e2c2f5e115ba90a31",
+          "title": "docs(changelog): date 0.5.7 for the tag"
+        },
+        {
+          "sha": "b22de54e316d00a2df06e5c12a7a53a4209efbfd",
+          "title": "Merge pull request #2776 from debpalash/fix/first-run-polish"
+        },
+        {
+          "sha": "00e9290edaee6e5a4e919b0b29e567deb17530d6",
+          "title": "test(electron): give the six-hour supervision simulation a time budget"
+        },
+        {
+          "sha": "36862c1157a25db7f7b885efba50a072ddf70e45",
+          "title": "Merge pull request #2777 from debpalash/fix/supervise-test-budget"
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": ".gitleaks.toml",
+          "status": "modified"
+        },
+        {
+          "path": ".gitleaksignore",
+          "status": "added"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "status": "modified"
+        },
+        {
+          "path": "backend/engines/cosyvoice_subprocess/requirements.txt",
+          "status": "modified"
+        },
+        {
+          "path": "backend/services/settings_store.py",
+          "status": "modified"
+        },
+        {
+          "path": "backend/services/sidecar_install.py",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/main/backend-supervise.test.ts",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/features/settings/model-library.test.tsx",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/features/settings/model-library.tsx",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/features/settings/model-licence-acceptance.test.tsx",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/features/settings/model-licence-acceptance.tsx",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/ar.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/de.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/en.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/es.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/fr.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/hi.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/id.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/it.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/ja.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/ko.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/nl.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/pl.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/pt.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/ru.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/sv.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/th.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/tr.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/uk.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/vi.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/zh-CN.json",
+          "status": "modified"
+        },
+        {
+          "path": "electron/src/renderer/src/i18n/locales/zh-TW.json",
+          "status": "modified"
+        },
+        {
+          "path": "native/desktop-bridge/Cargo.lock",
+          "status": "modified"
+        },
+        {
+          "path": "pyproject.toml",
+          "status": "modified"
+        },
+        {
+          "path": "tests/backend/services/test_settings_store.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/test_cosyvoice_subprocess.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/test_dependency_security_floors.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/test_gitleaks_allowlist.py",
+          "status": "modified"
+        },
+        {
+          "path": "uv.lock",
+          "status": "modified"
+        }
+      ],
+      "diffPossiblyTruncated": false,
+      "sourceDirectory": "/Users/vincentyangmbp/.agent-reach/references/lingora/debpalash--VoiceStudio/36862c1157a25db7f7b885efba50a072ddf70e45",
+      "filesVerified": 3296,
+      "sourceBytes": 73595074,
+      "archiveSha256": "205cc298c673653d0b71951aec59db5200464ac154b42213d75af49f16e0ff74",
+      "manifestSha256": "266c5f6817a0995bc7b3b1a2e1c337ad508d9461e8c3891cc98d6537ebdae7f7",
+      "omittedBlobs": [],
+      "skippedLinks": [],
+      "submodules": [
+        "omnivoice-gallery"
+      ]
+    },
+    {
+      "repository": "jamiepine/voicebox",
+      "head": "8af7efe62fab8d33e2a5dfbedabaa45f68a5184f",
+      "tree": "0013378a54acad89e8e7c30bf6569d6b2cfd5234",
+      "commitDate": "2026-10-07T01:17:56Z",
+      "title": "Merge pull request #1168 from jamiepine/prep/pr-1062",
+      "baseline": "8af7efe62fab8d33e2a5dfbedabaa45f68a5184f",
+      "baselineKind": "reviewed-source",
+      "comparison": {
+        "status": "identical",
+        "ahead_by": 0,
+        "behind_by": 0,
+        "total_commits": 0
+      },
+      "commits": [],
+      "changedFiles": [],
+      "diffPossiblyTruncated": false,
+      "sourceDirectory": "/Users/vincentyangmbp/.agent-reach/references/lingora/jamiepine--voicebox/8af7efe62fab8d33e2a5dfbedabaa45f68a5184f",
+      "filesVerified": 633,
+      "sourceBytes": 40910161,
+      "archiveSha256": "3a8b520cc7d4cfe36b5e9dccfd6e399724127e19602df9b1ee8f3c05bcebbf91",
+      "manifestSha256": "28916604603b9a38914c21676b16c10cb13c7366a8000b63001fb10ef219260a",
+      "omittedBlobs": [],
+      "skippedLinks": [],
+      "submodules": []
+    },
+    {
+      "repository": "leemysw/yovoice",
+      "head": "c9d6e57876d24b35b860c129dc83b2e4b0088b54",
+      "tree": "eaac2b2e9d07baa89fe85f5cf6a036aa3a4535fa",
+      "commitDate": "2026-10-13T03:14:57Z",
+      "title": "Merge pull request #46 from leemysw/claude/breeze2-di1718",
+      "baseline": null,
+      "baselineKind": "first-commit-pin",
+      "sourceDirectory": "/Users/vincentyangmbp/.agent-reach/references/lingora/leemysw--yovoice/c9d6e57876d24b35b860c129dc83b2e4b0088b54",
+      "filesVerified": 333,
+      "sourceBytes": 6916794,
+      "archiveSha256": "9b19579fe8ea8fda53532e0f5eab7251bdadef7f7b2e1bfbc654294067232c86",
+      "manifestSha256": "532e90c8709ea10b9879dd2d71d7c3d6d3b323b1bfb986cd093e3cbb72653463",
+      "omittedBlobs": [],
+      "skippedLinks": [],
+      "submodules": []
+    },
+    {
+      "repository": "xzf-thu/VoiceMem",
+      "head": "6cacb3c1e7fca2679f3bf95451f6b480efd9a783",
+      "tree": "ee137f943e437c4171d319e22f21857393d63a64",
+      "commitDate": "2026-09-14T06:01:07Z",
+      "title": "Add files via upload",
+      "baseline": "6cacb3c1e7fca2679f3bf95451f6b480efd9a783",
+      "baselineKind": "reviewed-source",
+      "comparison": {
+        "status": "identical",
+        "ahead_by": 0,
+        "behind_by": 0,
+        "total_commits": 0
+      },
+      "commits": [],
+      "changedFiles": [],
+      "diffPossiblyTruncated": false,
+      "sourceDirectory": "/Users/vincentyangmbp/.agent-reach/references/lingora/xzf-thu--VoiceMem/6cacb3c1e7fca2679f3bf95451f6b480efd9a783",
+      "filesVerified": 176,
+      "sourceBytes": 13508167,
+      "archiveSha256": "18228610a4a00b7e2a2e00784dba9af2859a20c5fd8d42be66fde3aa8fd43243",
+      "manifestSha256": "4f8a58099a7a6092a4a8fd48176e080b716cda949265f1a46e48371a7a311ddc",
+      "omittedBlobs": [],
+      "skippedLinks": [],
+      "submodules": []
+    },
+    {
+      "repository": "sgl-project/sglang-omni",
+      "head": "aac4b839b49958e95d50b31fcf4a461e36e1e0a9",
+      "tree": "4d6bdfb08f6d87b786c0b7ebc7733b50f55baec8",
+      "commitDate": "2026-10-13T03:29:08Z",
+      "title": "[Realtime] Give the transcription pass its own token cap (#2465)",
+      "baseline": "5f3a4e25dc1292f2e565ad10b37357416a07813c",
+      "baselineKind": "packaged-voxt-source",
+      "comparison": {
+        "status": "diverged",
+        "ahead_by": 24,
+        "behind_by": 10,
+        "total_commits": 24
+      },
+      "commits": [
+        {
+          "sha": "702049a9f47e199b863843b204f75015bc9341de",
+          "title": "[Perf][PersonaPlex] Replay streaming Mimi decode from CUDA graphs (#2687)"
+        },
+        {
+          "sha": "7f78bf3dc5c3053d6eb270764eb19232b617dec4",
+          "title": "perf: improve pre processing images stage for minicpm (#2487)"
+        },
+        {
+          "sha": "e3d7dc378c749914ffca07576c00b16d32b08739",
+          "title": "[Docs] Add news about Voxt and other updates to README (#2721)"
+        },
+        {
+          "sha": "48c18ae71f8a9e7819643e3022067c21f7c954bb",
+          "title": "[Perf][MiniCPM-o] Keep the talker's decode step on the GPU and run async decode (#2529)"
+        },
+        {
+          "sha": "1ef7b8913cd2a4a3c803f1c75fafad42537356ce",
+          "title": "[Benchmark] add official-caliber Full-Duplex-Bench v1.0 scoring (#2691)"
+        },
+        {
+          "sha": "c01a599fb5b69162b8ac00e325559f02ca0b2de5",
+          "title": "[Realtime] Close connections that never send session.update (#2674)"
+        },
+        {
+          "sha": "e6dff575e617988e054a5ee7dd7b18832c35a47c",
+          "title": "[LLaDA2-Uni] Add LLaDA-Uni image decoder backends (#2680)"
+        },
+        {
+          "sha": "1cbe1c8657d87f87990c4766e68077a3642e9287",
+          "title": "[Feature]: Align non-streaming audio token usage headers with OpenAI (#2418)"
+        },
+        {
+          "sha": "c420d41f3af286735d24129c70310c30198985b2",
+          "title": "[Perf][CosyVoice3] Read decode token ids through the pinned buffer and event (#2625)"
+        },
+        {
+          "sha": "3db9d6d326c1b89af69fbffd099856f7d78c246c",
+          "title": "[CI][NPU] Build and publish images on GitHub-hosted runners (#2656)"
+        },
+        {
+          "sha": "3304fffff44379e1f686140ed2c0323e6ee3c9cf",
+          "title": "[Fun-CosyVoice3] Repetition-aware sampling on the CUDA path (#2626)"
+        },
+        {
+          "sha": "553b8f32e3f9ac1ad0644d00c2dc6be88dcfeccd",
+          "title": "[Fun-CosyVoice3] Sample speech tokens from float32 logits (#2744)"
+        },
+        {
+          "sha": "58236e4dc536e3bf0071dff3be5ec03f34e22aee",
+          "title": "[Qwen3-Omni] Sample the talker from fp32 logits (#2734)"
+        },
+        {
+          "sha": "d633b546902d31979dd486906b896158e884f12b",
+          "title": "[Qwen3-Omni] Take the thinker and talker context from the checkpoint (#2735)"
+        },
+        {
+          "sha": "a54dcb151c3cc28865ddb6d3ee697477f44e8a4a",
+          "title": "[CI]: grant CloudRipple CI permissions (#2747)"
+        },
+        {
+          "sha": "0d3c21326c1867f6fac70602c7677355b47adac7",
+          "title": "perf(moss-tts): isolate preprocessing with MPS (#2730)"
+        },
+        {
+          "sha": "870d77446b3fae6e4f4f2a6964f7eae2f75e663a",
+          "title": "[Release] Prepare SGLang-Omni 0.1.8 (#2745)"
+        },
+        {
+          "sha": "43a46fd2e40423595a1d38e7b6ba8d5cbfd144b9",
+          "title": "[Benchmark] record half-duplex realtime endpoints over the legacy protocol (#2692)"
+        },
+        {
+          "sha": "7c3880cf048c8c76a20058edb2eeb9f229338f4f",
+          "title": "[Benchmark] run Full-Duplex-Bench v1.0 and v1.5 from one runbook (#2696)"
+        },
+        {
+          "sha": "d31ea8aaf2a666566ff7434b64d3448d249196cf",
+          "title": "[Preprocessing] Key prompt rows on the device and build Qwen3-TTS prompt constants once (#2659)"
+        },
+        {
+          "sha": "bc20a0ddff5e006a9e9b6198d2ca72cb6aba0f24",
+          "title": "[Pipeline] Route a step's stream messages to a same-process stage in one call (#2660)"
+        },
+        {
+          "sha": "9e417f92e4a01ee00c1c3d18357593b9d6c77d11",
+          "title": "[Docs] Add TTS, ASR and MiniCPM-o offline benchmark runbooks (#2677)"
+        },
+        {
+          "sha": "c102e3219ecfff18c52744ab6383af467959356e",
+          "title": "add audio_end_ms in segment event and update benchmark (#2675)"
+        },
+        {
+          "sha": "aac4b839b49958e95d50b31fcf4a461e36e1e0a9",
+          "title": "[Realtime] Give the transcription pass its own token cap (#2465)"
+        }
+      ],
+      "changedFiles": [
+        {
+          "path": ".github/CI_PERMISSIONS.json",
+          "status": "modified"
+        },
+        {
+          "path": ".github/workflows/release-docker-npu-nightly.yml",
+          "status": "modified"
+        },
+        {
+          "path": ".github/workflows/release-docker-npu.yml",
+          "status": "modified"
+        },
+        {
+          "path": "README.md",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/README.md",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/artifacts.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/client.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/__main__.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/aggregate.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/asr.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/common.py",
+          "status": "renamed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/generate.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/judge.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/selection.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/servers.py",
+          "status": "renamed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb/setup_assets.py",
+          "status": "renamed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb_v15/__main__.py",
+          "status": "removed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb_v15/aggregate.py",
+          "status": "removed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb_v15/asr.py",
+          "status": "removed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb_v15/generate.py",
+          "status": "removed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb_v15/judge.py",
+          "status": "removed"
+        },
+        {
+          "path": "benchmarks/duplex/fdb_v15/selection.py",
+          "status": "removed"
+        },
+        {
+          "path": "benchmarks/duplex/oracle.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/profiles.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_audio.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_capture.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_core.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_custom_judge.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_export.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_source.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/reference_v10.py",
+          "status": "added"
+        },
+        {
+          "path": "benchmarks/duplex/semantic_judge.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/v15_audio.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/duplex/v15_runner.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/eval/benchmark_duplex.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/eval/benchmark_duplex_reference.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/eval/benchmark_duplex_v10.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/eval/benchmark_duplex_v15.py",
+          "status": "modified"
+        },
+        {
+          "path": "benchmarks/realtime_asr/metrics.py",
+          "status": "modified"
+        },
+        {
+          "path": "docs/cookbook/fun_cosyvoice3.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/cookbook/minicpm_o.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/cookbook/moss_tts_local.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/cookbook/personaplex.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/cookbook/qwen3_asr.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/cookbook/qwen3_omni.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/developer_reference/asr_bench.md",
+          "status": "added"
+        },
+        {
+          "path": "docs/developer_reference/communication.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/developer_reference/full_duplex_bench.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/developer_reference/omni_offline_bench.md",
+          "status": "added"
+        },
+        {
+          "path": "docs/developer_reference/tts_bench.md",
+          "status": "added"
+        },
+        {
+          "path": "docs/get_started/installation.md",
+          "status": "modified"
+        },
+        {
+          "path": "docs/index.rst",
+          "status": "modified"
+        },
+        {
+          "path": "examples/launchers/qwen3_omni.py",
+          "status": "modified"
+        },
+        {
+          "path": "pyproject.toml",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/__init__.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/model_runner/model_worker.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/fun_cosyvoice3/model_runner.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/fun_cosyvoice3/sglang_model.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/llada2_uni/components/decoder_model.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/llada2_uni/components/decoder_runtime.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/llada2_uni/components/image_decoder.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/llada2_uni/components/sigvq.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/llada2_uni/components/transport.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/bootstrap.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/components/image_processing.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/components/preprocessor.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/config.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/routing.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/stages.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/talker_model_runner.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/minicpm_o/talker_request.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/moss_tts_local/config.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/moss_tts_local/request_builders.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/moss_tts_local/stages.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/code2wav_stream.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/components/causal_conv.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/components/mimi.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/components/mimi_transformer.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/config.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/mimi_decode_graph.py",
+          "status": "added"
+        },
+        {
+          "path": "sglang_omni/models/personaplex/stages.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_omni/components/preprocessor.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_omni/components/talker.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_omni/config.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_omni/request_builders.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_omni/stages.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_omni/talker_model_runner.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_tts/codec_state_arena.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_tts/request_builders.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/models/qwen3_tts/sglang_model.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/pipeline/local_dispatch.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/pipeline/stage/runtime.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/platforms/interface.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/preprocessing/cache_key.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/scheduling/message.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/scheduling/omni_scheduler.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/scheduling/sglang_backend/server_args_builder.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/serve/openai_api.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/serve/realtime/events.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/serve/realtime/runtime.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/serve/realtime/session.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/serve/realtime/transcription_session.py",
+          "status": "modified"
+        },
+        {
+          "path": "sglang_omni/serve/realtime/types.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/test_model/test_personaplex_components.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/test_model/tts_ci_config.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_duplex_custom_judge.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_duplex_legacy.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_duplex_reference_v10.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_duplex_semantic_judge.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_fdb_isolation.py",
+          "status": "renamed"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_fdb_runbook.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_fdb_server_logs.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_realtime_asr_benchmark.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/benchmarks/test_realtime_asr_invariants.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/fixtures/qwen_fakes.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/fun_cosyvoice3/test_model_runner.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/llada2_uni/test_decoder_runtime.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/llada2_uni/test_image_decoder.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/minicpm_o/test_preprocessor_prompt.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/minicpm_o/test_preprocessor_video.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/minicpm_o/test_talker_model_runner.py",
+          "status": "added"
+        },
+        {
+          "path": "tests/unit_test/model_runner/test_weight_checker.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/moss_tts_local/test_pipeline.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/personaplex/test_code2wav_stream.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/personaplex/test_mimi_streaming.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/personaplex/test_stages.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/pipeline/test_replicas.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/pipeline/test_scheduler.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/pipeline/test_stage_streaming.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/preprocessing/test_cache_key.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_example_launcher.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_pipeline.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_sglang_ar_budget.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_talker.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_talker_codec_coalesce.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_talker_emit_snapshot.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_omni/test_talker_row_ownership.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_tts/test_incremental_codec.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/qwen3_tts/test_pipeline.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/scheduling/test_session.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/serve/test_openai_api.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/serve/test_realtime_duplex_runtime.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/serve/test_realtime_duplex_session.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/serve/test_realtime_history_truncation.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/serve/test_realtime_transcription.py",
+          "status": "modified"
+        },
+        {
+          "path": "tests/unit_test/test_stage_device_contract.py",
+          "status": "modified"
+        }
+      ],
+      "diffPossiblyTruncated": false,
+      "sourceDirectory": "/Users/vincentyangmbp/.agent-reach/references/lingora/sgl-project--sglang-omni/aac4b839b49958e95d50b31fcf4a461e36e1e0a9",
+      "filesVerified": 3027,
+      "sourceBytes": 81024066,
+      "archiveSha256": "2996be3dd06d0ea04db950b67b9d6fe1384fe6e9c0973710e88f823598b38edd",
+      "manifestSha256": "ed41390621a57409739091cb0a4ff0a8226bb7ca62118302c8d501a37c0ff38f",
+      "omittedBlobs": [
+        "CLAUDE.md"
+      ],
+      "skippedLinks": [
+        "CLAUDE.md"
+      ],
+      "submodules": []
+    }
+  ]
+}

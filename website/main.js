@@ -1,0 +1,9 @@
+import './styles.css'
+const $=s=>document.querySelector(s), script=$('#script'), counter=$('#counter'), result=$('#result'), menu=$('#voiceMenu')
+const update=()=>counter.textContent=`${script.value.length} / 1200`; script.addEventListener('input',update); update()
+$('#example').addEventListener('click',()=>{script.value='有时候，我们不是缺少声音，而是还没有找到愿意听的人。把想说的话留下来，声音会替你走得更远。';update();script.focus()})
+const toggle=()=>{menu.hidden=!menu.hidden};$('#voiceChoice').addEventListener('click',toggle);$('#voiceToggle').addEventListener('click',toggle);menu.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{$('#voiceChoice strong').textContent=b.dataset.voice;menu.hidden=true}));document.addEventListener('click',e=>{if(!e.target.closest('.voice-panel'))menu.hidden=true})
+$('#generate').addEventListener('click',()=>{const b=$('#generate');b.disabled=true;b.querySelector('span').textContent='…';result.classList.remove('ready');result.querySelector('span').textContent='正在准备声音……';setTimeout(()=>{b.disabled=false;b.querySelector('span').textContent='▶';result.classList.add('ready');result.querySelector('span').textContent='示例已准备，可以试听'},900)})
+$('#copyCommand').addEventListener('click',async e=>{await navigator.clipboard?.writeText('用 voice.wav 的音色朗读 narration.txt，保存为 narration.wav');e.currentTarget.textContent='已复制';setTimeout(()=>{e.currentTarget.textContent='复制'},1600)})
+const mobile=$('#mobileMenu'), navButton=$('.menu-button');navButton.addEventListener('click',()=>{mobile.hidden=!mobile.hidden;navButton.setAttribute('aria-expanded',String(!mobile.hidden))});mobile.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{mobile.hidden=true;navButton.setAttribute('aria-expanded','false')}))
+const observer=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('is-visible');observer.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll('.reveal').forEach(e=>observer.observe(e))

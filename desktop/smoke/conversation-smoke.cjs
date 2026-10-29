@@ -4,12 +4,22 @@ const { resolve } = require('node:path')
 // Exercise the real React App and layout in Chromium. Only the voice/Gateway
 // and host boundaries are replaced: no microphone, user data or backend agent.
 module.exports = async function conversationSmoke({ BrowserWindow }) {
-  const { createServer } = await import('vite')
+  const { createServer, transformWithEsbuild } = await import('vite')
   const server = await createServer({
     root: resolve(__dirname, '../../web'), configFile: false,
-    esbuild: { jsx: 'automatic' },
+    esbuild: { jsx: 'automatic', jsxDev: false },
+    optimizeDeps: { include: ['react', 'react-dom'] },
     server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
     plugins: [{
+      name: 'conversation-smoke-jsx-runtime',
+      enforce: 'pre',
+      async transform(code, id) {
+        if (!id.endsWith('.jsx')) return null
+        return transformWithEsbuild(code, id, {
+          loader: 'jsx', jsx: 'automatic', jsxDev: false,
+        })
+      },
+    }, {
       name: 'conversation-smoke-boundaries',
       load(id) {
         if (!id.endsWith('/realtime/useRealtimeVoice.js')) return null
@@ -18,6 +28,11 @@ module.exports = async function conversationSmoke({ BrowserWindow }) {
           export const realtimeModelStatus = () => ({
             id: 'test', label: 'Test', modelInputModes: [], transportInputModes: [],
           })
+          export const realtimeProviderSelection = (selected) => ({
+            provider: selected || '', recovered: false, notice: '',
+          })
+          export const realtimeProviderForConnection = (selected, healthValidated) =>
+            healthValidated === true ? selected : ''
           export const shouldClaimReleasedVoice = () => false
           const voice = { state: 'idle', connectionState: 'connected', ownership: {}, publishClientState() {} }
           export default function useRealtimeVoice({ onEvent }) {
@@ -125,7 +140,7 @@ module.exports = async function conversationSmoke({ BrowserWindow }) {
       list.dispatchEvent(new Event('scroll', { bubbles: true }))
       document.querySelector('.desktop-new-session').click()
     })()`)
-    await waitFor('document.querySelector(".messages .empty")')
+    await waitFor('!document.querySelector(".messages .conversation-turn")')
     await recover()
     await waitFor(atBottom)
   } finally {

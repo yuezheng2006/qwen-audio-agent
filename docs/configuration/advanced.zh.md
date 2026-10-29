@@ -70,6 +70,25 @@ qwenaudio doctor --turn <turnId>
 会话文件、总计 64 MiB，跳过超过 8 MiB 的文件，并标记未检查部分；异常退出留下的末尾残片
 会报告为可恢复问题，在该会话下次打开写入时修复，已提交记录损坏不会被静默删除。
 
+## 本地语音模型
+
+Voice Studio 的模型目录提供 21 个 audio.cpp GGUF 变体，覆盖 IndexTTS 2/2.5、
+VoxCPM2、OmniVoice 与 Qwen3-TTS。模型和 audio.cpp v0.7.4 运行时按需下载到
+`QWEN_AUDIO_MODEL_DIR`（默认用户数据目录下的 `models/`），不会进入 npm、DMG、
+NSIS 或 ASAR。
+
+```bash
+qwenaudio models list --json
+qwenaudio models install omnivoice-q8 --yes
+qwenaudio models verify omnivoice-q8
+qwenaudio voice generate omnivoice-q8 --text "你好" --output hello.wav
+```
+
+下载支持断点续传，并严格校验固定 revision、文件大小和 SHA-256。macOS Apple
+Silicon 默认使用 Metal；Windows x64 支持 CPU、Vulkan 和 CUDA 12.4。可用
+`QWEN_AUDIO_AUDIOCPP_BACKEND` 选择后台，或用 `QWEN_AUDIO_AUDIOCPP_BIN`
+指向经过审核的本机运行时。安装、导入、删除和启动运行时只允许从 Gateway 本机执行。
+
 ## 其他运行设置
 
 网络、后台启动、音频模式与工具开关各自集中维护：

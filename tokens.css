@@ -139,7 +139,7 @@
   /* Page chrome — 4/8pt only. Studio drawer / header / content consume these.
    * Viewport bands (not custom properties: @media cannot read var()):
    * ≤700 单列，701–1100 双列，≤1100 生成记录右侧抽屉，≥1101 三列。 */
-  --layout-app-header-height: 64px;
+  --layout-app-header-height: 48px;
   --layout-page-padding-inline: var(--space-4);
   --layout-page-padding-block: var(--space-4);
   --layout-page-padding-block-end: var(--space-6);
@@ -171,21 +171,22 @@
 }
 
 [data-theme="light"] {
-  --color-bg-canvas: var(--color-ref-yuebai);
+  --color-bg-canvas: #f7f8fc;
   --color-bg-surface: #ffffff;
-  --color-bg-raised: #f0f2f1;
+  --color-control-default: #ffffff;
+  --color-bg-raised: #f1f3f9;
   --color-bg-overlay: rgb(18 16 22 / 0.45);
-  --color-border: #d6dbd8;
-  --color-border-strong: #bac2be;
-  --color-text-primary: #1b201e;
-  --color-text-secondary: #515d57;
-  --color-text-tertiary: #637069;
-  --color-accent: #855063;
-  --color-primary: #28342e;
-  --color-primary-ink: #f4f6f4;
-  --color-primary-hover: #3a4b42;
+  --color-border: #e0e3ed;
+  --color-border-strong: #b5bdd0;
+  --color-text-primary: #202337;
+  --color-text-secondary: #505970;
+  --color-text-tertiary: #667087;
+  --color-accent: #7046b5;
+  --color-primary: #7046b5;
+  --color-primary-ink: #ffffff;
+  --color-primary-hover: #5d359e;
   --color-accent-ink: #f7f2fa;
-  --color-accent-muted: rgb(133 80 99 / 0.14);
+  --color-accent-muted: rgb(112 70 181 / 0.08);
   --color-wash-accent: color-mix(in srgb, var(--color-accent) 12%, transparent);
   --color-wash-voice-in: color-mix(in srgb, var(--color-voice-in) 8%, transparent);
   --color-wash-voice-out: color-mix(in srgb, var(--color-voice-out) 8%, transparent);

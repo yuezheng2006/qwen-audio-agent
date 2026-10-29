@@ -52,13 +52,20 @@ faster-whisper service, which returns `{ "text": "..." }`. Enable it with
 `CASCADE_STT_PROVIDER=faster-whisper` and
 `CASCADE_STT_URL=http://127.0.0.1:8000/transcribe`.
 
-The same local-sidecar boundary is available for `firered` and `hojo` ASR.
-Set `FIRERED_ASR_URL` or `HOJO_ASR_URL`; the Gateway sends a PCM16 WAV
-utterance and accepts `{ "text": "..." }`. FireRedTTS2 and the Apple-Silicon
-Breeze-TTS-2 runner are available as `firered` and `breeze` TTS providers.
-They use `FIRERED_TTS_URL` / `BREEZE_TTS_URL` and a provider-neutral
-`POST /v1/tts` contract, keeping Python/MLX model processes outside the
-Gateway and preserving the cross-platform plugin boundary.
+The same local-sidecar boundary is available for `firered`, `hojo`, and `ming`
+(`Ming-3.0-asr-tiny` / `Ming-3.0-audio-flash`) ASR. Set `FIRERED_ASR_URL`,
+`HOJO_ASR_URL`, or `MING_ASR_URL`; the Gateway sends a PCM16 WAV utterance (or
+an OpenAI/SGLang-Omni multipart `/v1/audio/transcriptions` request with a
+single-line hotword `prompt` and `language` hint when the URL ends with
+`/v1/audio/transcriptions`) and accepts `{ "text": "..." }`. FireRedTTS2, the
+Apple-Silicon Breeze-TTS-2 runner, and Ming-3.0-TTS (0.5B / Tiny) are available
+as `firered`, `breeze`, and `ming` TTS providers using `FIRERED_TTS_URL` /
+`BREEZE_TTS_URL` / `MING_TTS_URL` over `POST /v1/tts` or SGLang-Omni
+`POST /v1/audio/speech`. Fish Audio Drama 3 (`fish`) supports both the cloud
+`/v1/tts` API and self-hosted SGLang-Omni `/v1/audio/speech` streaming, up to
+16 speaker tags (`<|speaker:0|>`…`<|speaker:15|>`), and `previous_takes`
+contextual audio editing. This keeps Python/MLX/SGLang-Omni model processes
+outside the Gateway and preserves the cross-platform plugin boundary.
 
 `qwaudio.stt.r2t2` is a true-streaming sidecar, not an utterance POST.
 Enable it with `CASCADE_STT_PROVIDER=r2t2` and a WebSocket URL

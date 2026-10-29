@@ -149,7 +149,7 @@ export function createDefaultMediaRuntime({
 
   const autoSubs = createAutoSubsTranscriptionAdapter()
   const transcription = { transcribeAligned: options => {
-    if (options.provider && !['configured', 'autosubs', 'mlx-whisper', 'faster-whisper', 'firered', 'hojo'].includes(options.provider)) throw new Error('不支持的转录引擎')
+    if (options.provider && !['configured', 'autosubs', 'mlx-whisper', 'faster-whisper', 'firered', 'hojo', 'ming'].includes(options.provider)) throw new Error('不支持的转录引擎')
     return (options.provider === 'autosubs' ? autoSubs : configuredTranscription).transcribeAligned(options)
   } }
 
@@ -173,12 +173,22 @@ export function createDefaultMediaRuntime({
       const profileResult = voiceStudioService?.list(ownerId)
       const profiles = [...(profileResult?.profiles || []), ...(ownerId === 'user_personal' ? voiceStudioService?.list('local')?.profiles || [] : [])]
       const profile = profiles.find(item => item.id === voiceProfileId)
-      const nativeDefault = voiceProfileId === 'system-default' && (!ttsProvider || ttsProvider === 'piper')
+      const nativeDefault = voiceProfileId === 'system-default'
+        && (!ttsProvider || ['piper', 'macos-say'].includes(ttsProvider))
       if (!nativeDefault && !profile) throw new Error('所选声音不存在，请刷新声音库')
       if (profile && !['ready', 'confirmed'].includes(profile.status)) throw new Error('所选音色尚未就绪，请先完成创建或审核')
       if (profile && ttsProvider && ttsProvider !== profile.provider) throw new Error('所选音色与配音引擎不匹配')
-      const voice = nativeDefault ? 'auto' : clean(profile?.remote_voice_id || profile?.remoteVoiceId || profile?.remoteId)
-      if (!voice) throw new Error('所选声音没有可用的远程或本地 voice ID')
+      const locator = profile?.voice_locator || profile?.voiceLocator || {}
+      const local = profile?.provider === 'local-audiocpp'
+      const voice = nativeDefault ? 'auto' : clean(
+        profile?.remote_voice_id
+        || profile?.remoteVoiceId
+        || profile?.remoteId
+        || locator.speaker
+        || locator.sample_ref
+        || locator.sampleRef,
+      )
+      if (!voice && !local) throw new Error('所选声音没有可用的远程或本地 voice ID')
       const chunks = []
       const profileConfig = {
         ...cascade,
@@ -187,6 +197,12 @@ export function createDefaultMediaRuntime({
           provider: nativeDefault ? clean(ttsProvider, 'piper') : clean(ttsProvider, profile?.provider || cascade.tts.provider),
           model: clean(ttsModel, profile?.targetModel || profile?.target_model || cascade.tts.model),
           voice: clean(ttsVoice, voice),
+          ...(locator.speaker ? { speaker: locator.speaker } : {}),
+          ...(locator.sample_ref || locator.sampleRef
+            ? { referenceAudio: locator.sample_ref || locator.sampleRef }
+            : {}),
+          ...(locator.transcript ? { referenceText: locator.transcript } : {}),
+          ...(locator.description ? { instruction: locator.description } : {}),
         },
       }
       const synthesizer = createSynthesizerImpl(profileConfig, {

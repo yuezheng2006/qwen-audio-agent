@@ -8,7 +8,7 @@ export const DEFAULT_QUALITY_TIPS = Object.freeze([
 
 export function previewCapable(provider) {
   const id = String(provider || '').trim()
-  return id === 'dashscope' || id === 'listenhub'
+  return id === 'dashscope' || id === 'listenhub' || id === 'gemini' || id === 'fish' || id === 'minimax'
 }
 
 export function sampleHintsToSnake(hints = {}) {

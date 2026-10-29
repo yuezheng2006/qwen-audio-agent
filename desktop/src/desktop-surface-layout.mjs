@@ -1,7 +1,12 @@
 export const DESKTOP_ORB_WIDTH = 172
 export const DESKTOP_ORB_HEIGHT = 204
-export const DESKTOP_PANEL_WIDTH = 440
-export const DESKTOP_PANEL_HEIGHT = 680
+// The panel hosts the voice studio and its multi-column TTS workbench. Keep
+// the default wide enough for that layout while still clamping to the display
+// work area on smaller screens.
+export const DESKTOP_PANEL_WIDTH = 960
+export const DESKTOP_PANEL_HEIGHT = 760
+export const DESKTOP_PANEL_MIN_WIDTH = 720
+export const DESKTOP_PANEL_MIN_HEIGHT = 560
 export const DESKTOP_TASK_SURFACE_WIDTH = 360
 export const DESKTOP_TASK_CARD_HEIGHT = 54
 export const DESKTOP_TASK_CARD_GAP = 8

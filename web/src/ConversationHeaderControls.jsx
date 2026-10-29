@@ -93,7 +93,7 @@ export default function ConversationHeaderControls({
   useEffect(() => {
     const name = speakerIdentityLabel(voice)
     if (name) onSpeakerIdentity?.(name)
-  }, [voice.label, voice.versionLabel, onSpeakerIdentity])
+  }, [voice, voice.label, voice.versionLabel, onSpeakerIdentity])
   useEffect(() => {
     previewAbort.current?.abort()
     if (cachedUrl.current) URL.revokeObjectURL(cachedUrl.current)

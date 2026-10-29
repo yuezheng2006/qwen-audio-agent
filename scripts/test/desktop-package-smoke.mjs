@@ -98,12 +98,12 @@ try {
       ? `mac${process.arch === 'x64' ? '' : `-${process.arch}`}`
       : `${process.platform === 'win32' ? 'win' : 'linux'}${process.arch === 'x64' ? '' : `-${process.arch}`}-unpacked`
     appDirectory = join(outputDirectory, platformDirectory,
-      ...(process.platform === 'darwin' ? ['Qwen Audio Agent.app'] : []))
+      ...(process.platform === 'darwin' ? ['Lingora.app'] : []))
   }
   const resources = process.platform === 'darwin'
     ? join(appDirectory, 'Contents/Resources') : join(appDirectory, 'resources')
   const executable = process.platform === 'darwin'
-    ? join(appDirectory, 'Contents/MacOS/Qwen Audio Agent')
+    ? join(appDirectory, 'Contents/MacOS/Lingora')
     : join(appDirectory, process.platform === 'win32' ? 'Qwen Audio Agent.exe' : 'qwen-audio-agent')
   const archive = join(resources, 'app.asar')
   const files = new Set(listPackage(archive).map(file => file.replaceAll('\\', '/')))

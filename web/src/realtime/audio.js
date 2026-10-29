@@ -27,6 +27,7 @@ export function decodePcm(base64) {
 
 export const REALTIME_AUDIO_SEND_HIGH_WATER_BYTES = 64 * 1024
 export const REALTIME_AUDIO_SEND_LOW_WATER_BYTES = 16 * 1024
+const textEncoder = new TextEncoder()
 
 function serializedByteLength(value) {
   const serialized = typeof value === 'string' ? value : JSON.stringify(value)

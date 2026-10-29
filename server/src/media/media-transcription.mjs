@@ -33,7 +33,7 @@ export function createAlignedTranscriptionAdapter({
     async transcribeAligned({ audioRef, language = 'auto', provider: requestedProvider, ...options } = {}) {
       const source = clean(audioRef)
       if (!source) throw new TypeError('audioRef is required')
-      const result = await transcribe({ audioRef: source, language, ...options })
+      const result = await transcribe({ audioRef: source, language, ...(requestedProvider ? { provider: requestedProvider } : {}), ...options })
       const segments = (Array.isArray(result) ? result : result?.segments || [])
         .map(normalizeSegment)
       if (!segments.length) throw new Error('transcription returned no timed segments')

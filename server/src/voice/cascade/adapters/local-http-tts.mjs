@@ -1,10 +1,12 @@
 /**
  * Provider-neutral local TTS sidecar adapter.
  *
- * FireRedTTS2 and Breeze-TTS-2 are local Python/MLX runtimes rather than
- * Node libraries. The Gateway talks to a tiny localhost sidecar contract so
- * model installation stays outside the agent process and remains portable.
- * The response may be raw PCM/WAV or JSON with base64 audio.
+ * FireRedTTS2, Breeze-TTS-2, and Ming-3.0-TTS (0.5B / Tiny / Audio-Flash) are
+ * local Python/MLX or SGLang-Omni runtimes rather than Node libraries. The
+ * Gateway talks to a localhost sidecar contract (`/v1/tts` or SGLang-Omni
+ * `/v1/audio/speech`) so model installation stays outside the agent process
+ * and remains portable. The response may be raw PCM/WAV or JSON with base64
+ * audio.
  */
 
 function pcmFromWav(buffer) {
@@ -28,6 +30,17 @@ function decodeJsonAudio(payload) {
   return pcmFromWav(Buffer.from(value, 'base64'))
 }
 
+function resolveSidecarEndpoint(baseUrl, defaultEndpointPath = '/v1/tts') {
+  const trimmed = String(baseUrl || '').replace(/\/+$/, '')
+  if (
+    trimmed.endsWith('/v1/tts')
+    || trimmed.endsWith('/v1/audio/speech')
+  ) {
+    return trimmed
+  }
+  return `${trimmed}${defaultEndpointPath}`
+}
+
 export class LocalHttpTtsSynthesizer {
   constructor(cascadeConfig, {
     onAudio,
@@ -35,16 +48,21 @@ export class LocalHttpTtsSynthesizer {
     provider = 'local-tts',
     baseUrlKey = 'localTtsBaseUrl',
     defaultBaseUrl = 'http://127.0.0.1:8787',
+    defaultEndpointPath = '/v1/tts',
   } = {}) {
     const tts = cascadeConfig?.tts || {}
     this.onAudio = onAudio
     this.fetchImpl = fetchImpl
     this.provider = provider
     this.baseUrl = String(tts[baseUrlKey] || defaultBaseUrl).replace(/\/+$/, '')
-    this.endpoint = `${this.baseUrl}/v1/tts`
+    this.endpoint = resolveSidecarEndpoint(this.baseUrl, defaultEndpointPath)
     this.voice = String(tts.voice || '').trim()
     this.model = String(tts.model || '').trim()
     this.instruction = String(tts.instruction || '').trim()
+    this.refAudio = String(tts.refAudio || tts.referenceAudio || '').trim()
+    this.refText = String(tts.refText || tts.referenceText || '').trim()
+    this.task = String(tts.task || '').trim()
+    this.dialect = String(tts.dialect || '').trim()
     this.sampleRate = Number(tts.sampleRate) || 24000
     this.pending = []
     this.aborted = false
@@ -66,19 +84,26 @@ export class LocalHttpTtsSynthesizer {
     if (this.aborted) return
     const text = this.pending.splice(0).join('')
     if (!text) return
+    const isSglangOmniSpeech = this.endpoint.endsWith('/v1/audio/speech')
+    const payload = {
+      provider: this.provider,
+      model: this.model,
+      voice: this.voice,
+      text,
+      ...(isSglangOmniSpeech ? { input: text, response_format: 'pcm' } : {}),
+      instruction: this.instruction,
+      sample_rate: this.sampleRate,
+      format: 'pcm_s16le',
+      stream: false,
+      ...(this.refAudio ? { ref_audio: this.refAudio } : {}),
+      ...(this.refText ? { ref_text: this.refText } : {}),
+      ...(this.task ? { task: this.task } : {}),
+      ...(this.dialect ? { dialect: this.dialect } : {}),
+    }
     const response = await this.fetchImpl(this.endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        provider: this.provider,
-        model: this.model,
-        voice: this.voice,
-        text,
-        instruction: this.instruction,
-        sample_rate: this.sampleRate,
-        format: 'pcm_s16le',
-        stream: false,
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     })
     if (!response.ok) {

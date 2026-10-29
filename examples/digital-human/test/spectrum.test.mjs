@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   fft, barEnergies, drawSpectrumI420, createSpectrumRenderer,
-  DEFAULT_FFT_SIZE, DEFAULT_BARS,
+  DEFAULT_FFT_SIZE, DEFAULT_BARS, MOCK_FRAME_SAMPLES, createPcmFrameQueue, floatSamplesToPcm16,
 } from '../providers/mock/spectrum.mjs'
 
 const SAMPLE_RATE = 24000
@@ -90,6 +90,35 @@ test('drawSpectrumI420 paints bars above background and respects zero levels', (
 
 test('drawSpectrumI420 rejects odd dimensions', () => {
   assert.throws(() => drawSpectrumI420({ width: 63, height: 64, levels: new Float32Array(4) }), TypeError)
+})
+
+test('createSpectrumRenderer reset clears a lit frame', () => {
+  const renderer = createSpectrumRenderer({ width: 256, height: 256, sampleRate: SAMPLE_RATE })
+  renderer.push(toneInt16(440))
+  assert.ok(maxLuma(renderer.frame()) > 120)
+  renderer.reset()
+  assert.equal(maxLuma(renderer.frame()), 16)
+})
+
+test('mock frame is 40 ms at 24 kHz', () => {
+  assert.equal(MOCK_FRAME_SAMPLES, 960)
+})
+
+test('pcm frame queue holds a short chunk and resets on interrupt', () => {
+  const queue = createPcmFrameQueue({ frameSamples: 4 })
+  queue.push(floatSamplesToPcm16(new Float32Array([1, -1])))
+  assert.equal(queue.takeFrame(), null)
+  assert.equal(queue.queued, 2)
+  queue.push(new Int16Array([0, 1000]))
+  const frame = queue.takeFrame()
+  assert.equal(frame.length, 4)
+  assert.equal(frame[0], 32767)
+  assert.equal(frame[1], -32768)
+  assert.equal(queue.queued, 0)
+  queue.push(new Int16Array([1, 2, 3]))
+  queue.reset()
+  assert.equal(queue.queued, 0)
+  assert.equal(queue.takeFrame(), null)
 })
 
 test('createSpectrumRenderer reacts to loud PCM and stays dark on silence', () => {

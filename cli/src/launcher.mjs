@@ -61,6 +61,8 @@ import {
   showConfig,
   updateRealtimeModelConfig,
 } from './config-command.mjs'
+import { runModelsCommand } from './models-command.mjs'
+import { runVoiceCommand } from './voice-command.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const gatewayPath = resolve(root, 'server/src/index.mjs')
@@ -230,6 +232,7 @@ export async function main(argv, {
   env = process.env,
   stdin = process.stdin,
   stdout = process.stdout,
+  stderr = process.stderr,
   signalSource = process,
   prepareEnvironment = ({ readOnly = false } = {}) => loadRuntimeEnvironment({
     root,
@@ -331,6 +334,12 @@ export async function main(argv, {
   if (options.help) {
     stdout.write(`${helpText()}\n`)
     return 0
+  }
+  if (options.command === 'models') {
+    return runModelsCommand(options, { stdout, stderr })
+  }
+  if (options.command === 'voice') {
+    return runVoiceCommand(options, { stdout, stderr })
   }
   if (options.command === 'doctor') {
     const report = await diagnose({ options, environment, env })

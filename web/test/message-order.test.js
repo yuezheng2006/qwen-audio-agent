@@ -10,7 +10,24 @@ import {
   normalizeTranscript,
   upsertAssistantTranscript,
   upsertUserTranscript,
+  attachTurnPlan,
 } from '../src/message-order.js'
+
+test('a turn plan stays on the assistant message when the transcript arrives later', () => {
+  const plan = {
+    intents: [{ id: 'w', name: 'weather.lookup', summary: '查北京天气', status: 'ready' }],
+    commands: [{ id: 'c', intentId: 'w', tool: 'weather' }],
+  }
+  const withPlan = attachTurnPlan([], { id: 'voice:r1', turnId: 'voice-1-a', plan })
+  const withText = upsertAssistantTranscript(withPlan, {
+    id: 'voice:r1',
+    content: '北京今天晴。',
+    turnId: 'voice-1-a',
+    final: true,
+  })
+  assert.equal(withText[0].content, '北京今天晴。')
+  assert.equal(withText[0].plan.commands[0].tool, 'weather')
+})
 
 test('hydrates only the recent forty persisted messages and keeps live duplicates', () => {
   const history = Array.from({ length: 44 }, (_, index) => ({

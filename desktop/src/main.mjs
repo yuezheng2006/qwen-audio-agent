@@ -40,10 +40,10 @@ import {
 } from './i18n.mjs'
 import {
   readGatewayHealth,
-} from '../../shared/gateway-client.mjs'
+} from '../../shared/gateway/http-client.mjs'
 import {
   findRunningGateway,
-} from '../../shared/gateway-instance-lock.mjs'
+} from '../../shared/gateway/lease.mjs'
 import {
   desktopGatewayCompatibility,
   desktopGatewayEnvironment,
@@ -53,7 +53,7 @@ import {
 import { remoteRealtimeModelOutcome } from './realtime-status.mjs'
 import {
   detectBackendSetups,
-} from './backend-detection.mjs'
+} from './backend/detection.mjs'
 import {
   backendDefinition,
 } from '../../shared/backend-catalog.mjs'
@@ -64,6 +64,8 @@ import {
   desktopOrbAnchorFromPanel,
   desktopOrbBounds,
   desktopSurfaceLayout,
+  DESKTOP_PANEL_MIN_HEIGHT,
+  DESKTOP_PANEL_MIN_WIDTH,
 } from './desktop-surface-layout.mjs'
 import { createOrbPlacement } from './orb-placement.mjs'
 import { bindOrbShell, configureOrbWindow } from './orb-shell.mjs'
@@ -71,11 +73,11 @@ import { createSettingsStore } from './settings-store.mjs'
 import { desktopClientPaths } from './client-paths.mjs'
 import {
   withBackendLifecycle,
-} from '../../shared/backend-install.mjs'
+} from '../../shared/backend/install.mjs'
 import {
   createBackendInstaller,
-} from './backend-installer.mjs'
-import { openBackendConfiguration } from './backend-configuration.mjs'
+} from './backend/installer.mjs'
+import { openBackendConfiguration } from './backend/configuration.mjs'
 import {
   parseSettings,
   realtimeSettingsConfigured,
@@ -91,7 +93,6 @@ import {
   importSkin,
   listSkins,
   removeSkin,
-  skinsDirectory,
 } from './skin-store.mjs'
 import {
   BUILTIN_ORB_SKINS,
@@ -122,9 +123,12 @@ expandProcessPath()
 // 默认走 Electron 应用数据目录；QWAUDIO_CONFIG_DIR 仍优先（高级用户 /
 // Profile 场景）。资产层（配置、身份、记忆、清单、workspace）则共享 CLI
 // 的用户数据目录（QWAUDIO_DATA_DIR），两种形态是同一个助手。
-// 统一应用名，让开发模式与打包版共用同一个 userData 目录（打包版
-// 的 productName 与单实例锁都基于它；开发模式默认会落到包名目录）。
-app.setName('Qwen Audio Agent')
+// 统一应用名。Electron 会根据 app name 自动切换 userData 目录；保留改名
+// 前的目录，避免品牌升级后丢失已有的后端、Provider 与模型设置。
+const legacyUserDataDirectory = app.getPath('userData')
+app.setName('Lingora')
+app.setPath('userData', legacyUserDataDirectory)
+const clientPaths = desktopClientPaths(app.getPath('userData'))
 const legacyConfigDirectory = userConfigDirectory(process.env)
 process.env.QWAUDIO_CONFIG_DIR = resolveDesktopConfigDirectory({
   env: process.env,
@@ -157,17 +161,18 @@ const expectedConfigPath = resolve(
 const configExistedAtLaunch = existsSync(expectedConfigPath)
 const runtimeEnvironment = loadRuntimeEnvironment({
   root: runtimeRoot,
+  defaultStateDirectory: 'state/desktop',
   prepareBackendRuntime: false,
   generateSecret: false,
 })
 const logger = createLogger({
   component: 'desktop',
   fileName: 'desktop.log',
+  directory: clientPaths.logDirectory,
 })
-const skinsRoot = skinsDirectory(runtimeEnvironment.configDirectory)
+const skinsRoot = clientPaths.skinsDirectory
 // 设置表单读写共享资产层的 config.env（与 CLI 同一份）；悬浮球摆位等
 // 窗口状态是桌面专属，经 ui-state.json 留在桌面版自己的数据目录。
-const clientPaths = desktopClientPaths(app.getPath('userData'))
 const desktopSettingsStore = createSettingsStore({
   configDir: runtimeEnvironment.configDirectory,
   clientDir: clientPaths.directory,
@@ -234,7 +239,10 @@ let rendererServer = null
 let desktopTaskCount = 0
 let desktopTaskPlacement = 'below'
 let desktopOrbOffsetX = 0
-let desktopSurfaceMode = 'orb'
+// The packaged app keeps the ambient orb experience. Local Electron runs are
+// a walkthrough surface, so open the full panel where it is immediately
+// visible instead of leaving a transparent orb at a remembered screen edge.
+let desktopSurfaceMode = app.isPackaged ? 'orb' : 'panel'
 let reconnectTimer = null
 let embeddedGateway = null
 let borrowedGatewayOrigin = ''
@@ -250,7 +258,12 @@ const desktopPresence = new DesktopPresence({
 })
 
 const desktopWakeWord = new DesktopWakeWordRuntime({
-  modelRoot: resolve(runtimeEnvironment.configDirectory, 'models/wake-word'),
+  modelRoot: clientPaths.wakeWordModelDirectory,
+  phrases: initialSettings.wakeWordPhrases,
+  threshold: initialSettings.wakeWordThreshold,
+  keywordThresholds: initialSettings.wakeWordKeywordThresholds,
+  maxActivePaths: initialSettings.wakeWordMaxActivePaths,
+  dualStream: initialSettings.wakeWordDualStream,
   onDetected: () => desktopPresence.wake('wake-word'),
   onError: error => logger.warn('wake_word.failed', { error }),
 })
@@ -305,6 +318,7 @@ function configuredGatewayEnvironment() {
     },
     runtimeRoot,
     sourceRoot,
+    installedOnly: app.isPackaged,
   })
 }
 
@@ -578,7 +592,7 @@ function createTray() {
     }
     if (process.platform === 'darwin') icon.setTemplateImage(true)
     tray = new Tray(icon)
-    tray.setToolTip('Qwen Audio Agent')
+    tray.setToolTip('聆界 · Lingora')
   }
   tray.setContextMenu(Menu.buildFromTemplate([
     {
@@ -591,7 +605,7 @@ function createTray() {
     },
     { type: 'separator' },
     {
-      label: desktopText('退出 Qwen Audio Agent'),
+      label: desktopText('退出聆界 · Lingora'),
       click: () => app.quit(),
     },
   ]))
@@ -648,7 +662,15 @@ function createWindow() {
     event.preventDefault()
     if (isSafeExternalUrl(url)) void shell.openExternal(url)
   })
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    window.show()
+    if (!app.isPackaged && desktopSurfaceMode === 'panel') {
+      // createWindow starts with the orb shell so the renderer can boot. The
+      // panel transition then applies the full-size bounds and taskbar state.
+      desktopSurfaceMode = 'orb'
+      setDesktopSurfaceMode('panel')
+    }
+  })
   window.on('blur', () => {
     orbShell.cancelDrag()
   })
@@ -711,6 +733,15 @@ function createSettingsWindow() {
 }
 
 function showSettings() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    setDesktopSurfaceMode('panel')
+    desktopPresence.wake('settings')
+    mainWindow.webContents.send('qwen-audio-agent:open-workspace', {
+      id: 'settings',
+    })
+    mainWindow.focus()
+    return
+  }
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     if (settingsWindow.isMinimized()) settingsWindow.restore()
     settingsWindow.show()
@@ -771,6 +802,9 @@ function setDesktopSurfaceMode(requestedMode) {
     const workArea = screen.getDisplayMatching(orbBounds).workArea
     desktopSurfaceMode = 'panel'
     orbShell.cancelDrag()
+    mainWindow.setResizable(true)
+    mainWindow.setMinimumSize(DESKTOP_PANEL_MIN_WIDTH, DESKTOP_PANEL_MIN_HEIGHT)
+    mainWindow.setMaximumSize(workArea.width, workArea.height)
     mainWindow.setAlwaysOnTop(false)
     mainWindow.setVisibleOnAllWorkspaces(false)
     mainWindow.setSkipTaskbar(false)
@@ -787,6 +821,9 @@ function setDesktopSurfaceMode(requestedMode) {
   const workArea = screen.getDisplayMatching(bounds).workArea
   const orbAnchor = desktopOrbAnchorFromPanel({ bounds, workArea })
   desktopSurfaceMode = 'orb'
+  mainWindow.setResizable(false)
+  mainWindow.setMinimumSize(DESKTOP_ORB_WIDTH, DESKTOP_ORB_HEIGHT)
+  mainWindow.setMaximumSize(workArea.width, workArea.height)
   mainWindow.setSkipTaskbar(true)
   mainWindow.setHasShadow(false)
   configureOrbWindow(mainWindow)
@@ -882,6 +919,11 @@ ipcMain.on('qwen-audio-agent:open-external', async (event, value) => {
     message: desktopText('即将在浏览器中打开：{url}', { url: target.href }),
   })
   if (response === 0) void shell.openExternal(target.href)
+})
+
+ipcMain.handle('qwen-audio-agent:wake-word-status', event => {
+  if (!settingsWindow || event.sender !== settingsWindow.webContents) throw new Error('unauthorized settings access')
+  return desktopWakeWord.snapshot()
 })
 
 ipcMain.handle('qwen-audio-agent:settings-load', async event => {
@@ -1034,7 +1076,10 @@ function backendDetectionEnvironment() {
 // 不再执行任何阻塞命令），并为每个后台附加一键安装能力——渲染层无法
 // 访问 Node 环境，安装规格只能由主进程查询后随报告一起下发。
 function runBackendDetection() {
-  return detectBackendSetups({ env: backendDetectionEnvironment() })
+  return detectBackendSetups({
+    env: backendDetectionEnvironment(),
+    cacheFile: clientPaths.pathCacheFile,
+  })
     .then(result => {
       if (result.path) {
         // 合并 Worker 检测到的 PATH 到进程环境，只添加新目录，
@@ -1239,6 +1284,11 @@ ipcMain.handle('qwen-audio-agent:settings-save', async (event, settings) => {
   const wakeShortcutChanged = previous.wakeShortcut !== normalized.wakeShortcut
   const wakeWordChanged = (
     previous.wakeWordEnabled !== normalized.wakeWordEnabled
+    || previous.wakeWordPhrases !== normalized.wakeWordPhrases
+    || previous.wakeWordThreshold !== normalized.wakeWordThreshold
+    || previous.wakeWordKeywordThresholds !== normalized.wakeWordKeywordThresholds
+    || previous.wakeWordMaxActivePaths !== normalized.wakeWordMaxActivePaths
+    || previous.wakeWordDualStream !== normalized.wakeWordDualStream
   )
   const languageChanged = previous.language !== normalized.language
   const gatewayRuntimeChanged = (
@@ -1256,6 +1306,7 @@ ipcMain.handle('qwen-audio-agent:settings-save', async (event, settings) => {
         configured: parseEnv(content),
         runtimeRoot,
         sourceRoot,
+        installedOnly: app.isPackaged,
       })
       const compatibility = desktopGatewayCompatibility(
         borrowedHealth,
@@ -1287,6 +1338,8 @@ ipcMain.handle('qwen-audio-agent:settings-save', async (event, settings) => {
   chmodSync(runtimeEnvironment.configPath, 0o600)
   desktopLanguage = normalized.language
   desktopWakeWordEnabled = normalized.wakeWordEnabled
+  desktopWakeWord.configure({ phrases: normalized.wakeWordPhrases, threshold: normalized.wakeWordThreshold,
+    keywordThresholds: normalized.wakeWordKeywordThresholds, maxActivePaths: normalized.wakeWordMaxActivePaths, dualStream: normalized.wakeWordDualStream })
   desktopWakeWord.setEnabled(desktopWakeWordEnabled)
   createTray()
   if (settingsWindow && !settingsWindow.isDestroyed()) {
@@ -1467,7 +1520,7 @@ if (!app.requestSingleInstanceLock()) {
   }).catch(error => {
     const message = error?.stack || error?.message || String(error)
     logger.fatal('desktop.start_failed', { error, message })
-    dialog.showErrorBox('Qwen Audio Agent 无法启动', message)
+    dialog.showErrorBox('聆界 · Lingora 无法启动', message)
     app.quit()
   })
 

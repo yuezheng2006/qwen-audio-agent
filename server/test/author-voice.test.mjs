@@ -147,3 +147,22 @@ test('explicit profileId wins over author', () => {
   assert.equal(result.match_type, 'profile_id')
   assert.equal(result.profile.id, 'luo')
 })
+
+test('local clone without a remote ID resolves explicitly and by label', () => {
+  for (const field of ['voiceLocator', 'voice_locator']) {
+    const profile = { id: 'local-child', label: 'Eason · 原声 v1', status: 'ready', provider: 'local-audiocpp', targetModel: 'qwen3-tts-base-0.6b-q8', [field]: { type: 'reference-sample', sample_ref: '/private/reference.wav', transcript: '参考文本' } }
+    const selected = resolveAuthorVoice({ profiles: [profile], profileId: profile.id, fallbackVoice: 'cloud-default' })
+    assert.equal(selected.profile, profile)
+    assert.equal(selected.fallback, false)
+    assert.equal(resolveAuthorVoice({ profiles: [profile], author: 'Eason' }).profile, profile)
+  }
+})
+
+test('explicit missing or unusable profile never silently falls back to cloud', () => {
+  const local = { id: 'local', provider: 'local-audiocpp', status: 'ready', targetModel: 'base', voiceLocator: { type: 'reference-sample', sampleRef: '/reference.wav' } }
+  for (const profile of [null, { ...local, status: 'failed' }, { ...local, status: 'draft' }, { ...local, targetModel: '' }, { ...local, voiceLocator: { type: 'reference-sample' } }, { id: 'local', provider: 'dashscope', remoteId: 'remote', status: 'cloning' }]) {
+    const result = resolveAuthorVoice({ profiles: profile ? [profile] : [], profileId: 'local', fallbackVoice: 'cloud-default' })
+    assert.equal(result.profile, null)
+    assert.equal(result.fallback, false)
+  }
+})

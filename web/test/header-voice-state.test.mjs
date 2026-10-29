@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { providerOptions, currentVoiceSummary, conversationVoiceChoices, speakerIdentityLabel, voiceChoiceSelected, voiceSwitchPrompt, mergeVoiceProfilePayload } from '../src/header-voice-state.js'
+import { providerOptions, currentVoiceSummary, conversationVoiceChoices, speakerIdentityLabel, voiceChoiceSelected } from '../src/header-voice-state.js'
 
 test('header provider choices deduplicate without replacing the follow-server preference', () => {
   const providers = [{ key: 'cascade', label: 'Cascade' }, { key: 'dashscope' }, { key: 'cascade' }]

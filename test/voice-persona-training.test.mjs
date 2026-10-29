@@ -27,6 +27,7 @@ test('enrichment fills empty training fields and keeps explicit values', () => {
   })
   assert.equal(filled.personaId, 'luoyonghao')
   assert.deepEqual(filled.styleTags, ['直接', '产品', '自嘲'])
+  assert.deepEqual(filled.memoryScopes, ['user', 'memory', 'conversation'])
   const kept = enrichVoiceProfileTraining({
     label: '罗永浩·大连·降噪',
     personaId: 'custom',

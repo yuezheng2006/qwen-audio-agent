@@ -75,6 +75,17 @@ export function significantCharCount(text) {
   return [...normalized].length
 }
 
+// Exact control phrases only: "don't stop" and "等一下要去哪里" are content.
+// This offline policy is not an acoustic or semantic turn-detection model.
+export function isWaitCommand(text) {
+  return /^(停|停下|暂停|别说了|不要说了|等一下|稍等|先别说|stop|please stop|stop talking|wait|hold on)$/u.test(normalizePartial(text))
+}
+
+export function isCancelCommand(text) {
+  const compact = normalizePartial(text).replace(/\s+/g, '')
+  return /^(取消|不用了|算了|别做了|不要了|停掉)$/u.test(compact)
+}
+
 export function isBackchannel(text) {
   const normalized = normalizePartial(text)
   if (!normalized) return false
@@ -108,6 +119,7 @@ export function shouldSuppressInterrupt(text, {
   holdActive = false,
   minInterruptChars = MIN_INTERRUPT_CHARS,
 } = {}) {
+  if (isWaitCommand(text) && !looksLikeEcho(text, spokenSoFar)) return false
   if (holdActive) return true
   if (!text || isBackchannel(text)) return true
   if (looksLikeEcho(text, spokenSoFar)) return true
@@ -193,7 +205,22 @@ export function createBargeInController({
 
   function notePartial(text) {
     latestPartial = String(text || '')
-    if (!soft || confirmed || pending) return { armed: soft, pending, confirmed }
+    if (!soft || confirmed) return { armed: soft, pending, confirmed }
+    // Require at least two characters in interim ASR; a final single-character
+    // stop command is still accepted below. Echo protection remains active.
+    if ((isWaitCommand(latestPartial) || isCancelCommand(latestPartial))
+      && significantCharCount(latestPartial) >= 2
+      && !looksLikeEcho(latestPartial, getSpokenSoFar())) {
+      clearTimer()
+      confirmed = true
+      pending = false
+      onConfirm({
+        reason: isCancelCommand(latestPartial) ? 'explicit_cancel' : 'explicit_wait',
+        partial: latestPartial,
+      })
+      return { armed: soft, pending, confirmed }
+    }
+    if (pending) return { armed: soft, pending, confirmed }
     if (shouldSuppressInterrupt(latestPartial, {
       spokenSoFar: getSpokenSoFar(),
       holdActive: isHoldActive(),
@@ -226,6 +253,20 @@ export function createBargeInController({
 
   function decideOnSpeechEnd(finalText) {
     const text = String(finalText || latestPartial || '').trim()
+    if (isCancelCommand(text) && (!soft || confirmed || !looksLikeEcho(text, getSpokenSoFar()))) {
+      clearTimer()
+      if (soft && !confirmed) onConfirm({ reason: 'explicit_cancel', partial: text })
+      if (soft) confirmed = true
+      pending = false
+      return { action: 'cancel', text }
+    }
+    if (isWaitCommand(text) && (!soft || confirmed || !looksLikeEcho(text, getSpokenSoFar()))) {
+      clearTimer()
+      if (soft && !confirmed) onConfirm({ reason: 'explicit_wait', partial: text })
+      if (soft) confirmed = true
+      pending = false
+      return { action: 'wait', text }
+    }
     if (!soft || confirmed) {
       return { action: confirmed ? 'already_confirmed' : 'normal', text }
     }

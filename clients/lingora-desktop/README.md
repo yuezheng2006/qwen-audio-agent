@@ -41,6 +41,12 @@ cargo tauri build --debug --bundles app
 
 The bundle is written to `src-tauri/target/debug/bundle/macos/Lingora.app`.
 
+从仓库根目录执行 `npm run package:lingora-mac` 可生成优化后的 macOS `.app` 和 `.dmg`。
+该命令会依次更新圆角图标、打包独立运行时、构建前端及客户端，产物位于
+`src-tauri/target/release/bundle/`。未指定 `APPLE_SIGNING_IDENTITY` 时使用本地 ad-hoc 签名，
+避免仅保留链接器签名而未封存应用资源；这不代表已完成 Developer ID 签名或 Apple 公证。
+对外发行前须单独完成发行签名与公证流程。
+
 For a local checkout, the host expects the repository Node runtime and its
 installed dependencies. `LINGORA_RUNTIME_ROOT` can point to another Gateway
 checkout, and `LINGORA_NODE_BINARY` can select a specific Node executable.
@@ -64,3 +70,9 @@ step also relocates and ad-hoc signs Node's non-system dylib dependencies under
 `npm run package:lingora-icons`，生成 macOS ICNS、Windows ICO 和各尺寸 PNG，
 避免只更新网页或 PNG 后仍将默认系统图标打进安装包。交付时还需检查安装包
 `Info.plist` 指向的 ICNS 与源目录生成文件一致，并核验 Finder 的实际显示。
+
+### macOS 圆角图标
+
+`src-tauri/icons/icon.png` 使用带透明外缘的圆角图案；原方角素材保存在 `icons/archive/icon-square-source.png`。
+执行 `npm run package:lingora-icons` 后，生成的 ICNS 和各尺寸 PNG 保留透明四角。
+Tauri 与 Electron 的 macOS 打包共用该 ICNS；图标轮廓来自实际资源，不依赖网页 CSS。

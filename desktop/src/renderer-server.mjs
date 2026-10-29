@@ -281,7 +281,15 @@ export async function startDesktopRendererServer({
   const server = createServer((request, response) => {
     const url = new URL(request.url || '/', 'http://127.0.0.1')
     if (!url.pathname.startsWith(prefix)) {
-      sendError(response, 404, 'not found')
+      // Vite emits root-relative asset URLs (/assets/..., /startup.js), while
+      // the desktop page itself is served below a per-instance token prefix.
+      // Keep API and websocket routes token-scoped, but serve static assets at
+      // their root-relative URLs so the unmodified production bundle can boot.
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        sendError(response, 404, 'not found')
+        return
+      }
+      void serveStatic(response, request, webRoot, url.pathname.replace(/^\/+/, ''))
       return
     }
     const pathname = url.pathname.slice(prefix.length)

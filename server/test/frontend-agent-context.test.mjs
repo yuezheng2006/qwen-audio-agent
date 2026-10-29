@@ -7,6 +7,7 @@ import {
   loadFrontendPrompt,
   loadAssistantProfile,
   normalizeClientContext,
+  resolvePersonaSkill,
   selectMemoriesForPrompt,
 } from '../src/conversation/frontend-agent-context.mjs'
 import { buildMemoryContext } from '../src/memory/context.mjs'
@@ -27,6 +28,23 @@ test('frontend prompt keeps news, memory, and knowledge boundaries explicit', ()
   assert.match(prompt, /新闻、价格、版本和当天动态默认只用于本轮回答/)
   assert.match(prompt, /明确说“记住、以后按这个、保存到资料库”时/)
   assert.match(prompt, /不能用旧记忆\s*覆盖新搜索结果/)
+})
+
+test('selected voice persona loads its matching reasoning skill', () => {
+  const skill = resolvePersonaSkill({
+    personaId: 'leijun',
+    voiceId: 'voice-leijun',
+    voiceLabel: '雷军',
+  })
+  assert.match(skill, /风口论/)
+  assert.equal(resolvePersonaSkill({ personaId: 'generic', voiceId: 'custom' }), '')
+  const instructions = buildFrontendInstructions({
+    personaId: 'leijun',
+    voiceId: 'voice-leijun',
+    voiceLabel: '雷军',
+  })
+  assert.match(instructions, /<persona_skill authority="persona_method_only">[\s\S]*风口论/u)
+  assert.match(instructions, /persona_skill[\s\S]*工具、路由、权限、安全、记忆、任务/u)
 })
 
 test('uses a valid client timezone and returns an exact local clock snapshot', () => {
@@ -110,6 +128,32 @@ test('keeps client capabilities out of the runtime prose context', () => {
   assert.doesNotMatch(desktop, /enter_sleep|does not cancel background work/)
 })
 
+test('injects foundational voice capability truth without promoting configured to verified', () => {
+  const context = buildFrontendContext({
+    speechCapabilities: [{
+      id: 'speech.asr',
+      label: '语音转文字',
+      terms: ['STT', 'ASR'],
+      state: 'configured',
+      provider: 'dashscope',
+      lifecycle: {
+        supported: true,
+        integrated: true,
+        configured: true,
+        verified: false,
+      },
+      limitation: '尚未发送真实音频验证。',
+    }],
+  })
+
+  assert.match(context, /<voice_capabilities authority="runtime_status">/)
+  assert.match(context, /"id":"speech\.asr"/)
+  assert.match(context, /"terms":\["STT","ASR"\]/)
+  assert.match(context, /"configured":true/)
+  assert.match(context, /"verified":false/)
+  assert.match(context, /不能把 configured 说成 verified/)
+})
+
 for (const lineEnding of ['\n', '\r\n']) {
   test(`loads one canonical frontend policy separately from runtime context (${JSON.stringify(lineEnding)})`, () => {
     const prompt = loadFrontendPrompt().replace(/\r?\n/g, lineEnding)
@@ -149,6 +193,7 @@ for (const lineEnding of ['\n', '\r\n']) {
     assert.match(permission, /真实的待确认请求，才进入权限确认流程/)
     assert.match(permission, /respond_permission/)
     assert.match(withMemory, /用户询问个人长期事实或交互偏好[\s\S]*不足以回答时/)
+    assert.match(withMemory, /模糊指代跨会话信息[\s\S]*语义查询/)
     assert.doesNotMatch(prompt, /询问你记得什么[\s\S]*必须调用 `memory`/)
     assert.ok(contextPolicy)
     assert.match(contextPolicy, /client_working_directory[^。]*该字段不存在时不要猜测/)

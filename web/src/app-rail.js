@@ -12,6 +12,7 @@ export const APP_RAIL_VERTICALS = [
   { id: 'transcribe', label: '转录', view: 'transcribe' },
   { id: 'translate', label: '翻译', view: 'translate' },
   { id: 'singing', label: '歌曲', view: 'singing' },
+  { id: 'catalogue', label: '模型与配置', view: 'catalogue' },
 ]
 
 export const APP_RAIL_FOOTER = [

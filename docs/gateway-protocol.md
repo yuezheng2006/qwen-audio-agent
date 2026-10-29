@@ -531,6 +531,22 @@ When a Client explicitly negotiates capabilities without `playback.receipts`, Ga
 
 The notification restriction applies to audio Clients; explicitly text-only Clients retain their existing text-delivery confirmation. This fallback applies only to explicit capability negotiation. Legacy Clients retain their existing behavior; no new public field or event is introduced. Use a Gateway revision containing this fallback, since older implementations may still wait for receipts before advancing transcripts or scheduling.
 
+Playback receipts accept optional `playedMs`: the cumulative duration actually
+rendered for `responseId`, excluding buffering gaps and future queued audio.
+Capture it at cancellation before clearing playback. WebRTC clients use
+`played_ms` on `qwaudio.playback.*`. Omit it when the transport cannot measure
+playback reliably; elapsed wall-clock time is not a substitute.
+
+Cascade uses these receipts to revise conversation history, including when
+synthesis finished before playback was interrupted. Text/audio alignment is
+optional: only provider-confirmed boundaries identify a heard text prefix.
+Without alignment, partial playback is recorded as uncertain; text is never
+estimated from a duration ratio. Original generated text is retained separately
+as `generatedContent` for inspection, while `content` is the corrected context.
+Legacy completion receipts still confirm a fully generated response; legacy
+cancellation receipts do not identify heard words. Other realtime providers
+retain their own history behavior unless they implement this capability.
+
 ### 5.7 Local mute and external capture ownership
 
 Local mute stops microphone input at the Client and does not disconnect, cancel Tasks, or suppress output. It does not need a Gateway event.

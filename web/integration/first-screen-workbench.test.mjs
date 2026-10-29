@@ -48,7 +48,8 @@ test('workbench columns follow live viewport width without reload',{timeout:9000
  await page.goto(url)
  await openStudioView(page,'合成')
  await page.waitForFunction(()=>document.querySelectorAll('.studio-voice-option').length===4)
- const readLayout=()=>page.evaluate(()=>{
+ const readLayout=()=>page.evaluate(async()=>{
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   const workbench=document.querySelector('.studio-workbench')
   const editor=document.querySelector('.studio-editor-panel')
   const columns=getComputedStyle(workbench).gridTemplateColumns.split(' ').filter(Boolean)

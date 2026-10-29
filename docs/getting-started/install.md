@@ -122,3 +122,8 @@ for overrides and storage details.
 2. Enter it in Desktop settings or as `QWEN_AUDIO_REALTIME_API_KEY` in `config.env`.
 
 See the [official free-quota guide](https://help.aliyun.com/zh/model-studio/new-free-quota) for eligibility and conditions. Check available quota and billing settings before use. Do not expose keys or commit configuration files.
+
+For a self-hosted browser deployment, set `QWEN_AUDIO_AGENT_ALLOWED_ORIGINS` to the
+HTTPS origin you expose. The Gateway configuration directory is available as
+`QWAUDIO_CONFIG_DIR`; `QWEN_AUDIO_AGENT_AUTH_SECRET` is an internal runtime
+secret and is not a replacement for the reverse-proxy login.

@@ -1,4 +1,5 @@
 import { MarkdownContextStore } from './providers/markdown/context-store.mjs'
+import { EvermindMemoryProvider } from './providers/evermind/provider.mjs'
 import { MarkdownMemoryProvider } from './providers/markdown/provider.mjs'
 import {
   VoiceMemProvider,
@@ -41,7 +42,18 @@ export function createConfiguredMemoryProvider({
       env,
     })
   }
-  if (selected === 'markdown') {
+  if (selected === 'evermind') {
+    const mode = String(config.evermind?.mode || env.EVERMIND_MODE || 'oss').toLowerCase()
+    if (mode !== 'oss') {
+      throw new Error('Evermind 记忆目前只接本机 EverOS（EVERMIND_MODE=oss）')
+    }
+    return new EvermindMemoryProvider({
+      documents: createMarkdownProvider({ config, logger }),
+      baseUrl: config.evermind?.baseUrl || env.EVERMIND_BASE_URL || 'http://127.0.0.1:8088',
+      userIdPrefix: config.evermind?.userIdPrefix || env.EVERMIND_USER_PREFIX || 'qwa',
+    })
+  }
+  if (selected === 'markdown' || selected === 'local') {
     return createMarkdownProvider({ config, logger })
   }
   throw new Error(`不支持的记忆 Provider：${selected}`)

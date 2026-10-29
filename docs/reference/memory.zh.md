@@ -47,7 +47,23 @@ QWEN_AUDIO_SESSION_DIGEST=on
 
 摘要可记录曾经派发的工作，但不保存一份永久不变的工作状态。可用状态来自当前任务台账；记录已过期时，只能回顾聊过或做过什么，不能据此确认最新进展。
 
-## VoiceMem 与自定义 Provider
+## Evermind、VoiceMem 与自定义 Provider
+
+本机 [EverOS](https://github.com/EverMind-AI/EverMind) 可作为语义记忆索引，同时保留
+`USER.md` 与 `MEMORY.md` 作为设置页可读写的 Markdown 快照：
+
+```dotenv
+MEMORY_PROVIDER=evermind
+EVERMIND_MODE=oss
+EVERMIND_BASE_URL=http://127.0.0.1:8088
+EVERMIND_USER_PREFIX=qwa
+```
+
+新增内容会先写入 Markdown，再同步给 EverOS。EverOS 抽取和索引是异步的，因此刚写入的
+内容可能要稍等才能通过关键词召回；同步失败不会回滚已保存的 Markdown。当前 EverOS
+接口不支持从 Gateway 删除已经抽取的情节。要恢复纯文件模式，设置
+`MEMORY_PROVIDER=local` 并重启 Gateway。模型凭据应通过 EverOS 进程环境提供，不要写入
+`everos.toml` 或记忆文件。
 
 可选 [VoiceMem](../scenarios/voicemem.zh.md) 能接管记忆、召回与会话学习。它需要单独安装，不包含在核心 npm 包中：
 

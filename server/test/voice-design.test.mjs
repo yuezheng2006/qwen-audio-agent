@@ -7,6 +7,7 @@ import express from 'express'
 import { createVoiceProfileStore } from '../src/voice/studio/profile-store.mjs'
 import { createVoiceStudioService } from '../src/voice/studio/service.mjs'
 import { createDashScopeCloneProvider } from '../src/voice/studio/providers/dashscope.mjs'
+import { createMinimaxCloneProvider } from '../src/voice/studio/providers/minimax.mjs'
 import { registerVoiceRoutes } from '../src/app/voice-routes.mjs'
 import { resolveAuthorVoice } from '../src/voice/studio/author-voice.mjs'
 
@@ -20,7 +21,7 @@ test('narration and story resolution reject unreviewed designs by profile or rem
  assert.equal(resolveAuthorVoice({ profiles, profileId: 'pending' }).profile.id, 'pending')
 })
 
-test('design uses verified CosyVoice model and stores a pending voice before review', async t => {
+test('design uses the latest online model and stores a pending voice before review', async t => {
  const dir = mkdtempSync(join(tmpdir(), 'design-test-')); t.after(() => rmSync(dir, { recursive: true, force: true }))
  const requests = []; let review = 'DEPLOYING'
  const provider = createDashScopeCloneProvider({ apiKey: 'fake', fetchImpl: async (_url, options) => {
@@ -31,7 +32,7 @@ test('design uses verified CosyVoice model and stores a pending voice before rev
  const service = createVoiceStudioService({ store, catalog: { list: () => [] }, providers: new Map([['dashscope', provider]]) })
  const created = await service.design('owner-a', input)
  assert.equal(created.profile.status, 'draft'); assert.equal(created.profile.source, 'design')
- assert.equal(created.profile.targetModel, 'cosyvoice-v3.5-plus')
+ assert.equal(created.profile.targetModel, 'qwen-audio-3.1-tts-plus')
  assert.equal(requests[0].input.voice_prompt, input.description)
  assert.equal(requests[0].input.action, 'create_voice'); assert.equal(requests[0].input.url, undefined)
  assert.equal((await service.refreshDesign('owner-b', created.profile.id)).status, 'failed')
@@ -52,6 +53,19 @@ test('design uses verified CosyVoice model and stores a pending voice before rev
  const before = requests.length
  assert.equal((await service.design('owner-a', { ...input, description: '' })).status, 'failed')
  assert.equal(requests.length, before)
+})
+
+test('minimax design is saved ready and keeps the selected speech model', async t => {
+ const dir = mkdtempSync(join(tmpdir(), 'minimax-design-')); t.after(() => rmSync(dir, { recursive: true, force: true }))
+ const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(16, 1)]).toString('hex')
+ const provider = createMinimaxCloneProvider({ apiKey: 'k', groupId: '', fetchImpl: async () => ({ ok: true, json: async () => ({ voice_id: 'ttv-1', trial_audio: mp3, base_resp: { status_code: 0 } }) }) })
+ const store = createVoiceProfileStore({ dir })
+ const service = createVoiceStudioService({ store, catalog: { list: () => [] }, providers: new Map([['minimax', provider]]) })
+ const created = await service.design('owner-a', { ...input, provider: 'minimax', target_model: 'speech-2.8-turbo' })
+ assert.equal(created.status, 'ok')
+ assert.equal(created.profile.status, 'ready')
+ assert.equal(created.profile.targetModel, 'speech-2.8-turbo')
+ assert.equal(created.preview_audio.response_format, 'mp3')
 })
 
 test('malformed or denied provider responses never create a usable voice', async () => {
@@ -99,4 +113,29 @@ test('preview keeps the designed voice synthesis model instead of the runtime de
  status = 'draft'; model = null
  const pending = await fetch(`http://127.0.0.1:${server.address().port}/api/voice/preview`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile_id: 'design' }) })
  assert.equal(pending.status, 409); assert.equal(model, null)
+})
+
+test('selected design model reaches the provider and persisted voice; unsupported models never call upstream', async t => {
+ const dir = mkdtempSync(join(tmpdir(), 'design-model-')); t.after(() => rmSync(dir, { recursive: true, force: true }))
+ const requests = []
+ const provider = createDashScopeCloneProvider({ apiKey: 'fake', fetchImpl: async (_url, options) => {
+  requests.push(JSON.parse(options.body))
+  return { ok: true, json: async () => ({ output: { voice_id: `design-${requests.length}` } }) }
+ } })
+ const store = createVoiceProfileStore({ dir })
+ const service = createVoiceStudioService({ store, catalog: { list: () => [] }, providers: { dashscope: provider } })
+ const models = service.capabilities().providers[0].design_models
+ assert.equal(models[0], 'qwen-audio-3.1-tts-plus')
+ assert.ok(models.includes('qwen-audio-3.1-tts-flash'))
+ assert.ok(models.includes('cosyvoice-v3.5-plus'))
+ for (const target_model of models) {
+  const result = await service.design('owner', { ...input, target_model })
+  assert.equal(result.status, 'ok')
+  assert.equal(requests.at(-1).input.target_model, target_model)
+  assert.equal(result.profile.targetModel, target_model)
+  assert.equal(store.get('owner', result.profile.id).targetModel, target_model)
+ }
+ const count = requests.length
+ assert.equal((await service.design('owner', { ...input, target_model: 'unsupported' })).status, 'failed')
+ assert.equal(requests.length, count)
 })

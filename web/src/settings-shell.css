@@ -28,6 +28,35 @@
   overflow: hidden;
 }
 
+.settings-nav-header {
+  flex: 0 0 auto;
+  margin: -4px 0 22px;
+}
+
+.settings-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  color: var(--color-chat-ink);
+  background: transparent;
+  font: 600 16px/1.2 var(--font-sans);
+  cursor: pointer;
+}
+
+.settings-back-button span {
+  color: var(--color-text-secondary);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.settings-back-button:hover span,
+.settings-back-button:focus-visible span {
+  color: var(--color-accent);
+}
+
 .settings-search {
   position: relative;
   flex: 0 0 auto;
@@ -200,6 +229,89 @@
   border-radius: var(--radius-lg);
   background: var(--color-chat-panel);
 }
+
+.capability-check {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.capability-check-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.capability-check-bar p,
+.capability-check > p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  line-height: var(--line-relaxed);
+}
+.capability-check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+.capability-check ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-2);
+}
+.capability-check li {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+.capability-check li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.capability-check li p { margin: var(--space-2) 0 0; line-height: var(--line-relaxed); overflow-wrap: anywhere; }
+.capability-check strong { font-weight: var(--font-weight-medium); }
+.overview-state {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.overview-state[data-state='missing'] { color: var(--color-warning); }
+.overview-state[data-state='configured'],
+.overview-state[data-state='ready'] { color: var(--color-success); }
+.overview-error { color: var(--color-danger) !important; }
+@media (max-width: 700px) {
+  .capability-check-bar { flex-direction: column; }
+}
+
+.settings-switch {
+  width: 36px;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-muted, var(--color-bg-raised));
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+.settings-switch span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-text-primary);
+}
+.settings-switch[aria-checked='true'] {
+  justify-content: flex-end;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.settings-switch[aria-checked='true'] span { background: var(--color-bg-raised); }
 
 .settings-card > h2 {
   display: inline-flex;
@@ -583,4 +695,69 @@ html[data-font="mono"] {
   .settings-row {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Desktop reference shell: quiet left rail, centered content column, and
+ * dense dark cards. Keep the richer grouped catalog, but give it the same
+ * visual hierarchy as the compact native settings reference. */
+.desktop-conversation-panel .global-settings-panel {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+.desktop-conversation-panel .settings-nav {
+  padding: 28px 20px;
+  background: var(--color-bg-surface);
+}
+.desktop-conversation-panel .settings-nav-header {
+  margin: -6px 0 32px;
+}
+.desktop-conversation-panel .settings-back-button {
+  font-size: 18px;
+}
+.desktop-conversation-panel .settings-search {
+  display: none;
+}
+.desktop-conversation-panel .settings-nav-list {
+  gap: 24px;
+}
+.desktop-conversation-panel .settings-nav-group h2 {
+  margin: 0 0 8px 12px;
+  font-size: 12px;
+}
+.desktop-conversation-panel .settings-nav-item {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+}
+.desktop-conversation-panel .settings-nav-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-text-primary) 10%, var(--color-bg-surface));
+}
+.desktop-conversation-panel .settings-nav-item[aria-current="page"]::before {
+  display: none;
+}
+.desktop-conversation-panel .settings-content {
+  padding: 48px 56px 64px;
+  background: var(--color-bg-canvas);
+}
+.desktop-conversation-panel .settings-page-header,
+.desktop-conversation-panel .settings-content > .settings-page-slot {
+  width: min(1040px, 100%);
+  margin-inline: auto;
+}
+.desktop-conversation-panel .settings-page-header {
+  margin-bottom: 28px;
+}
+.desktop-conversation-panel .settings-page-header h1 {
+  font-size: 28px;
+}
+.desktop-conversation-panel .settings-page,
+.desktop-conversation-panel .settings-content > .settings-page-slot > .settings-page {
+  max-width: none;
+}
+.desktop-conversation-panel .settings-card {
+  padding: 22px;
+  border-color: var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
 }

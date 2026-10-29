@@ -1,0 +1,1 @@
+export const SMART_TURN_MODEL_SHA256 = '2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f'

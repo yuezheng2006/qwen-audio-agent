@@ -1,9 +1,11 @@
-import { designServiceCaption, isVoiceVisible, recommendedVoiceProfiles } from './voice-gallery.js'
+import VoiceIllustration from './ui/VoiceIllustration.jsx'
+import { designServiceCaption, designModelChipLabel, voiceServiceLabel, isVoiceVisible, recommendedVoiceProfiles } from './voice-gallery.js'
 import { applyVoiceDesignPreset, VOICE_DESIGN_PRESETS } from './voice-design-presets.js'
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from './app-paths.js'
 import WaveformPlayer from './audio-ui/WaveformPlayer.jsx'
-import { Button, Icon } from './ui/index.js'
+import { StudioPage } from './ui/StudioPage.jsx'
+import { Button, Icon, SpotlightCard } from './ui/index.js'
 import './voice-design.css'
 
 async function jsonRequest(path, body) {
@@ -13,8 +15,23 @@ async function jsonRequest(path, body) {
   return payload
 }
 
+const PLATFORM_MARK = { dashscope: '通', fish: 'F', minimax: 'M' }
+
+function designHint(providerId) {
+  if (providerId === 'fish') return '保存后的配音使用 Drama 3。'
+  if (providerId === 'minimax') return '创建后即可试听，配音绑定所选模型。'
+  return '新音色绑定所选模型，之后的试听和配音也用它。'
+}
+
+function modelChoices(provider) {
+  const models = provider?.design_models || [provider?.design_model].filter(Boolean)
+  const featured = provider?.id === 'dashscope' || provider?.id === 'minimax' ? 2 : models.length
+  if (models.length <= featured) return { current: models, earlier: [] }
+  return { current: models.slice(0, featured), earlier: models.slice(featured) }
+}
+
 function designStatusCopy(profile) {
-  if (['ready', 'confirmed'].includes(profile.status)) return '审核通过，可用于合成'
+  if (['ready', 'confirmed'].includes(profile.status)) return '可用于配音'
   if (profile.status === 'failed') return '审核未通过'
   return '已保存到声音库，等待审核；点击检查状态后再使用'
 }
@@ -24,10 +41,14 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
   const [description, setDescription] = useState('')
   const [previewText, setPreviewText] = useState('你好，欢迎来到聆界。让我们用自然温暖的声音，讲述一个新的故事。')
   const [provider, setProvider] = useState(null)
+  const [designProviders, setDesignProviders] = useState([])
+  const [candidates, setCandidates] = useState([])
+  const [model, setModel] = useState('')
   const [profiles, setProfiles] = useState([])
   const [profile, setProfile] = useState(null)
   const [preview, setPreview] = useState('')
   const [presetId, setPresetId] = useState('')
+  const [showEarlier, setShowEarlier] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const revision = useRef(0)
@@ -39,7 +60,12 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
     setError('')
     Promise.all([jsonRequest('voice/capabilities'), jsonRequest('voice/profiles')]).then(([caps, voices]) => {
       if (!live) return
-      setProvider(caps.providers?.find(item => item.id === 'dashscope' && item.can_design) || null)
+      const supported = (caps.providers || []).filter(item => item.can_design)
+      setDesignProviders(supported)
+      const nextProvider = supported.find(item => item.design_configured) || supported[0] || null
+      setProvider(nextProvider)
+      const models = nextProvider?.design_models || [nextProvider?.design_model].filter(Boolean)
+      setModel(current => models.includes(current) ? current : nextProvider?.design_model || models[0] || '')
       if (revision.current !== requestedRevision) return
       setProfiles((voices.profiles || []).filter(item => isVoiceVisible(item) && item.source === 'design'))
     }).catch(() => { if (live) { setProvider(null); setError('无法读取声音设计服务，请检查 Gateway 后重新打开此页。') } })
@@ -69,11 +95,25 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
   const create = async event => {
     event.preventDefault(); if (busy) return; setBusy(true); setError(''); setPreview('')
     try {
-      const result = await jsonRequest('voice/design', { provider: 'dashscope', label, description, preview_text: previewText })
+      const result = await jsonRequest('voice/design', { provider: provider.id, target_model: model, label, description, preview_text: previewText })
+      if (result.candidates) { setCandidates(result.candidates); setProfile(null); return }
+      setCandidates([])
       accept(result.profile)
       const sample = result.preview_audio
-      if (sample?.response_format === 'wav' && typeof sample.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(sample.data)) setPreview(`data:audio/wav;base64,${sample.data}`)
+      const mime = sample?.response_format === 'mp3' ? 'audio/mpeg' : sample?.response_format === 'wav' ? 'audio/wav' : ''
+      if (mime && typeof sample.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(sample.data)) setPreview(`data:${mime};base64,${sample.data}`)
     } catch (reason) { setError(`${reason.message} 如请求超时，请先在声音库检查是否已创建，避免重复提交。`) }
+    finally { setBusy(false) }
+  }
+  const saveCandidate = async candidate => {
+    if (busy) return
+    setBusy(true); setError('')
+    try {
+      const result = await jsonRequest(`voice/design/candidates/${encodeURIComponent(candidate.id)}/save`, {})
+      accept(result.profile)
+      setPreview(`data:audio/wav;base64,${candidate.preview_audio.data}`)
+      setCandidates(items => items.filter(item => item.id !== candidate.id))
+    } catch (reason) { setError(reason.message) }
     finally { setBusy(false) }
   }
   const applyPreset = preset => {
@@ -86,12 +126,14 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
     setPreview('')
     setProfile(next)
   }
-  const canCreate = Boolean(provider?.design_configured && label.trim() && description.trim() && previewText.trim().length >= 15)
-  const serviceCaption = designServiceCaption(provider)
+  const canCreate = Boolean(provider?.design_configured && model && label.trim() && description.trim() && previewText.trim().length >= 15)
+  const serviceCaption = designServiceCaption(provider ? { ...provider, design_model: model } : null)
+  const choices = modelChoices(provider)
+  const earlierOpen = showEarlier || choices.earlier.includes(model)
 
   return (
-    <section className="voice-studio-body voice-design-panel">
-      <header className="voice-design-heading">
+    <StudioPage className="voice-design-panel">
+      <header className="voice-design-heading studio-tool-heading">
         <div className="voice-design-heading-copy">
           <h2>声音设计</h2>
           <p className="voice-design-service">{serviceCaption}</p>
@@ -100,11 +142,87 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
           <Icon name="refresh" size={16} />
         </button>
       </header>
-      {!provider?.design_configured && <p className="studio-form-hint">{provider ? '请先到设置 → 账号与密钥申请并填写北京地域百炼密钥。' : '当前服务尚未提供声音设计，请确认 Gateway 已更新并连接。'}</p>}
+      {!provider?.design_configured && <p className="studio-form-hint">{provider ? `请先到设置 → 账号与密钥配置 ${voiceServiceLabel(provider.id)}。` : '当前服务尚未提供声音设计，请确认 Gateway 已更新并连接。'}</p>}
       {error && <p className="settings-error" role="alert">{error}</p>}
 
       <div className="design-workspace">
         <form id="voice-design-form" onSubmit={create} className="environment-fields design-input">
+          <div className="design-model-field">
+            <div className="design-platform-row" role="radiogroup" aria-label="声音设计服务">
+              {designProviders.map(item => {
+                const selected = provider?.id === item.id
+                return (
+                  <SpotlightCard
+                    key={item.id}
+                    as="button"
+                    type="button"
+                    role="radio"
+                    className="design-platform-card"
+                    aria-checked={selected}
+                    aria-label={voiceServiceLabel(item.id)}
+                    disabled={busy}
+                    onClick={() => {
+                      setShowEarlier(false)
+                      setProvider(item)
+                      const models = item.design_models || [item.design_model].filter(Boolean)
+                      setModel(current => models.includes(current) ? current : item.design_model || models[0] || '')
+                    }}
+                  >
+                    <span className="design-platform-mark" aria-hidden="true">{PLATFORM_MARK[item.id] || voiceServiceLabel(item.id).slice(0, 1)}</span>
+                    <strong>{voiceServiceLabel(item.id)}</strong>
+                  </SpotlightCard>
+                )
+              })}
+            </div>
+            {choices.current.length > 1 && (
+              <div className="design-model-chips" role="radiogroup" aria-label="声音设计模型">
+                {choices.current.map(value => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    className="design-preset-chip"
+                    aria-checked={model === value}
+                    aria-pressed={model === value}
+                    disabled={busy || !provider}
+                    onClick={() => setModel(value)}
+                  >
+                    {designModelChipLabel(value)}
+                  </button>
+                ))}
+                {choices.earlier.length > 0 && (
+                  <button
+                    type="button"
+                    className="design-earlier-toggle"
+                    aria-expanded={earlierOpen}
+                    disabled={busy}
+                    onClick={() => setShowEarlier(open => !open)}
+                  >
+                    {earlierOpen ? '收起更早型号' : `更早型号 ${choices.earlier.length}`}
+                  </button>
+                )}
+              </div>
+            )}
+            {earlierOpen && choices.earlier.length > 0 && (
+              <div className="design-model-chips design-model-chips-earlier" role="radiogroup" aria-label="更早的声音设计模型">
+                {choices.earlier.map(value => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    className="design-preset-chip"
+                    aria-checked={model === value}
+                    aria-pressed={model === value}
+                    disabled={busy || !provider}
+                    onClick={() => setModel(value)}
+                  >
+                    {designModelChipLabel(value)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <small>{provider?.design_configured === false ? `请先到设置配置 ${voiceServiceLabel(provider.id)}。` : designHint(provider?.id)}</small>
+          </div>
           <h3>描述新声音</h3>
           <div className="design-preset-row" role="group" aria-label="声音预设">
             {VOICE_DESIGN_PRESETS.map(preset => (
@@ -143,7 +261,15 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
 
         <section className="design-result" aria-label="设计结果">
           <h3>音色与试听</h3>
-          {!profile && <p className="studio-form-hint">生成新音色，或选择已保存的设计，查看审核状态并试听。</p>}
+          {candidates.length > 0 && <div className="design-candidates">
+            <p>试听后选择一个保存。候选保留 30 分钟；重启服务后失效。</p>
+            {candidates.map((candidate, index) => <article key={candidate.id}>
+              <strong>候选音色 {index + 1}</strong>
+              <WaveformPlayer src={`data:audio/wav;base64,${candidate.preview_audio.data}`} open={open} label={`候选音色 ${index + 1}`} />
+              <Button disabled={busy} onClick={() => saveCandidate(candidate)}>保存此音色</Button>
+            </article>)}
+          </div>}
+          {!profile && !candidates.length && <div className="voice-illustrated-empty"><VoiceIllustration /><p className="studio-form-hint">描述理想的声音，生成后在这里试听。</p></div>}
           {selectableDesigns.length > 0 && (
             <div className="design-saved-list" role="list" aria-label="已保存设计">
               {selectableDesigns.map(item => (
@@ -168,14 +294,18 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
               {preview && <WaveformPlayer src={preview} open={open} label={profile.label} className="design-preview-player" />}
               <button type="button" disabled={busy || !['ready', 'confirmed'].includes(profile.status)} onClick={previewSavedVoice}>试听已保存音色</button>
               <button className="catalogue-refresh" disabled={busy} onClick={() => check(profile.id)}>检查音色状态</button>
-              <button className="voice-primary-btn" disabled={busy || !['ready', 'confirmed'].includes(profile.status)} onClick={() => onUseVoice?.(profile)}>用于合成</button>
+              <button className="voice-primary-btn" disabled={busy || !['ready', 'confirmed'].includes(profile.status)} onClick={() => onUseVoice?.(profile)}>用于配音</button>
             </div>
           )}
         </section>
       </div>
 
-      <div className="design-action-bar">
-        <small>无需参考录音；创建走云端，按供应商规则计费。审核未通过前不能用于合成。</small>
+      <div className="design-action-bar studio-tool-actions">
+        <small>{provider?.id === 'minimax'
+          ? '无需参考录音。创建走云端，完成后可直接试听和配音。'
+          : provider?.id === 'fish'
+            ? '无需参考录音。先生成候选，保存并通过检查后才能配音。'
+            : '无需参考录音。创建走云端，审核未通过前不能配音。'}</small>
         <Button
           type="submit"
           form="voice-design-form"
@@ -183,9 +313,9 @@ export default function VoiceDesignPanel({ open = true, onCreated, onUseVoice })
           className="voice-primary-btn"
           disabled={busy || !canCreate}
         >
-          {busy ? '处理中…' : '生成并保存音色'}
+          {busy ? '处理中…' : provider?.id === 'fish' ? '生成候选音色' : '生成并保存音色'}
         </Button>
       </div>
-    </section>
+    </StudioPage>
   )
 }

@@ -81,6 +81,21 @@ test('synthesizeNarration builds monotonic alignment with join pauses', async ()
   assert.equal(report.match_type, 'author')
 })
 
+test('synthesizeNarration reports the actual local provider', async () => {
+  const { report } = await synthesizeNarration({
+    text: '本机测试。',
+    apiKey: 'local',
+    voice: 'local-piper',
+    provider: 'piper',
+    createSynthesizer: (_config, { onAudio }) => ({
+      async start() {},
+      sendText() { onAudio(Buffer.alloc(4800, 1)) },
+      async finish() {},
+    }),
+  })
+  assert.equal(report.provider, 'piper')
+})
+
 test('friendlyNarrateError localizes DashScope input-text failures', () => {
   assert.equal(
     friendlyNarrateError({ message: 'Please ensure input text is valid.' }),

@@ -1,9 +1,10 @@
+import VoiceIllustration from './ui/VoiceIllustration.jsx'
+import { StudioPage } from './ui/StudioPage.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ellipsis, Plus, RefreshCw, Search } from 'lucide-react'
 import {
   filterVoicesByOrigin,
   friendlyVoiceName,
-  isRecommendedLibraryVoice,
   isStudioSynthesisProvider,
   organizeVoiceProfiles,
   previewDownloadFilename,
@@ -11,6 +12,7 @@ import {
   previewUrlFor,
   shortTechnicalId,
   voiceCardBlurb,
+  voiceAgentBinding,
   voiceOriginLabel,
 } from './voice-gallery.js'
 import VoiceAvatar, { showVoiceAvatar, voiceIdentityText } from './VoiceAvatar.jsx'
@@ -20,6 +22,7 @@ import { isNativeClient } from './desktop-bridge.js'
 import { filterCuratedVoiceReferences } from './voice-curated-catalog.js'
 import {
   Button,
+  EmptyState,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRoot,
@@ -67,6 +70,7 @@ function VoiceCardMenu({
   onUseVoice,
   downloadPreview,
   onDelete,
+  bindingLabel,
   open,
   onOpenChange,
 }) {
@@ -108,6 +112,7 @@ function VoiceCardMenu({
       </button>
       {open && (
         <div className="voice-card-menu-list" role="menu" aria-label={`${name} 操作`}>
+          {bindingLabel && <p className="voice-card-menu-note">{bindingLabel}</p>}
           {onUseVoice && (
             <button
               type="button"
@@ -314,11 +319,8 @@ export default function VoiceGallery({
       return hay.includes(query)
     })
   })()
-  const featuredVoiceProfiles = libraryShelf === 'favorites'
-    ? []
-    : visibleVoiceProfiles.filter(isRecommendedLibraryVoice)
-  const catalogVoiceProfiles = visibleVoiceProfiles.filter(profile => !isRecommendedLibraryVoice(profile))
-  const curatedReferences = libraryShelf === 'favorites' || libraryOrigin === 'clone' || libraryOrigin === 'design'
+  const catalogVoiceProfiles = visibleVoiceProfiles
+  const curatedReferences = libraryShelf === 'favorites' || libraryOrigin !== 'reference'
     ? []
     : filterCuratedVoiceReferences(galleryQuery, {
       hideNames: visibleVoiceProfiles.map(profile => friendlyVoiceName(profile)),
@@ -489,6 +491,7 @@ export default function VoiceGallery({
     const canPreview = hasPreview || canPreviewProvider(profile.provider, voiceCapabilities)
     const name = friendlyVoiceName(profile)
     const blurb = voiceCardBlurb(profile)
+    const agentBinding = voiceAgentBinding(profile)
     const origin = voiceOriginLabel(profile)
     const showBlurb = blurb && (featured || blurb !== origin)
     const isPlaying = previewingId === profile.id && previewPhase === 'playing'
@@ -514,8 +517,9 @@ export default function VoiceGallery({
         {isLoading ? <span aria-hidden="true">…</span> : isPlaying ? (
           <AudioBars mode="playing" />
         ) : (
-          <Icon name="waveform" size={18} />
+          <Icon name="play" size={16} />
         )}
+        <span className="voice-preview-label">{isLoading ? '取消' : isPlaying ? '停止' : '试听'}</span>
       </button>
     )
     return (
@@ -534,6 +538,7 @@ export default function VoiceGallery({
         <div className="voice-row-main">
           <div className="voice-row-name">
             <span title={name}>{name}</span>
+            {!featured && !isLoading && !isPlaying && <span className="voice-row-chip">{origin}</span>}
           </div>
           <div className="voice-row-copy">
             {isLoading ? '正在读取试听，可取消或切换音色' : isPlaying ? (
@@ -543,38 +548,40 @@ export default function VoiceGallery({
             ) : null}
           </div>
         </div>
-        {!featured && <span className="voice-row-chip">{origin}</span>}
-        <div className="voice-row-actions">
-          {isActive ? (
-            <span className="voice-select-status">对话默认</span>
-          ) : (
-            <button
-              type="button"
-              className="voice-select-btn"
-              disabled={busy}
-              onClick={event => {
-                event.stopPropagation()
-                setPendingVoice(profile)
-              }}
-            >
-              设为对话音色
-            </button>
-          )}
-        </div>
-        <button
-          type="button"
-          className="ui-button--icon voice-favorite-btn"
-          aria-label={profile.favorite ? `取消收藏 ${name}` : `收藏 ${name}`}
-          aria-pressed={Boolean(profile.favorite)}
-          disabled={busy}
-          onClick={event => {
-            event.stopPropagation()
-            toggleFavorite(profile)
-          }}
-        >
-          <Icon name={profile.favorite ? 'heartFill' : 'heart'} size={16} />
-        </button>
-        <VoiceCardMenu
+        <div className="voice-row-trailing">
+          {playButton}
+          <div className="voice-row-actions">
+            {onUseVoice && <Button variant="primary" className="voice-use-primary" disabled={busy} onClick={() => { stopPreview(); onUseVoice(profile) }}>用于配音</Button>}
+            {isActive ? (
+              <span className="voice-select-status">对话默认</span>
+            ) : (
+              <button
+                type="button"
+                className="voice-select-btn"
+                disabled={busy}
+                onClick={event => {
+                  event.stopPropagation()
+                  setPendingVoice(profile)
+                }}
+              >
+                设为对话音色
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="ui-button--icon voice-favorite-btn"
+            aria-label={profile.favorite ? `取消收藏 ${name}` : `收藏 ${name}`}
+            aria-pressed={Boolean(profile.favorite)}
+            disabled={busy}
+            onClick={event => {
+              event.stopPropagation()
+              toggleFavorite(profile)
+            }}
+          >
+            <Icon name={profile.favorite ? 'heartFill' : 'heart'} size={16} />
+          </button>
+          <VoiceCardMenu
           profile={profile}
           name={name}
           busy={busy}
@@ -585,16 +592,17 @@ export default function VoiceGallery({
           onUseVoice={onUseVoice ? next => { stopPreview(); onUseVoice(next) } : undefined}
           downloadPreview={downloadPreview}
           onDelete={setPendingDelete}
+          bindingLabel={agentBinding.label}
           open={menuOpenId === profile.id}
           onOpenChange={next => setMenuOpenId(next ? profile.id : '')}
-        />
-        {playButton}
+          />
+        </div>
       </article>
     )
   }
 
   return (
-    <div className="voice-studio-body voice-gallery">
+    <StudioPage className="voice-gallery">
       {pendingDelete && <section ref={confirmation} tabIndex={-1} className="history-delete-confirm" aria-label="确认删除音色"><strong>删除本机音色“{friendlyVoiceName(pendingDelete)}”？</strong><p>只删除本机音色资料，不会撤销远端服务的 Voice ID。</p><div><button type="button" disabled={busy} onClick={() => setPendingDelete(null)}>取消删除</button><button type="button" disabled={busy} onClick={() => deleteVoice(pendingDelete)}>{busy ? '删除中…' : '确认删除音色'}</button></div></section>}
       <VoiceSwitchConfirm
         open={Boolean(pendingVoice)}
@@ -612,7 +620,7 @@ export default function VoiceGallery({
         </div>
       )}
 
-      <div className="voice-gallery-heading">
+      <div className="voice-gallery-heading studio-tool-heading">
         <div className="voice-gallery-heading-copy">
           <h2>声音库</h2>
           <div className="voice-gallery-shelves" role="tablist" aria-label="音色分组">
@@ -734,46 +742,44 @@ export default function VoiceGallery({
 
           {!visibleVoiceProfiles.length && !curatedReferences.length ? (
             <div className="voice-gallery-scroll">
-              <div className="voice-gallery-empty" role="status">
-                {galleryQuery.trim() ? (
-                  <p>没有匹配的音色。</p>
-                ) : libraryShelf === 'favorites' ? (
-                  <p>还没有收藏的音色。</p>
-                ) : libraryOrigin === 'reference' ? (
-                  <p>没有可展示的风格参考。</p>
-                ) : galleryShowAll ? (
-                  <>
-                    <span className="voice-gallery-empty-mark" aria-hidden="true"><Icon name="mic" size={36} /></span>
-                    <h3>从一个声音开始</h3>
-                    <p>用文字设计新音色，或导入一段 1–60 秒的参考录音。</p>
-                    {canAddVoice && (
-                      <div className="voice-gallery-empty-actions">
-                        {onOpenDesign && <Button variant="primary" onClick={() => onOpenDesign()}>声音设计</Button>}
-                        {onOpenClone && <Button onClick={() => onOpenClone()}>声音克隆</Button>}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <p>暂无定稿音色。</p>
-                    <button
-                      type="button"
-                      className="ui-button--sm"
-                      disabled={busy}
-                      onClick={() => setGalleryShowAll(true)}
-                    >
-                      打开含试稿
-                    </button>
-                  </>
-                )}
-              </div>
+              {galleryQuery.trim() ? (
+                <EmptyState icon="search" title="没有匹配的音色" description="换一个名字，或清掉筛选再看。" />
+              ) : libraryShelf === 'favorites' ? (
+                <EmptyState
+                  icon="heart"
+                  title="还没有收藏"
+                  description="在音色右侧点一下收藏，常用的声音会留在这里。"
+                  actions={<Button onClick={() => setLibraryShelf('mine')}>查看全部音色</Button>}
+                />
+              ) : libraryOrigin === 'reference' ? (
+                <EmptyState icon="bookmark" title="没有风格参考" description="这一组暂时没有可展示的参考音色。" />
+              ) : galleryShowAll ? (
+                <EmptyState
+                  mark={<VoiceIllustration variant="library" />}
+                  title="从一个声音开始"
+                  description="用文字设计新音色，或导入一段 1–60 秒的参考录音。"
+                  actions={canAddVoice ? (
+                    <>
+                      {onOpenDesign && <Button variant="primary" onClick={() => onOpenDesign()}>声音设计</Button>}
+                      {onOpenClone && <Button onClick={() => onOpenClone()}>声音克隆</Button>}
+                    </>
+                  ) : null}
+                />
+              ) : (
+                <EmptyState
+                  icon="waveform"
+                  title="暂无定稿音色"
+                  description="定稿后的声音会出现在这里。试稿仍可以打开查看。"
+                  actions={<button type="button" className="ui-button--sm" disabled={busy} onClick={() => setGalleryShowAll(true)}>打开含试稿</button>}
+                />
+              )}
             </div>
           ) : (
             <div className="voice-gallery-scroll">
-              {(featuredVoiceProfiles.length > 0 || curatedReferences.length > 0) && (
+              {curatedReferences.length > 0 && (
                 <section className="voice-library-section">
-                  <h3>推荐音色</h3>
-                  <div className="voice-row-list voice-row-list-featured" role="list" aria-label="推荐音色">
+                  <h3>风格参考</h3>
+                  <div className="voice-row-list voice-row-list-featured" role="list" aria-label="风格参考">
                     {curatedReferences.map(reference => {
                       const linked = voiceProfiles.find(profile => friendlyVoiceName(profile) === reference.name)
                       const isActive = Boolean(
@@ -822,7 +828,6 @@ export default function VoiceGallery({
                         </article>
                       )
                     })}
-                    {featuredVoiceProfiles.map(profile => renderVoiceCard(profile, true))}
                   </div>
                 </section>
               )}
@@ -838,6 +843,6 @@ export default function VoiceGallery({
           )}
         </>
       )}
-    </div>
+    </StudioPage>
   )
 }

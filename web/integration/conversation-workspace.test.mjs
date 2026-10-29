@@ -247,7 +247,7 @@ test('conversation workspace: occupied admission remains explicit and does not a
       glow: Boolean(document.querySelector('.voice-glow')),
     }
   })
-  assert.ok(dock.count >= 4, JSON.stringify(dock))
+  assert.equal(dock.count, 3, JSON.stringify(dock))
   assert.ok(Math.max(...dock.tops) - Math.min(...dock.tops) < 2, JSON.stringify(dock))
   assert.ok(dock.heights.every(height => height === 44), JSON.stringify(dock))
   assert.equal(dock.glow, true)
@@ -260,7 +260,7 @@ test('conversation workspace: occupied admission remains explicit and does not a
   await page.getByRole('dialog', { name: '对话说明' }).getByText('其他入口占用', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('dialog', { name: '对话说明' }).waitFor({ state: 'hidden' })
-  await panel.getByRole('button', { name: '接手语音', exact: true }).click()
+  await panel.getByRole('button', { name: '抢占语音', exact: true }).click()
   await panel.getByRole('status').filter({ hasText: '语音被占用' }).waitFor()
   assert.equal(attempts, before + 1)
   assert.equal(hellos.at(-1)?.connection?.takeover, true)

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { AGENT_EXAMPLES, CONVERSATION_LIMITS, agentExperienceStatus } from './agent-experience.js'
 import MemoryControlPanel from './MemoryControlPanel.jsx'
+import { memoryCapabilityView } from './memory-capability.js'
 import './agent-experience.css'
 
 export default function AgentExperiencePanel({
@@ -10,10 +11,12 @@ export default function AgentExperiencePanel({
   voiceConnectionState,
   listening = false,
   speaking = false,
+  memory,
   onExample,
   onOpenCatalogue,
 }) {
   const status = agentExperienceStatus({ gatewayReady, backend, voiceConnectionState })
+  const memoryStatus = memoryCapabilityView(memory, { gatewayReady })
   const [guideOpen, setGuideOpen] = useState(false)
   const [memoryOpen, setMemoryOpen] = useState(false)
   const fillExample = text => {
@@ -43,6 +46,9 @@ export default function AgentExperiencePanel({
               <div className="agent-experience-line">
                 <div><b>本地 AI Agent</b><span>{status.agent}</span></div>
               </div>
+              <div className="agent-experience-line">
+                <div><b>长期记忆</b><span>{memoryStatus.status}{memoryStatus.state === 'ready' ? ' · 可跨会话' : ''}</span></div>
+              </div>
             </div>
           </section>
           <section className="header-settings-section">
@@ -62,7 +68,7 @@ export default function AgentExperiencePanel({
           </div>
           {memoryOpen && (
             <div className="agent-experience-memory" aria-label="已保存的记忆">
-              <MemoryControlPanel compact active={memoryOpen} />
+              <MemoryControlPanel compact active={memoryOpen} runtime={memory} />
             </div>
           )}
         </Dialog.Content>

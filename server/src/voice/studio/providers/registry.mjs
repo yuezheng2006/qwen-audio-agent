@@ -6,6 +6,7 @@ import {
   createListenHubCloneProvider,
 } from './listenhub.mjs'
 import { createMinimaxCloneProvider } from './minimax.mjs'
+import { createGeminiCloneProvider } from './gemini.mjs'
 
 export function createVoiceCloneProviders(config = {}, options = {}) {
   const fetchImpl = options.fetchImpl || config.fetchImpl
@@ -38,5 +39,11 @@ export function createVoiceCloneProviders(config = {}, options = {}) {
       }),
     ],
     ['listenhub', createListenHubCloneProvider()],
+    ['gemini', createGeminiCloneProvider({
+      apiKey: config.googleApiKey || config.geminiApiKey,
+      getApiKey: () => process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || config.googleApiKey || config.geminiApiKey,
+      fetchImpl,
+      targetModel: config.geminiTargetModel,
+    })],
   ])
 }

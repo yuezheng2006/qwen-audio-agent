@@ -28,6 +28,10 @@ export class LocalDomainKnowledgeProvider {
     this.library = library
     this.key = key
     this.label = label
+    // This adapter only provides retrieval. Keep the optional management
+    // capability explicit so callers can distinguish it from the document
+    // conversion provider used by the full knowledge module.
+    this.documentConverter = null
   }
 
   describe() {

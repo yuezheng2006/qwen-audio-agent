@@ -109,7 +109,7 @@ test('design HTTP preserves pending identity through review failure then enables
   assert.equal((await request(`/api/voice/design/${id}/status`, {})).data.profile.status, 'ready')
   const narration = await request('/api/voice/narrate', { text: '现在可以朗读。', profile_id: id })
   assert.equal(narration.status, 200)
-  assert.equal(narration.data.report.model, 'cosyvoice-v3.5-plus')
+  assert.equal(narration.data.report.model, 'qwen-audio-3.1-tts-plus')
 })
 
 test('clone HTTP publishes sample to provider then selects voice and rejects invalid samples', async t => {

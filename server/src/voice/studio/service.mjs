@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { createSampleResolver } from './sample-resolver.mjs'
 import { createAsrService } from './asr.mjs'
 import { normalizeProviderError } from './providers/contract.mjs'
 import {
+  normalizeVoiceLocator,
   computeTagCounts,
   filterGalleryProfiles,
 } from './profile-store.mjs'
@@ -12,6 +14,10 @@ import {
 } from './quality-tips.mjs'
 import { PREVIEW_TEXT } from './preview.mjs'
 import { serializeProfile } from './types.mjs'
+import {
+  DEFAULT_FISH_TTS_MODEL,
+  DEFAULT_MING_TTS_MODEL,
+} from '../../../../shared/cascade-tts-plugins.mjs'
 
 function failure(errorCode, userMessage, retryable = false) {
   return { status: 'failed', error: true, error_code: errorCode, user_message: userMessage, retryable }
@@ -26,7 +32,8 @@ function hasRemoteId(remoteId) {
 }
 
 const DEFAULT_CASCADE_MODELS = Object.freeze({
-  fish: 's2.1-pro-free',
+  fish: DEFAULT_FISH_TTS_MODEL,
+  ming: DEFAULT_MING_TTS_MODEL,
   minimax: 'speech-02-turbo',
   listenhub: 'flowtts',
   dashscope: 'qwen-audio-3.0-tts-flash',
@@ -51,6 +58,7 @@ export function createVoiceStudioService({
   sampleResolver = createSampleResolver({ catalog, presetsDir, sampleAssetStore }),
   asr = createAsrService(),
 } = {}) {
+  const designCandidates = new Map()
   if (!store) throw new Error('voice profile store is required')
   if (!catalog) throw new Error('preset catalog is required')
 
@@ -102,6 +110,16 @@ export function createVoiceStudioService({
       return failure(normalized.error_code, normalized.user_message, normalized.retryable)
     }
 
+    let consent = null
+    if (capabilities.needsConsent) {
+      try {
+        consent = sampleResolver.resolve({ sample_path: input.consent_path, sample_data_url: input.consent_data_url }, { needsPublicUrl: false })
+      } catch (error) {
+        const normalized = error.normalized || normalizeProviderError(error)
+        return failure(normalized.error_code === 'sample_missing' ? 'consent_required' : normalized.error_code, normalized.error_code === 'sample_missing' ? '当前 provider 需要同一说话人的 consent 音频。' : normalized.user_message, normalized.retryable)
+      }
+    }
+
     let profile = store.upsert(ownerId, {
       label: displayLabel(input.label, input.preset_id || 'voice'),
       source: input.preset_id ? 'preset' : (input.sample_url ? 'url' : 'upload'),
@@ -123,6 +141,7 @@ export function createVoiceStudioService({
       const result = await provider.enroll({
         label: profile.label,
         sample,
+        consent,
         ...(input.target_model ? { targetModel: input.target_model } : {}),
       })
       if (!hasRemoteId(result?.remoteId)) {
@@ -212,6 +231,47 @@ export function createVoiceStudioService({
     clone,
     importVoice,
 
+    registerLocal(ownerId, input = {}) {
+      const modelId = String(input.model_id || input.target_model || '').trim()
+      const locator = input.voice_locator
+      if (!modelId || !locator?.type) {
+        return failure('local_voice_invalid', '本地音色需要 model_id 和 voice_locator。')
+      }
+      try {
+        const normalizedLocator = normalizeVoiceLocator({ voiceLocator: locator })
+        const requiredField = {
+          'reference-sample': 'sampleRef',
+          'preset-speaker': 'speaker',
+          'designed-voice': 'description',
+        }[normalizedLocator.type]
+        if (!requiredField || !normalizedLocator[requiredField]) {
+          return failure('local_voice_invalid', '本地音色需要有效的参考音频、内置音色或声音描述。')
+        }
+        // Registration is synchronous; retries reuse the same owner-scoped asset.
+        const identity = JSON.stringify(normalizedLocator)
+        const existing = store.list(ownerId).find(profile => (
+          profile.provider === 'local-audiocpp'
+          && profile.targetModel === modelId
+          && ['ready', 'confirmed'].includes(profile.status)
+          && JSON.stringify(normalizeVoiceLocator(profile)) === identity
+        ))
+        if (existing) return { status: 'ok', profile: serializeProfile(existing), reused: true }
+        const profile = store.upsert(ownerId, {
+          label: displayLabel(input.label, modelId),
+          source: 'local-model',
+          provider: 'local-audiocpp',
+          runtime: 'local',
+          targetModel: modelId,
+          voiceLocator: normalizedLocator,
+          status: 'ready',
+          tags: input.tags || ['本地模型'],
+        })
+        return { status: 'ok', profile: serializeProfile(profile) }
+      } catch (error) {
+        return failure(error.code || 'local_voice_invalid', error.message)
+      }
+    },
+
     async design(ownerId, input = {}) {
       const provider = providerFrom(providers, input.provider || 'dashscope')
       if (!provider?.capabilities?.().canDesign || typeof provider.design !== 'function') return failure('design_unsupported', '当前供应商尚未接入声音设计。')
@@ -220,11 +280,21 @@ export function createVoiceStudioService({
       const previewText = String(input.preview_text || '').trim()
       if (!label || label.length > 80 || !description || description.length > 500 || previewText.length < 15 || previewText.length > 200) return failure('design_invalid', '请填写名称（1–80字）、声音描述（1–500字）和试听文稿（15–200字）。')
       try {
-        const result = await provider.design({ label, description, previewText })
+        const result = await provider.design({ label, description, previewText, targetModel: input.target_model || undefined })
+        if (Array.isArray(result?.candidates)) {
+          for (const [id, item] of designCandidates) if (item.expires < Date.now()) designCandidates.delete(id)
+          while (designCandidates.size > 30) designCandidates.delete(designCandidates.keys().next().value)
+          const candidates = result.candidates.map(candidate => {
+            const id = randomUUID()
+            designCandidates.set(id, { ownerId, provider: input.provider, candidate, label, description, previewText, expires: Date.now() + 30 * 60 * 1000 })
+            return { id, preview_audio: { response_format: 'wav', data: candidate.audio_base64 }, duration_ms: candidate.duration_ms }
+          })
+          return { status: 'ok', candidates }
+        }
         if (!hasRemoteId(result?.remoteId)) return failure('missing_remote_id', '供应商没有返回有效音色。')
         let profile
         try {
-          profile = store.upsert(ownerId, { label, source: 'design', provider: input.provider || 'dashscope', remoteId: result.remoteId, targetModel: result.targetModel, providerPayload: result.providerPayload, status: 'draft', tags: ['声音设计'] })
+          profile = store.upsert(ownerId, { label, source: 'design', provider: input.provider || 'dashscope', remoteId: result.remoteId, targetModel: result.targetModel, providerPayload: result.providerPayload, status: result.ready ? 'ready' : 'draft', tags: ['声音设计'] })
         } catch {
           return { ...failure('local_persist_failed', '远端音色已创建，但本机保存失败。请保留音色 ID，在恢复磁盘权限后导入，勿重复创建。'), remote_voice_id: result.remoteId, target_model: result.targetModel }
         }
@@ -235,6 +305,24 @@ export function createVoiceStudioService({
         const issue = normalizeProviderError(error, { errorCode: 'design_failed', userMessage: '声音设计请求失败，请检查服务后重试。', retryable: true })
         return failure(issue.error_code, issue.user_message, issue.retryable)
       }
+    },
+
+    async saveDesignCandidate(ownerId, candidateId) {
+      const item = designCandidates.get(candidateId)
+      if (!item || item.ownerId !== ownerId || item.expires < Date.now()) return failure('candidate_expired', '候选音色已过期，请重新设计。')
+      if (item.profile) return { status: 'ok', profile: serializeProfile(item.profile) }
+      if (item.saving) return failure('candidate_busy', '此音色正在保存，请稍候。')
+      item.saving = true
+      try {
+        const provider = providerFrom(providers, item.provider)
+        item.remote ||= await provider.saveDesign(item)
+        const result = item.remote
+        item.profile = store.upsert(ownerId, { label: item.label, source: 'design', provider: item.provider, remoteId: result.remoteId, targetModel: result.targetModel, providerPayload: result.providerPayload, status: 'draft', tags: ['声音设计'] })
+        return { status: 'ok', profile: serializeProfile(item.profile) }
+      } catch (error) {
+        const issue = normalizeProviderError(error, { errorCode: 'design_save_failed', userMessage: '保存失败，候选仍保留，可重试保存。', retryable: true })
+        return { ...failure(issue.error_code, issue.user_message, issue.retryable), ...(item.remote ? { remote_voice_id: item.remote.remoteId, target_model: item.remote.targetModel } : {}) }
+      } finally { item.saving = false }
     },
 
     async refreshDesign(ownerId, profileId) {
@@ -291,7 +379,8 @@ export function createVoiceStudioService({
       const remoteId = profile.remoteId
       if (!hasRemoteId(remoteId)) return failure('remote_voice_required', '确认音色需要 remote_voice_id。')
       try {
-        const currentProvider = String(activeCascade().provider || '').trim()
+        const currentTts = activeCascade() || {}
+        const currentProvider = String(currentTts.provider || '').trim()
         const model = profile.targetModel || (
           currentProvider && currentProvider !== provider
             ? DEFAULT_CASCADE_MODELS[provider]
@@ -319,6 +408,14 @@ export function createVoiceStudioService({
         return {
           status: 'ok',
           switching: shouldRestart,
+          applied_to: 'new_sessions',
+          reconnect_required: true,
+          realtime_provider: 'cascade',
+          voice_selection: {
+            provider,
+            model: model || currentTts.model,
+            voice: remoteId,
+          },
           ...(applied?.applied_to ? applied : {}),
           profile: serializeProfile(updated),
           provider,
@@ -335,6 +432,19 @@ export function createVoiceStudioService({
       const tag_counts = computeTagCounts(base)
       const profiles = filterGalleryProfiles(base, { favorite, tag, q }).map(serializeProfile)
       return { status: 'ok', profiles, tag_counts }
+    },
+
+    resolveVoiceProfile(ownerId, voiceId) {
+      const needle = String(voiceId || '').trim()
+      if (!needle) return null
+      const profile = store.list(ownerId).find(item => {
+        const locator = item.voiceLocator || {}
+        return item.id === needle
+          || item.remoteId === needle
+          || locator.id === needle
+          || locator.speaker === needle
+      })
+      return serializeProfile(profile)
     },
 
     patch(ownerId, id, patch = {}) {
@@ -392,6 +502,7 @@ export function createVoiceStudioService({
           can_design: Boolean(caps.canDesign),
           design_configured: Boolean(caps.designConfigured),
           design_model: caps.designModel || null,
+          design_models: caps.designModels || (caps.designModel ? [caps.designModel] : []),
           can_import_id: Boolean(caps.canImportId),
           can_preview: canPreview,
           needs_public_url: Boolean(caps.needsPublicUrl),

@@ -14,7 +14,7 @@
       "notes": "中性演示男声，适合说明与旁白。",
       "personaId": "luoyonghao",
       "styleTags": ["直接", "产品", "自嘲"],
-      "memoryScopes": ["user", "conversation"]
+      "memoryScopes": ["user", "memory", "conversation"]
     },
     {
       "id": "demo-warm-female",
@@ -28,7 +28,7 @@
       },
       "notes": "中性演示女声，语气柔和亲切。"
       ,"styleTags": ["温暖", "陪伴", "睡前"]
-      ,"memoryScopes": ["user", "conversation"]
+      ,"memoryScopes": ["user", "memory", "conversation"]
     },
     {
       "id": "demo-bright-female",
@@ -57,7 +57,7 @@
       "notes": "中性演示男声，适合讲故事与长段朗读。"
       ,"personaId": "fengge",
       "styleTags": ["纪实", "松弛", "叙事"],
-      "memoryScopes": ["user", "conversation"],
+      "memoryScopes": ["user", "memory", "conversation"],
       "requiresUserSample": false
     }
   ]

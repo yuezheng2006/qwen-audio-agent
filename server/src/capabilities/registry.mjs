@@ -18,6 +18,23 @@ export class CapabilityRegistry {
       failedCount: 0,
       loadFailures: [],
     }
+    this.voiceIntents = []
+  }
+
+  registerVoiceIntent(declaration) {
+    const intent = String(declaration?.intent || '').trim()
+    const tool = String(declaration?.tool || '').trim()
+    if (!intent || !tool) throw new Error('voice intent 缺少 intent 或 tool')
+    this.voiceIntents.push({
+      intent,
+      tool,
+      label: String(declaration.label || intent).trim() || intent,
+    })
+    return this
+  }
+
+  listVoiceIntents() {
+    return this.voiceIntents.map(item => ({ ...item }))
   }
 
   registerTool({

@@ -5,6 +5,12 @@ export function isNativeClient() {
   return Boolean(globalThis.__TAURI_INTERNALS__)
 }
 
+export function isLocalClientSurface() {
+  if (isNativeClient()) return true
+  const host = globalThis.location?.hostname
+  return host === '127.0.0.1' || host === 'localhost' || host === '[::1]'
+}
+
 const DEFAULT_NATIVE_GATEWAY_ORIGIN = 'http://127.0.0.1:3101'
 
 export function nativeGatewayOrigin() {

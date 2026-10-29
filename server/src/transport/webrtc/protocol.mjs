@@ -122,7 +122,8 @@ export class WebRtcConnection extends EventEmitter {
       }
       if (['qwaudio.playback.started', 'qwaudio.playback.ended', 'qwaudio.playback.cancelled'].includes(event.type)) {
         if (typeof event.response_id !== 'string' || !event.response_id || event.response_id.length > 128) throw new Error('response_id required')
-        this.input({ type: event.type.slice(8), responseId: event.response_id, reason: 'user_interruption' })
+        if (event.played_ms !== undefined && (!Number.isFinite(event.played_ms) || event.played_ms < 0)) throw new Error('played_ms must be nonnegative')
+        this.input({ type: event.type.slice(8), responseId: event.response_id, reason: 'user_interruption', playedMs: event.played_ms })
         return
       }
       if (event.type === 'qwaudio.command' && isGatewayClientRuntimeMessage(event.event?.type)) {

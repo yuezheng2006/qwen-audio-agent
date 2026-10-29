@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { liveTranslateSocketUrl } from './app-paths.js'
-import { acquireMicrophoneStream } from './audio-devices.js'
+import { acquireMicrophoneStream, acquireSystemPlaybackStream } from './audio-devices.js'
+import {
+  CAPTURE_SYSTEM_PLAYBACK,
+  resolveCaptureRequest,
+  systemPlaybackGuidance,
+} from '../../shared/system-playback.mjs'
 import {
   createPcmPlaybackQueue,
   createStreamingResampler,
@@ -28,6 +33,7 @@ export function useLiveTranslate({ open }) {
   const captureRef = useRef(null)
   const speedRef = useRef(1)
   const engineRef = useRef('cascade')
+  const captureModeRef = useRef('microphone')
 
   const stop = useCallback(() => {
     const capture = captureRef.current
@@ -59,6 +65,8 @@ export function useLiveTranslate({ open }) {
     setKnobs(null)
     setStatus('connecting')
     engineRef.current = settings?.engine || 'cascade'
+    const systemPlayback = settings?.capture === CAPTURE_SYSTEM_PLAYBACK
+    captureModeRef.current = systemPlayback ? CAPTURE_SYSTEM_PLAYBACK : 'microphone'
     let context
     let media
     let worklet
@@ -66,11 +74,25 @@ export function useLiveTranslate({ open }) {
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext
       if (!AudioContext || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error(t('当前浏览器不支持实时翻译'))
+        throw new Error(systemPlayback ? systemPlaybackGuidance(settings?.platform) : t('当前浏览器不支持实时翻译'))
+      }
+      let captureDecision = { kind: 'microphone' }
+      if (systemPlayback) {
+        if (!navigator.mediaDevices.enumerateDevices) throw new Error(systemPlaybackGuidance(settings?.platform))
+        const devices = await navigator.mediaDevices.enumerateDevices()
+        captureDecision = resolveCaptureRequest({
+          capture: settings.capture,
+          devices,
+          selectedDeviceId: settings.playbackDeviceId,
+          platform: settings.platform,
+        })
+        if (captureDecision.kind === 'reject') throw new Error(captureDecision.message)
       }
       context = new AudioContext()
       if (context.state === 'suspended') await context.resume()
-      media = await acquireMicrophoneStream(navigator.mediaDevices)
+      media = systemPlayback
+        ? await acquireSystemPlaybackStream(navigator.mediaDevices, captureDecision.deviceId)
+        : await acquireMicrophoneStream(navigator.mediaDevices)
       const source = context.createMediaStreamSource(media)
       const resampler = createStreamingResampler()
       const playback = createPcmPlaybackQueue({
@@ -130,14 +152,19 @@ export function useLiveTranslate({ open }) {
       socket.addEventListener('close', () => {
         if (socketRef.current === socket) setStatus('idle')
       })
-      socket.send(JSON.stringify({ type: 'session.update', session: settings }))
+      const session = { ...settings }
+      delete session.capture
+      delete session.playbackDeviceId
+      delete session.platform
+      socket.send(JSON.stringify({ type: 'session.update', session }))
       worklet = await createMicrophoneAudioWorkletNode({
         context,
         moduleUrl: microphoneAudioWorkletProcessorUrl,
         onSamples: samples => {
           if (socket.readyState !== WebSocket.OPEN) return
           if (
-            !isNativeLiveTranslateEngine(engineRef.current)
+            captureModeRef.current !== CAPTURE_SYSTEM_PLAYBACK
+            && !isNativeLiveTranslateEngine(engineRef.current)
             && shouldPauseMic(context.currentTime, playbackCursor)
           ) return
           const audio = resampler.process(samples, context.sampleRate, 16000)
@@ -166,7 +193,12 @@ export function useLiveTranslate({ open }) {
       socketRef.current?.close?.()
       socketRef.current = null
       setStatus('idle')
-      setError(t(microphoneErrorMessage(reason, { native: isNativeClient() })) || t('无法开始翻译'))
+      const message = systemPlayback && !reason?.name
+        ? (reason?.message || systemPlaybackGuidance(settings?.platform))
+        : systemPlayback && reason?.name === 'NotFoundError'
+          ? '所选回环输入已经不在，请重新选择后再开始。'
+          : microphoneErrorMessage(reason, { native: isNativeClient() })
+      setError(t(message) || t('无法开始翻译'))
     }
   }, [])
 

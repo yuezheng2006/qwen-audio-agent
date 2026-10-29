@@ -185,6 +185,9 @@ export function publicTask(task, { now = Date.now() } = {}) {
     notificationStatus: task.notificationStatus,
     notificationDeliveredAt: task.notificationDeliveredAt,
     schedule: task.schedule || null,
+    ...(task.recurrenceStartAt !== null && task.recurrenceStartAt !== undefined
+      ? { recurrenceStartAt: Number(task.recurrenceStartAt) }
+      : {}),
     timeoutMs: task.timeoutMs || null,
   }
 }

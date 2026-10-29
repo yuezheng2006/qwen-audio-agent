@@ -1,5 +1,4 @@
 import { resolve } from 'node:path'
-import { updateDesktopConfig } from '../../../scripts/lingora-environment.mjs'
 import { isAllowedAgentProtocol } from '../../../shared/backend/roster.mjs'
 import { inspectBackendSetups } from '../../../shared/backend/setup.mjs'
 import {
@@ -7,6 +6,13 @@ import {
   serviceCredentialFlags,
   validateServiceCredential,
 } from '../../../shared/service-credentials.mjs'
+
+// Desktop persistence is not part of the server-only distribution. Keep the
+// environment API available when the optional desktop scripts are pruned.
+const environmentPersistence = await import('../../../scripts/lingora-environment.mjs')
+  .catch(() => null)
+const updateDesktopConfig = environmentPersistence?.updateDesktopConfig
+  || (() => false)
 
 const MANAGED_PROCESS_BACKENDS = new Set(['opencode', 'openclaw'])
 

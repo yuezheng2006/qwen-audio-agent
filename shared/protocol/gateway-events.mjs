@@ -225,12 +225,15 @@ const GatewayClientPayloadSchemas = Object.freeze({
   [GatewayClientEvent.INPUT_MESSAGE]: GatewayInputMessagePayloadSchema,
   [GatewayClientEvent.PLAYBACK_STARTED]: z.object({
     responseId: z.string().min(1),
+    playedMs: z.number().finite().nonnegative().optional(),
   }).passthrough(),
   [GatewayClientEvent.PLAYBACK_ENDED]: z.object({
     responseId: z.string().min(1),
+    playedMs: z.number().finite().nonnegative().optional(),
   }).passthrough(),
   [GatewayClientEvent.PLAYBACK_CANCELLED]: z.object({
     responseId: z.string().min(1),
+    playedMs: z.number().finite().nonnegative().optional(),
     reason: z.string().optional(),
   }).passthrough(),
 })
@@ -298,6 +301,20 @@ const GatewayVoicePayloadSchemas = Object.freeze({
   }).passthrough(),
   [GatewayServerEvent.TRANSCRIPT_DISCARD]: z.object({
     role: z.enum(['user', 'assistant']),
+  }).passthrough(),
+  [GatewayServerEvent.TURN_PLAN]: z.object({
+    responseId: z.string().min(1),
+    intents: z.array(z.object({
+      id: z.string(),
+      name: z.string(),
+      summary: z.string(),
+      status: z.string(),
+    })),
+    commands: z.array(z.object({
+      id: z.string(),
+      intentId: z.string(),
+      tool: z.string(),
+    })),
   }).passthrough(),
   [GatewayServerEvent.TOOL_CALL]: z.object({
     callId: z.string().min(1),

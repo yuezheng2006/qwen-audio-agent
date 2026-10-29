@@ -51,7 +51,12 @@ for (const { key } of REALTIME_PROVIDERS) {
       assert.deepEqual(provider.headers(), { Authorization: 'Bearer frontend-test-secret' })
     }
     const description = describeActiveRealtime()
-    assert.deepEqual(description.providers.map(item => item.key), [key])
+    // Cascade is a local pipeline with its own STT/LLM/TTS keys. It is not
+    // another copy of the unified frontend connection under test.
+    assert.deepEqual(
+      description.providers.map(item => item.key).filter(item => item !== 'cascade'),
+      [key],
+    )
     assert.doesNotMatch(JSON.stringify(description), /frontend-test-secret|backend-only/)
     for (const other of REALTIME_PROVIDERS.filter(item => item.key !== key)) {
       const inactive = providerRuntimeConfiguration(other.key)

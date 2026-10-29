@@ -23,6 +23,7 @@ test('default layout separates user assets, state and disposable cache', () => {
     dataDirectory: resolve(config, 'data'),
     stateDirectory: resolve(config, 'state'),
     cacheDirectory: resolve(config, 'cache'),
+    modelDirectory: resolve(config, 'data/models'),
     sharedWorkspace: resolve(config, 'data/workspace'),
   })
   const custom = resolveRuntimePaths({ env: { XDG_CONFIG_HOME: '/custom' } })
@@ -73,6 +74,22 @@ test('config.env directory overrides are resolved before forwarding to children'
   assert.equal(existsSync(paths.dataDirectory), false)
   const child = resolveRuntimePaths({ env: runtimePathEnvironment(paths), baseDirectory: '/different' })
   assert.deepEqual(child, resolveRuntimePaths({ env, baseDirectory: root }))
+})
+
+test('model assets default to shared data and support an explicit directory', () => {
+  const defaults = resolveRuntimePaths({
+    env: { QWAUDIO_CONFIG_DIR: '/config', QWAUDIO_DATA_DIR: '/data' },
+  })
+  assert.equal(defaults.modelDirectory, resolve('/data/models'))
+  const custom = resolveRuntimePaths({
+    env: {
+      QWAUDIO_CONFIG_DIR: '/config',
+      QWAUDIO_DATA_DIR: '/data',
+      QWEN_AUDIO_MODEL_DIR: '/models',
+    },
+  })
+  assert.equal(custom.modelDirectory, resolve('/models'))
+  assert.equal(runtimePathEnvironment(custom).QWEN_AUDIO_MODEL_DIR, resolve('/models'))
 })
 
 test('all backend defaults follow the shared workspace, with explicit backend overrides', t => {

@@ -53,6 +53,31 @@ test('parses independent TUI and WebUI client commands', () => {
   assert.equal(web.openBrowser, false)
 })
 
+test('parses local model management commands', () => {
+  const install = parseArguments(['models', 'install', 'qwen3-base', '--yes', '--json'], {})
+  assert.equal(install.command, 'models')
+  assert.equal(install.modelAction, 'install')
+  assert.equal(install.modelTarget, 'qwen3-base')
+  assert.equal(install.yes, true)
+  assert.equal(install.json, true)
+  assert.equal(parseArguments(['models', 'list'], {}).modelAction, 'list')
+  assert.throws(() => parseArguments(['models', 'verify'], {}), /需要模型 ID/)
+})
+
+test('parses local voice generation inputs', () => {
+  const options = parseArguments([
+    'voice', 'generate', 'qwen3-tts-customvoice-q8',
+    '--text', '你好',
+    '--output', 'hello.wav',
+    '--speaker', 'Vivian',
+  ], {})
+  assert.equal(options.voiceModel, 'qwen3-tts-customvoice-q8')
+  assert.equal(options.text, '你好')
+  assert.equal(options.output, 'hello.wav')
+  assert.equal(options.speaker, 'Vivian')
+  assert.throws(() => parseArguments(['voice', 'generate', 'qwen3'], {}), /--text 和 --output/)
+})
+
 test('shows help for subcommands that otherwise require arguments', () => {
   for (const argv of [
     ['install', '--help'],

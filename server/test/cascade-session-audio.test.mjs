@@ -69,7 +69,7 @@ class FakeRecognizer {
   }
 }
 
-function makeSession({ finalText = '', failStart = false, streamChat } = {}) {
+function makeSession({ finalText = '', failStart = false, streamChat, turnDetector, turnDetection } = {}) {
   const ws = new FakeWs()
   const recognizers = []
   const synthesizer = {
@@ -80,8 +80,9 @@ function makeSession({ finalText = '', failStart = false, streamChat } = {}) {
     abort() { this.aborted = true },
   }
   const session = new CascadeSession(ws, {
-    cascadeConfig,
+    cascadeConfig: { ...cascadeConfig, turnDetection },
     adapters: {
+      turnDetector,
       createRecognizer: (_config, handlers) => {
         const recognizer = new FakeRecognizer(handlers, { finalText, failStart })
         recognizers.push(recognizer)
@@ -243,5 +244,67 @@ test('cascade diagnostics report physical speech end before ASR completion and r
   assert.equal(timing.find(event => event.name === 'tts_connection_ready').response_id, responseId)
   assert.ok(timing.every(event => Number.isFinite(event.ms) && event.ms >= 0))
   assert.ok(!JSON.stringify(timing).includes('测试文字'))
+  session.dispose()
+})
+
+function detector(predict) {
+  return { provider: 'smart-turn', predict, dispose() {} }
+}
+
+test('Smart Turn incomplete keeps ASR open and bounds the extra wait', async () => {
+  const { ws, session, recognizers } = makeSession({ finalText: '完整句子', turnDetector: detector(async () => ({ complete: false, probability: 0.1 })), turnDetection: { maxWaitMs: 50 } })
+  speak(ws)
+  await settle()
+  assert.ok(session.utterance)
+  assert.equal(ws.eventsOfType('response.created').length, 0)
+  await new Promise(resolve => setTimeout(resolve, 70))
+  assert.equal(recognizers.length, 1)
+  assert.equal(ws.eventsOfType('response.created').length, 1)
+  session.dispose()
+})
+
+test('Smart Turn resume preserves ASR and discards a stale complete result', async () => {
+  let finish
+  const { ws, session, recognizers } = makeSession({ finalText: '继续说', turnDetector: detector(() => new Promise(resolve => { finish = resolve })) })
+  speak(ws)
+  const original = session.utterance
+  for (let i = 0; i < 10; i++) sendAudio(ws, frame(20, 3000))
+  finish({ complete: true, probability: 0.9 })
+  await settle()
+  assert.equal(session.utterance, original)
+  assert.equal(recognizers.length, 1)
+  assert.equal(ws.eventsOfType('response.created').length, 0)
+  session.dispose()
+})
+
+test('Smart Turn late prediction after close cannot create a response', async () => {
+  let finish
+  const { ws, session } = makeSession({ finalText: '完成', turnDetector: detector(() => new Promise(resolve => { finish = resolve })) })
+  speak(ws)
+  session.dispose()
+  finish({ complete: true })
+  await settle()
+  assert.equal(ws.eventsOfType('response.created').length, 0)
+})
+
+test('Smart Turn completion and inference failure both finalize a turn', async () => {
+  for (const predict of [async () => ({ complete: true, probability: 0.95 }), async () => { throw new Error('failed') }]) {
+    const { ws, session } = makeSession({ finalText: '完成', turnDetector: detector(predict) })
+    speak(ws)
+    await settle()
+    assert.equal(ws.eventsOfType('response.created').length, 1)
+    assert.equal(ws.eventsOfType('cascade.turn_decision').length, 1)
+    session.dispose()
+  }
+})
+
+test('new speech cancels the incomplete grace timer', async () => {
+  const { ws, session } = makeSession({ finalText: '继续', turnDetector: detector(async () => ({ complete: false })), turnDetection: { maxWaitMs: 50 } })
+  speak(ws)
+  await settle()
+  for (let i = 0; i < 10; i++) sendAudio(ws, frame(20, 3000))
+  await new Promise(resolve => setTimeout(resolve, 80))
+  assert.ok(session.utterance)
+  assert.equal(ws.eventsOfType('response.created').length, 0)
   session.dispose()
 })

@@ -27,11 +27,15 @@ export function resolveRuntimePaths({
     ? resolve(baseDirectory, env[key])
     : resolve(configDirectory, fallback)
   const dataDirectory = directory('QWAUDIO_DATA_DIR', 'data')
+  const modelDirectory = env.QWEN_AUDIO_MODEL_DIR
+    ? resolve(baseDirectory, env.QWEN_AUDIO_MODEL_DIR)
+    : resolve(dataDirectory, 'models')
   return {
     configDirectory,
     dataDirectory,
     stateDirectory: directory('QWAUDIO_STATE_DIR', defaultStateDirectory || 'state'),
     cacheDirectory: directory('QWAUDIO_CACHE_DIR', 'cache'),
+    modelDirectory,
     sharedWorkspace: defaultBackendWorkspace(dataDirectory, env, baseDirectory),
   }
 }
@@ -39,11 +43,13 @@ export function resolveRuntimePaths({
 // Propagate resolved absolute paths to child processes, including background
 // services which cannot inherit the shell that originally configured them.
 export function runtimePathEnvironment(paths) {
-  return {
+  const environment = {
     QWAUDIO_CONFIG_DIR: paths.configDirectory,
     QWAUDIO_DATA_DIR: paths.dataDirectory,
     QWAUDIO_STATE_DIR: paths.stateDirectory,
     QWAUDIO_CACHE_DIR: paths.cacheDirectory,
     QWAUDIO_WORKSPACE: paths.sharedWorkspace,
   }
+  if (paths.modelDirectory) environment.QWEN_AUDIO_MODEL_DIR = paths.modelDirectory
+  return environment
 }

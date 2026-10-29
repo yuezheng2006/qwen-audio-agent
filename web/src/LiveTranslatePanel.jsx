@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   LIVE_TRANSLATE_ENGINES,
   LIVE_TRANSLATE_PACING_IDS,
@@ -9,6 +9,14 @@ import {
   speakerCaption,
   targetLanguages,
 } from '../../shared/live-translate.mjs'
+import {
+  CAPTURE_MICROPHONE,
+  CAPTURE_SYSTEM_PLAYBACK,
+  detectClientPlatform,
+  isLikelyLoopbackInput,
+  planSystemPlaybackCapture,
+  systemPlaybackGuidance,
+} from '../../shared/system-playback.mjs'
 import { apiUrl } from './app-paths.js'
 import { t } from './i18n.js'
 import {
@@ -57,6 +65,13 @@ export default function LiveTranslatePanel({ open }) {
   const [speakError, setSpeakError] = useState('')
   const [showDemo, setShowDemo] = useState(false)
   const [showOptions, setShowOptions] = useState(false)
+  const [capture, setCapture] = useState(CAPTURE_MICROPHONE)
+  const [playbackDeviceId, setPlaybackDeviceId] = useState('')
+  const [playbackInputs, setPlaybackInputs] = useState([])
+  const [playbackReady, setPlaybackReady] = useState(false)
+  const [playbackNote, setPlaybackNote] = useState('')
+  const [revealingDevices, setRevealingDevices] = useState(false)
+  const platform = useMemo(() => detectClientPlatform(), [])
   const audioRef = useRef(null)
   const speakTokenRef = useRef(0)
   const session = useLiveTranslate({ open })
@@ -65,6 +80,62 @@ export default function LiveTranslatePanel({ open }) {
   const log = session.log
   const lines = translationLines(log)
   const script = translationScript(log)
+
+  const refreshPlaybackInputs = useCallback(async () => {
+    const media = navigator.mediaDevices
+    if (!media?.enumerateDevices) {
+      setPlaybackInputs([])
+      setPlaybackNote('')
+      setPlaybackReady(true)
+      return
+    }
+    try {
+      const devices = await media.enumerateDevices()
+      setPlaybackInputs(devices.filter(item => item.kind === 'audioinput'))
+      setPlaybackNote('')
+    } catch {
+      setPlaybackInputs([])
+      setPlaybackNote('无法读取音频设备列表。没有回环输入时不会开始播放内容转写。')
+    } finally {
+      setPlaybackReady(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open || capture !== CAPTURE_SYSTEM_PLAYBACK) return undefined
+    let cancelled = false
+    refreshPlaybackInputs().catch(() => {
+      if (!cancelled) setPlaybackNote(systemPlaybackGuidance(platform))
+    })
+    return () => { cancelled = true }
+  }, [open, capture, platform, refreshPlaybackInputs])
+
+  const revealPlaybackLabels = useCallback(async () => {
+    const media = navigator.mediaDevices
+    if (!media?.getUserMedia) {
+      setPlaybackNote(systemPlaybackGuidance(platform))
+      return
+    }
+    setRevealingDevices(true)
+    try {
+      const stream = await media.getUserMedia({ audio: true })
+      stream.getTracks().forEach(track => track.stop())
+      await refreshPlaybackInputs()
+    } catch (reason) {
+      setPlaybackNote(reason?.message || systemPlaybackGuidance(platform))
+    } finally {
+      setRevealingDevices(false)
+    }
+  }, [platform, refreshPlaybackInputs])
+
+  const chooseCapture = next => {
+    setCapture(next)
+    if (next === CAPTURE_SYSTEM_PLAYBACK) {
+      setMode('one-way')
+      setListen('always')
+      setOutput('text')
+    }
+  }
 
   const stopSpeak = useCallback(() => {
     speakTokenRef.current += 1
@@ -139,9 +210,9 @@ export default function LiveTranslatePanel({ open }) {
     const next = resolveLiveTranslateScenario(id)
     setScenario(next.id)
     setEngine(next.engine)
-    setMode(next.mode)
-    setListen(next.listen)
-    setOutput(next.output)
+    setMode(capture === CAPTURE_SYSTEM_PLAYBACK ? 'one-way' : next.mode)
+    setListen(capture === CAPTURE_SYSTEM_PLAYBACK ? 'always' : next.listen)
+    setOutput(capture === CAPTURE_SYSTEM_PLAYBACK ? 'text' : next.output)
     setSourceLanguage(next.sourceLanguage)
     setTargetLanguage(next.targetLanguage)
   }
@@ -162,7 +233,16 @@ export default function LiveTranslatePanel({ open }) {
     pacing,
     output,
     listen: mode === 'conversation' ? 'tap' : listen,
+    capture,
+    playbackDeviceId,
+    platform,
   }
+  const playbackPlan = capture === CAPTURE_SYSTEM_PLAYBACK
+    ? (playbackReady
+      ? planSystemPlaybackCapture({ devices: playbackInputs, selectedDeviceId: playbackDeviceId, platform })
+      : { status: 'loading', guidance: systemPlaybackGuidance(platform) })
+    : null
+  const playbackBlocked = Boolean(playbackPlan && playbackPlan.status !== 'ready')
   const native = isNativeLiveTranslateEngine(engine)
   const scenarioLabel = t(preset.label)
   const engineLabel = t(LIVE_TRANSLATE_ENGINES.find(item => item.id === engine)?.label || engine)
@@ -180,7 +260,11 @@ export default function LiveTranslatePanel({ open }) {
       <header className="live-translate-heading">
         <div>
           <h2>{t('实时翻译')}</h2>
-          <p>{mode === 'conversation' ? t('两个人不共享一种语言时，按住各自一侧说话。') : t(preset.caption)}</p>
+          <p>{capture === CAPTURE_SYSTEM_PLAYBACK
+            ? t('转写正在播放的会议、播客或无字幕视频。只听所选回环输入，不会把麦克风当成系统声音。')
+            : mode === 'conversation'
+              ? t('两个人不共享一种语言时，按住各自一侧说话。')
+              : t(preset.caption)}</p>
         </div>
         <div className="live-translate-modes" role="group" aria-label={t('翻译方式')}>
           <button type="button" className="live-translate-mode ui-structural-button" aria-label={t('单向听译')} aria-pressed={mode === 'one-way'} disabled={live} onClick={() => setMode('one-way')}>
@@ -188,6 +272,7 @@ export default function LiveTranslatePanel({ open }) {
             <strong>{t('单向听译')}</strong>
           </button>
           <button type="button" className="live-translate-mode ui-structural-button" aria-label={t('双向对话')} aria-pressed={mode === 'conversation'} disabled={live} onClick={() => {
+            setCapture(CAPTURE_MICROPHONE)
             setMode('conversation')
             setListen('tap')
             if (sourceLanguage === 'auto') setSourceLanguage(targetLanguage === 'zh-CN' ? 'en' : 'zh-CN')
@@ -197,15 +282,63 @@ export default function LiveTranslatePanel({ open }) {
           </button>
         </div>
         {live ? (
-          <Button variant="danger" onClick={session.stop}>{t('停止翻译')}</Button>
+          <Button variant="danger" onClick={session.stop}>{capture === CAPTURE_SYSTEM_PLAYBACK ? t('停止转写') : t('停止翻译')}</Button>
         ) : (
-          <Button variant="primary" className="voice-primary-btn" disabled={session.status === 'connecting'} onClick={() => session.start(settings)}>
-            {session.status === 'connecting' ? t('正在接通…') : t('开始翻译')}
+          <Button variant="primary" className="voice-primary-btn" disabled={session.status === 'connecting' || playbackBlocked} onClick={() => session.start(settings)}>
+            {session.status === 'connecting' ? t('正在接通…') : capture === CAPTURE_SYSTEM_PLAYBACK ? t('开始转写') : t('开始翻译')}
           </Button>
         )}
       </header>
 
       {session.error && <p className="settings-error" role="alert">{session.error}</p>}
+
+      <div className="live-translate-playback">
+        <ChipGroup
+          label={t('音源')}
+          value={capture}
+          onChange={chooseCapture}
+          disabled={live}
+          items={[
+            { value: CAPTURE_MICROPHONE, label: t('麦克风') },
+            { value: CAPTURE_SYSTEM_PLAYBACK, label: t('播放内容') },
+          ]}
+        />
+        {capture === CAPTURE_SYSTEM_PLAYBACK && (
+          <>
+            <p className="studio-form-hint">{t(playbackPlan?.guidance || systemPlaybackGuidance(platform))}</p>
+            <p className="studio-form-hint">{t('默认只出字幕，避免朗读声被回环再次送进识别。')}</p>
+            <label className="live-translate-field">
+              <span>{t('回环输入')}</span>
+              <select
+                aria-label={t('回环输入')}
+                value={playbackDeviceId}
+                disabled={live}
+                onChange={event => setPlaybackDeviceId(event.target.value)}
+              >
+                <option value="">{t('自动选择回环输入')}</option>
+                {playbackInputs.map((device, index) => {
+                  const name = String(device.label || '').trim() || t('输入 {index}', { index: index + 1 })
+                  const label = isLikelyLoopbackInput(device) ? t('回环 · {label}', { label: name }) : name
+                  return <option key={device.deviceId || index} value={device.deviceId}>{label}</option>
+                })}
+              </select>
+            </label>
+            {playbackPlan?.status === 'ready' && playbackPlan.explicit && !playbackPlan.loopback && (
+              <p className="studio-form-hint" role="status">{t('所选设备名称不像回环输入。开始后只听这个输入。')}</p>
+            )}
+            {playbackPlan?.status === 'choose' && (
+              <p role="status">{t('有多个回环输入，请先选定一个再开始播放内容转写。')}</p>
+            )}
+            {playbackPlan?.status === 'needs-labels' && (
+              <Button variant="quiet" disabled={revealingDevices} onClick={revealPlaybackLabels}>
+                {revealingDevices ? t('正在检查输入设备…') : t('读取设备名称')}
+              </Button>
+            )}
+            {playbackPlan?.status === 'loading' && <p role="status">{t('正在检查输入设备…')}</p>}
+            {playbackNote && <p className="settings-error" role="alert">{t(playbackNote)}</p>}
+          </>
+        )}
+      </div>
 
       <CollapsibleRoot className="live-translate-setup" open={showOptions} onOpenChange={setShowOptions}>
         <div className="live-translate-setup-primary">
@@ -273,12 +406,15 @@ export default function LiveTranslatePanel({ open }) {
 
       <div className="live-translate-meta">
         <ol className="live-translate-pipeline" aria-label={t('翻译管线')}>
-          {PIPELINE.map(([id, label], index) => (
-            <li key={id} data-active={log.pipeline === id || (!live && id === 'mic') ? 'true' : undefined}>
-              {index > 0 && <span aria-hidden="true">→</span>}
-              <strong>{t(label)}</strong>
-            </li>
-          ))}
+          {PIPELINE.map(([id, label], index) => {
+            const step = capture === CAPTURE_SYSTEM_PLAYBACK && id === 'mic' ? '播放内容' : label
+            return (
+              <li key={id} data-active={log.pipeline === id || (!live && id === 'mic') ? 'true' : undefined}>
+                {index > 0 && <span aria-hidden="true">→</span>}
+                <strong>{t(step)}</strong>
+              </li>
+            )
+          })}
         </ol>
         <p className="studio-form-hint">
           {showDemo && !live
@@ -338,7 +474,7 @@ export default function LiveTranslatePanel({ open }) {
             ))}
             {log.sourceDraft && <p className="is-draft">{log.sourceDraft}</p>}
             {!log.turns.length && !log.sourceDraft && (
-              <p className="is-empty">{live ? t('正在听…') : scenario === 'speakers' ? t('开始后，每句话会标出说话人。') : scenario === 'context' ? t('先说人名或术语，后面的同音词会按前文来译。') : t('开始后，原文会出现在这里。')}</p>
+              <p className="is-empty">{live ? t('正在听…') : capture === CAPTURE_SYSTEM_PLAYBACK ? t('开始后，播放内容的原文会出现在这里。') : scenario === 'speakers' ? t('开始后，每句话会标出说话人。') : scenario === 'context' ? t('先说人名或术语，后面的同音词会按前文来译。') : t('开始后，原文会出现在这里。')}</p>
             )}
           </div>
         </section>

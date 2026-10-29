@@ -15,6 +15,51 @@
 
 export const DEFAULT_FFT_SIZE = 1024
 export const DEFAULT_BARS = 28
+// 40 ms at 24 kHz, the mock renderer's 25 fps frame.
+export const MOCK_FRAME_SAMPLES = 960
+
+export function floatSamplesToPcm16(samples) {
+  const pcm = new Int16Array(samples.length)
+  for (let i = 0; i < samples.length; i++) {
+    const unit = samples[i] * 32768
+    pcm[i] = unit < -32768 ? -32768 : unit > 32767 ? 32767 : Math.round(unit)
+  }
+  return pcm
+}
+
+// Holds reply PCM until a full mock frame is available. A short Realtime
+// chunk stays queued, matching the renderer's refusal to paint a partial frame.
+export function createPcmFrameQueue({ frameSamples = MOCK_FRAME_SAMPLES } = {}) {
+  const chunks = []
+  let queued = 0
+  return {
+    get queued() { return queued },
+    push(int16) {
+      if (!int16?.length) return
+      chunks.push(int16)
+      queued += int16.length
+    },
+    takeFrame() {
+      if (queued < frameSamples) return null
+      const frame = new Int16Array(frameSamples)
+      let filled = 0
+      while (filled < frameSamples && chunks.length) {
+        const chunk = chunks[0]
+        const take = Math.min(chunk.length, frameSamples - filled)
+        frame.set(chunk.subarray(0, take), filled)
+        filled += take
+        if (take === chunk.length) chunks.shift()
+        else chunks[0] = chunk.subarray(take)
+      }
+      queued -= filled
+      return frame
+    },
+    reset() {
+      chunks.length = 0
+      queued = 0
+    },
+  }
+}
 export const DEFAULT_MIN_HZ = 80
 export const DEFAULT_MAX_HZ = 8000
 
@@ -204,6 +249,24 @@ export function createSpectrumRenderer({
   const prev = new Float32Array(bars)
   let filled = 0
 
+  function levels() {
+    const raw = barEnergies(window, { bars, sampleRate, fftSize, minHz, maxHz })
+    const count = Math.max(1, filled)
+    let sum = 0
+    for (let i = fftSize - count; i < fftSize; i++) sum += window[i] * window[i]
+    const rms = Math.sqrt(sum / count)
+    const volume = Math.min(1, rms / volumeReference)
+    const next = new Float32Array(bars)
+    for (let b = 0; b < bars; b++) {
+      const target = raw[b] * volume
+      prev[b] = target > prev[b]
+        ? attack * target + (1 - attack) * prev[b]
+        : release * prev[b] + (1 - release) * target
+      next[b] = prev[b]
+    }
+    return next
+  }
+
   return {
     get bars() { return bars },
     // int16: Int16Array of newly published samples (PCM s16le, oldest first).
@@ -219,23 +282,16 @@ export function createSpectrumRenderer({
       for (let i = 0; i < n; i++) window[fftSize - n + i] = int16[i] / 32768
       filled = Math.min(fftSize, filled + n)
     },
+    // Smoothed 0..1 bar levels. Same step the I420 frame uses.
+    levels,
+    reset() {
+      window.fill(0)
+      prev.fill(0)
+      filled = 0
+    },
     // Render the current window into an I420 frame.
     frame() {
-      const raw = barEnergies(window, { bars, sampleRate, fftSize, minHz, maxHz })
-      const count = Math.max(1, filled)
-      let sum = 0
-      for (let i = fftSize - count; i < fftSize; i++) sum += window[i] * window[i]
-      const rms = Math.sqrt(sum / count)
-      const volume = Math.min(1, rms / volumeReference)
-      const levels = new Float32Array(bars)
-      for (let b = 0; b < bars; b++) {
-        const target = raw[b] * volume
-        prev[b] = target > prev[b]
-          ? attack * target + (1 - attack) * prev[b]
-          : release * prev[b] + (1 - release) * target
-        levels[b] = prev[b]
-      }
-      return drawSpectrumI420({ width, height, levels })
+      return drawSpectrumI420({ width, height, levels: levels() })
     },
   }
 }

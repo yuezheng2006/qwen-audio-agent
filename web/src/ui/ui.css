@@ -245,6 +245,74 @@
   padding-inline-end: calc(var(--control-padding-inline) + var(--icon-size-sm));
 }
 
+.ui-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  min-height: 16rem;
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+
+.ui-empty-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--color-accent) 28%, transparent), transparent 68%),
+    color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-surface));
+  color: var(--color-accent);
+}
+
+.ui-empty-mark::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
+  border-radius: calc(var(--radius-lg) - 6px);
+  pointer-events: none;
+}
+
+.ui-empty-art {
+  display: grid;
+  place-items: center;
+}
+
+.ui-empty-copy {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  max-width: 22rem;
+}
+
+.ui-empty-copy h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-ui);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-tight);
+}
+
+.ui-empty-copy p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+  line-height: var(--line-body);
+}
+
+.ui-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-overlay,
   .ui-dialog,

@@ -1,5 +1,5 @@
 appId: ai.qwenaudio.agent
-productName: Qwen Audio Agent
+productName: Lingora
 # Resolve Electron from the installed, lockfile-pinned desktop dependency.
 afterPack: scripts/desktop-after-pack.mjs
 asar: true
@@ -33,6 +33,12 @@ files:
   - desktop/build/trayTemplate*.png
   - server/src/**/*
   - shared/**/*
+  # Gateway routes keep a small set of runtime helpers as source-relative
+  # imports. They must remain inside app.asar; extraResources is for spawned
+  # external runtimes and cannot satisfy these imports.
+  - scripts/lib/**/*
+  - scripts/lingora-environment.mjs
+  - scripts/runtime/**/*
   - web/dist/**/*
   - package.json
   - LICENSE
@@ -51,14 +57,14 @@ extraResources:
 
 mac:
   category: public.app-category.productivity
-  icon: desktop/build/icon.icns
+  icon: clients/lingora-desktop/src-tauri/icons/icon.icns
   hardenedRuntime: true
   entitlements: desktop/build/entitlements.mac.plist
   entitlementsInherit: desktop/build/entitlements.mac.inherit.plist
   notarize: true
   extendInfo:
     LSUIElement: true
-    NSMicrophoneUsageDescription: Qwen Audio Agent 需要使用麦克风进行实时语音对话。
+    NSMicrophoneUsageDescription: 聆界 Lingora 需要使用麦克风进行实时语音对话。
   target:
     - dmg
     - zip
@@ -87,7 +93,7 @@ nsis:
   perMachine: false
 
 dmg:
-  title: Qwen Audio Agent
+  title: 聆界 · Lingora
   backgroundColor: "#f5f6f7"
   window:
     width: 540

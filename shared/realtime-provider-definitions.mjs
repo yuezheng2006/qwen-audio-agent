@@ -80,6 +80,16 @@ export function realtimeProfileFieldKey(field) { return field.slot }
 
 function settingsProvider(value = DEFAULT_REALTIME_PROVIDER) {
   const key = String(value || DEFAULT_REALTIME_PROVIDER).trim().toLowerCase()
+  // Cascade is a local frontend. It keeps its own provider name and reuses
+  // DashScope's connection slots, so a cascade config.env still loads.
+  if (key === 'cascade') {
+    const dashscope = REALTIME_PROVIDERS.find(item => item.key === 'dashscope')
+    return Object.freeze({
+      ...dashscope,
+      key: 'cascade',
+      aliases: Object.freeze(['cascade']),
+    })
+  }
   const provider = REALTIME_PROVIDERS.find(item => item.key === key || item.aliases.includes(key))
   if (!provider) throw new Error('Unsupported realtime provider: ' + key)
   return provider
@@ -101,6 +111,7 @@ export function migrateRealtimeFileEnvironment(input = {}, providerName = input.
 export function mergeRealtimeEnvironment(base = {}, overrides = {}) {
   const previous = settingsProvider(base.QWEN_AUDIO_REALTIME_PROVIDER)
   const selected = settingsProvider(overrides.QWEN_AUDIO_REALTIME_PROVIDER ?? previous.key)
+  const legacyKey = selected.key === 'cascade' ? 'dashscope' : selected.key
   const result = { ...base }
   if (previous.key !== selected.key) {
     for (const field of REALTIME_SETTING_SLOTS) delete result[field.environment[0]]
@@ -109,7 +120,7 @@ export function mergeRealtimeEnvironment(base = {}, overrides = {}) {
   // A higher-priority legacy Omni voice (including blank) overrides a lower
   // canonical voice only for Omni. An explicit canonical value in the same
   // source still wins. Use the merged model when that source only sets voice.
-  if (selected.key === 'dashscope'
+  if (legacyKey === 'dashscope'
     && overrides.QWEN_AUDIO_REALTIME_VOICE === undefined
     && legacyOmniVoiceFromEnvironment(overrides, result.QWEN_AUDIO_REALTIME_MODEL) !== undefined) {
     delete result.QWEN_AUDIO_REALTIME_VOICE
@@ -120,8 +131,8 @@ export function mergeRealtimeEnvironment(base = {}, overrides = {}) {
   // resolution: another source may switch Omni to Audio (and back) afterwards.
   return {
     ...result,
-    ...legacyRealtimeEnvironment(result, selected.key, { deferModelVoice: true }),
-    ...legacyRealtimeEnvironment(overrides, selected.key, { deferModelVoice: true }),
+    ...legacyRealtimeEnvironment(result, legacyKey, { deferModelVoice: true }),
+    ...legacyRealtimeEnvironment(overrides, legacyKey, { deferModelVoice: true }),
   }
 }
 

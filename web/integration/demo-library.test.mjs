@@ -169,7 +169,7 @@ test(
         mediaPreviews += 1;
       }
     }
-    assert.equal(mediaPreviews, 2);
+    assert.equal(mediaPreviews, 3);
     assert(
       downloaded.size >= 12,
       "text, audio, video and subtitle assets must be covered",

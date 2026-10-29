@@ -2,7 +2,7 @@
  * Explicit structural exclusions retain their own geometry and visual treatment.
  * :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) scopes this migration above legacy page selectors without forced declarations.
  */
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .header-settings-quiet, .composer-attach, .composer-send, .studio-history-heading, .studio-history-action, .studio-history-tabs .ui-toggle-item, [role="tab"], [role="option"], [role="switch"])),
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .header-settings-quiet, .voice-text-btn, .catalogue-settings-link, .composer-attach, .composer-send, .studio-history-heading, .studio-history-action, .studio-history-tabs .ui-toggle-item, [role="tab"], [role="option"], [role="switch"])),
 :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-button {
   box-sizing: border-box;
   display: inline-flex;
@@ -57,12 +57,12 @@
   border-color: var(--color-danger);
   background: var(--color-danger-muted);
 }
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .header-settings-quiet, .composer-attach, .composer-send, .studio-history-heading, .studio-history-action, .studio-history-tabs .ui-toggle-item, [role="tab"], [role="option"], [role="switch"])):hover:not(:disabled):not([aria-disabled="true"]),
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:not(:where(.ui-structural-button, .rail-item, .settings-nav-item, .overview-card, .studio-voice-card, .voice-card, .demo-scenario, .domain-persona-card, .conversation-history-select, .mic-orb, .desktop-orb, .header-mic, .session-action, .audio-ui-play, .conversation-settings-trigger, .header-settings-quiet, .voice-text-btn, .catalogue-settings-link, .composer-attach, .composer-send, .studio-history-heading, .studio-history-action, .studio-history-tabs .ui-toggle-item, [role="tab"], [role="option"], [role="switch"])):hover:not(:disabled):not([aria-disabled="true"]),
 :is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) .ui-button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-control-hover);
   border-color: var(--color-accent);
 }
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .permission-allow, .singing-submit):hover:not(:disabled) {
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .permission-allow, .singing-submit):hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-primary-hover);
   color: var(--color-primary-ink);
 }
@@ -70,7 +70,7 @@
   background: var(--color-control-active);
   border-color: var(--color-focus-ring);
 }
-:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) :is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .permission-allow, .singing-submit):active:not(:disabled) {
+:is(#root, [role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) button:is(.ui-button--primary, .voice-primary-btn, .studio-generate-button, .permission-allow, .singing-submit):active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-primary-active);
   color: var(--color-primary-ink);
 }
@@ -137,6 +137,7 @@
 #root .app .brand em,
 #root .app .lingora-wordmark em { color: var(--color-accent); }
 #root .app .lingora-mark > svg { filter: drop-shadow(0 0 8px var(--color-accent-muted)); }
+#root .app .lingora-mark > img { filter: none; }
 #root .app .brand small,
 #root .app .backend,
 #root .app .status,
@@ -243,3 +244,9 @@
   border-color: var(--color-accent);
   color: var(--color-text-primary);
 }
+
+/* Icons never absorb text space; labelled actions are not square icon buttons. */
+:is(#root, [role="dialog"], [data-radix-popper-content-wrapper]) button > .ui-icon { flex: 0 0 auto; display: block; }
+:is(#root, [role="dialog"]) .studio-history-download { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 72px; max-width: none; padding: 6px 10px; white-space: nowrap; }
+:is(#root, [role="dialog"]) .studio-history-download .studio-download-label { white-space: nowrap; }
+#root .studio-workbench.studio-workbench--focused .studio-advanced-toggle { max-width: none; width: 100%; padding-inline: 12px; }

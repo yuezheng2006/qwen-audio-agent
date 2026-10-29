@@ -731,7 +731,7 @@ test('reference Client reports an occupied lease without retrying', async () => 
 test('reference Client treats an occupied error payload as admission denial even without a 4002 close', async () => {
   const sockets = []
   const statuses = []
-  const client = new GatewayClient({
+  const _client = new GatewayClient({
     url: 'ws://gateway.test/api/realtime',
     createSocket: () => {
       const socket = new FakeSocket()

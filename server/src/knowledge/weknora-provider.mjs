@@ -115,6 +115,33 @@ export function createWeknoraKnowledgeProvider({
 
   const provider = {
     kind: 'weknora',
+    describe() {
+      return {
+        protocolVersion: 1,
+        key: 'weknora',
+        label: 'WeKnora',
+        capabilities: { scores: true, citations: true, filters: true, ingestion: true },
+      }
+    },
+    async retrieve(request = {}) {
+      const hits = await this.search(request.query, {
+        kbId: request.knowledgeBaseIds?.[0],
+        limit: request.topK || 6,
+      })
+      return {
+        results: hits.map(hit => ({
+          id: hit.id,
+          content: hit.content,
+          score: hit.score,
+          source: {
+            id: hit.sourceId,
+            title: hit.title,
+            locator: hit.relativePath,
+          },
+          metadata: { kbId: hit.kbId, heading: hit.heading },
+        })),
+      }
+    },
     async ingest({ kbId } = {}) {
       return {
         sources: [],

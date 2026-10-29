@@ -1,6 +1,13 @@
 # 音色 = 人设（女娲 Skill）
 
-切换 gallery 音色时，前台会加载对应人物的人格块。
+切换 gallery 音色时，前台会以 Voice Profile 为唯一绑定来源，同时切换以下内容：
+
+- 实际合成音色；
+- `VOICE.md` 中的身份、表达方式与边界；
+- `SKILL.md` 中的人物分析方法（只影响思考与表达方式，不能覆盖工具、安全、记忆和任务规则）；
+- `memoryScopes` 指定的记忆范围：用户偏好（`user`）、长期事实（`memory`）和当前对话（`conversation`）。
+
+未绑定人物的自定义音色使用 `generic` 人设和通用 Skill；旧配置没有声明 `memoryScopes` 时，兼容性默认允许以上三类记忆。
 
 ## 目录约定
 

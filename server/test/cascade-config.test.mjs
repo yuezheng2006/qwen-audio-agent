@@ -155,3 +155,24 @@ test('R2T2 is an optional streaming sidecar and does not inherit the DashScope k
   assert.equal(keyed.stt.url, 'ws://gpu.local:8272/asr_stream_api_v1')
   assert.equal(keyed.stt.language, 'English')
 })
+
+test('local neural VAD has independent probability threshold and explicit fallback selection', () => {
+  const vad = resolveCascadeConfig({ CASCADE_VAD_PROVIDER: 'silero', CASCADE_VAD_MODEL_PATH: '/tmp/test.onnx', CASCADE_VAD_SPEECH_THRESHOLD: '0.7' }).vad
+  assert.equal(vad.provider, 'silero')
+  assert.equal(vad.modelPath, '/tmp/test.onnx')
+  assert.equal(vad.speechThreshold, 0.7)
+  assert.equal(vad.threshold, 0.012)
+  assert.equal(resolveCascadeConfig({ CASCADE_VAD_PROVIDER: 'energy' }).vad.provider, 'energy')
+  assert.equal(resolveCascadeConfig({}).vad.provider, 'auto')
+})
+
+test('Smart Turn defaults to local auto and clamps semantic timing separately from VAD', () => {
+  const defaults = resolveCascadeConfig({})
+  assert.equal(defaults.turnDetection.provider, 'auto')
+  assert.equal(defaults.turnDetection.threshold, 0.5)
+  const config = resolveCascadeConfig({ CASCADE_TURN_DETECTION: 'off', CASCADE_SMART_TURN_THRESHOLD: '5', CASCADE_SMART_TURN_TIMEOUT_MS: '-1', CASCADE_SMART_TURN_MAX_WAIT_MS: '90000' })
+  assert.equal(config.turnDetection.provider, 'off')
+  assert.equal(config.turnDetection.threshold, 0.99)
+  assert.equal(config.turnDetection.timeoutMs, 100)
+  assert.equal(config.turnDetection.maxWaitMs, 5000)
+})

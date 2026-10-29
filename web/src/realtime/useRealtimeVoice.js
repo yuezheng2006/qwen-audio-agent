@@ -17,8 +17,6 @@ import {
 import { GatewayClient } from '../../../shared/gateway-client-sdk.mjs'
 import { gatewayReferenceClientCapabilities } from '../../../shared/gateway/client-profiles.mjs'
 import {
-  audioSchedulingLeadSeconds,
-  createPcmPlaybackQueue,
   createRealtimeAudioSendController,
   createStreamingResampler,
   decodePcm,
@@ -27,6 +25,7 @@ import {
 import { createMicrophoneAudioWorkletNode } from './microphone-audio-worklet.js'
 import { createMicrophoneCaptureLifecycle, microphoneErrorMessage } from './microphone-capture.js'
 import { confirmTrackedPlaybackStart, createPlaybackOutputFollow } from './playback-lifecycle.js'
+import { PlaybackPositions } from './playback-position.js'
 import { t } from '../i18n.js'
 import { isNativeClient, nativeGatewayOrigin } from '../desktop-bridge.js'
 import { acquireMicrophoneStream } from '../audio-devices.js'
@@ -123,6 +122,7 @@ const TRANSPORT_INPUT_CAPABILITIES = Object.freeze([
   ['textInput', 'text'],
   ['audioInput', 'audio'],
   ['imageInput', 'image'],
+  ['imageBufferInput', 'video'],
   ['observationInput', 'observation'],
   ['nativeVideoInput', 'nativeVideo'],
 ])
@@ -294,6 +294,11 @@ export default function useRealtimeVoice({
   const pendingManualInputsRef = useRef([])
   const audioRef = useRef(null)
   const waveformAnalysers = useRef({ input: null, output: null })
+  const outputPcmListeners = useRef(new Set())
+  const subscribeOutputPcm = useCallback(listener => {
+    outputPcmListeners.current.add(listener)
+    return () => outputPcmListeners.current.delete(listener)
+  }, [])
   const readAudioSamples = useCallback(kind => {
     const analyser = waveformAnalysers.current[kind]
     if (!analyser || analyser.context.state !== 'running') return null
@@ -326,6 +331,7 @@ export default function useRealtimeVoice({
   const manualInputPendingRef = useRef(false)
   const manualInputTurnRef = useRef('')
   const manualInputTimerRef = useRef(null)
+  const playbackPositions = useRef(new PlaybackPositions())
   const playbackRef = useRef({
     cursor: 0,
     sources: [],
@@ -419,6 +425,7 @@ export default function useRealtimeVoice({
         type,
         responseId,
         ...(reason ? { reason } : {}),
+        playedMs: playbackPositions.current.playedMs(responseId, audioRef.current?.currentTime),
       })
     }
   }, [sendSocketEvent])
@@ -475,6 +482,10 @@ export default function useRealtimeVoice({
     for (const responseId of activeResponseIds) {
       sendPlaybackEvent(GatewayClientEvent.PLAYBACK_CANCELLED, responseId, reason)
     }
+    playbackPositions.current.clear()
+    for (const listener of outputPcmListeners.current) {
+      try { listener(null) } catch { /* avatar reset must not block interrupt */ }
+    }
     playbackRef.current.sources.forEach(source => {
       try {
         source.stop()
@@ -504,6 +515,7 @@ export default function useRealtimeVoice({
       || (playback.sourceCounts.get(responseId) || 0) > 0
     ) return
     sendPlaybackEvent(GatewayClientEvent.PLAYBACK_ENDED, responseId)
+    playbackPositions.current.delete(responseId)
     const endTimer = playback.endTimers.get(responseId)
     if (endTimer !== undefined) clearTimeout(endTimer)
     playback.endTimers.delete(responseId)
@@ -573,6 +585,7 @@ export default function useRealtimeVoice({
         responseId,
         'playback_error',
       )
+      playbackPositions.current.delete(responseId)
     }
     setError(reason?.message || String(reason || t('语音播放失败')))
     setVisualError(true)
@@ -618,6 +631,11 @@ export default function useRealtimeVoice({
         waveformAnalysers.current.output = analyser
       }
       source.connect(analyser)
+      if (sampleRate === OUTPUT_RATE) {
+        for (const listener of outputPcmListeners.current) {
+          try { listener(samples) } catch { /* avatar spectrum must not stop playback */ }
+        }
+      }
       start = Math.max(context.currentTime + 0.005, playback.cursor)
       playback.cursor = start + buffer.duration
       playback.sources.push(source)
@@ -685,6 +703,7 @@ export default function useRealtimeVoice({
     }
     try {
       source.start(start)
+      playbackPositions.current.schedule(responseId, start, source.buffer.duration)
       setOutputActive(true)
     } catch (reason) {
       playback.sources = playback.sources.filter(item => item !== source)
@@ -862,7 +881,7 @@ export default function useRealtimeVoice({
           stopPlayback()
           setConnectionBlocked('client_occupied')
           dispatchClientState({ type: GatewayServerEvent.GATEWAY_DISCONNECTED })
-          setError('语音被其他入口占用。点接手，让这个窗口占用。')
+          setError('语音被其他入口占用。点抢占，让这个窗口占用。')
           setVisualError(true)
         } else if (status.state === 'unavailable') {
           dispatchClientState({
@@ -1234,6 +1253,7 @@ export default function useRealtimeVoice({
     ownership,
     activateAudio,
     readAudioSamples,
+    subscribeOutputPcm,
     retryConnection,
     takeoverConnection,
     interrupt,

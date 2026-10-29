@@ -264,9 +264,37 @@
                     <input id="wake-word-enabled" type="checkbox" />
                     <span class="toggle-track"></span>
                   </label>
-                  <span class="toggle-hint">休眠后说出"你好千问"即可唤醒</span>
+                  <span class="toggle-hint">休眠后说出下方任一唤醒词；首次启用需下载模型，随后离线识别</span>
                 </div>
               </div>
+
+              <div class="setting-row">
+                <label for="wake-word-phrases">自定义唤醒词</label>
+                <input id="wake-word-phrases" type="text" maxlength="328" placeholder="你好千问,小峰小峰,LIGHT UP" aria-describedby="wake-word-help" />
+              </div>
+              <p id="wake-word-status" class="toggle-hint" role="status" aria-live="polite"></p>
+              <p id="wake-word-help" class="toggle-hint">支持中文和常见英文词，最多 8 个，用逗号分隔；建议 3–6 个汉字。生僻字、英文人名及多音字请实际试读验证。</p>
+              <div class="setting-row">
+                <label for="wake-word-threshold">唤醒阈值</label>
+                <input id="wake-word-threshold" type="number" min="0.05" max="0.95" step="0.05" value="0.25" aria-describedby="wake-threshold-help" />
+              </div>
+              <p id="wake-threshold-help" class="toggle-hint">默认 0.25；调高可减少误唤醒，调低更容易触发。保存后自动重载。</p>
+
+              <div class="setting-row">
+                <label for="wake-word-keyword-thresholds">单独调整唤醒词</label>
+                <input id="wake-word-keyword-thresholds" type="text" maxlength="512" placeholder="你好千问=0.2,小峰小峰=0.3" aria-describedby="wake-keywords-help" />
+              </div>
+              <p id="wake-keywords-help" class="toggle-hint">留空使用统一阈值；只调整容易漏听或误触发的词，词名须与上方一致。</p>
+              <div class="setting-row">
+                <label for="wake-word-max-active-paths">检测候选数</label>
+                <input id="wake-word-max-active-paths" type="number" min="1" max="32" step="1" value="4" aria-describedby="wake-paths-help" />
+              </div>
+              <p id="wake-paths-help" class="toggle-hint">默认 4；漏听时可试 8 或 16。越大越耗 CPU，需结合录音验证。</p>
+              <div class="setting-row">
+                <label for="wake-word-dual-stream">双路唤醒检测</label>
+                <input id="wake-word-dual-stream" type="checkbox" aria-describedby="wake-dual-help" />
+              </div>
+              <p id="wake-dual-help" class="toggle-hint">两路检测错开 160 毫秒，可尝试减少偶发漏听；会增加 CPU 开销，默认关闭。</p>
 
               <div class="setting-row">
                 <label for="wake-shortcut">显示快捷键</label>

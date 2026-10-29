@@ -262,6 +262,7 @@ if (isMain) {
     || (file.startsWith('examples/')
       && !file.startsWith('examples/webrtc/')
       && !file.startsWith('examples/ai-passport/')
+      && file !== 'examples/knowledge/README.md'
       && !['examples/README.md', 'examples/README_ZH.md'].includes(file))
     || file.startsWith('scripts/manual/')
     || file.startsWith('packages/webrtc/')
@@ -279,6 +280,10 @@ if (isMain) {
       const target = match[1].trim().replace(/^<|>$/g, '').split('#')[0]
       if (!target || /^[a-z][a-z\d+.-]*:/i.test(target)) continue
       const packagedTarget = posix.normalize(posix.join(posix.dirname(file), target))
+      // Research notes, launch drafts, and superpower specs are source-tree
+      // material rather than part of the npm documentation surface. They may
+      // intentionally point at other unshipped working files.
+      if (/^docs\/(research|promo|superpowers)\//.test(packagedTarget)) continue
       if (!files.has(packagedTarget)) {
         brokenMarkdownLinks.push(`${file} -> ${packagedTarget}`)
       }

@@ -1,6 +1,8 @@
+import { playbackHistory } from '../../../../shared/voice-playback-history.mjs'
 import { randomUUID } from 'crypto'
 import { decodePcmBase64, encodePcmBase64 } from './pcm.mjs'
-import { EnergyVad } from './vad.mjs'
+import { SmartTurn } from './smart-turn.mjs'
+import { createCascadeVad } from './silero-vad.mjs'
 import { SentenceStream } from './sentence-stream.mjs'
 import { CancelScope } from './cancel-scope.mjs'
 import {
@@ -15,6 +17,18 @@ import {
   createTurnContextRetriever,
   renderTurnContext,
 } from './turn-context.mjs'
+import {
+  catalogFromTools,
+  formatTurnPlanInstruction,
+  keepAmendment,
+  resolveExecutableCalls,
+  revisionKind,
+  stopOpenPlan,
+  turnPlanView,
+  withTurnPlanTool,
+} from './intent-command-plan.mjs'
+import { getActiveCapabilityRegistry } from '../../capabilities/active.mjs'
+import { level2Turn, level3Stance, level4Floor } from './dialogue-level.mjs'
 
 const MAX_HISTORY_MESSAGES = 60
 const PREROLL_MS = 400
@@ -49,10 +63,14 @@ export class CascadeSession {
     this.turnContextRetriever = this.adapters.createTurnContextRetriever(this.config, { log })
     this.session = { id: id('sess'), instructions: '', tools: [] }
     this.history = []
+    this.openPlan = null
+    this.playbackResponses = new Map()
     this.activeResponse = null
     this.responseQueue = []
     this.cancelScope = new CancelScope()
     this.utterance = null
+    this.turnGeneration = 0
+    this.turnDetector = adapters.turnDetector || new SmartTurn(cascadeConfig.turnDetection, { log })
     this.preroll = []
     this.prerollMs = 0
     this.interruptedText = ''
@@ -63,15 +81,15 @@ export class CascadeSession {
       isHoldActive: () => Date.now() < this.bargeHoldUntil,
       onConfirm: () => this.confirmBargeIn(),
     })
-    this.vad = new EnergyVad({
+    this.vad = createCascadeVad({
       sampleRate: INPUT_SAMPLE_RATE,
       ...cascadeConfig.vad,
       onSpeechStart: () => this.handleSpeechStart(),
-      onSpeechEnd: reason => this.handleSpeechEnd(reason),
-    })
+      onSpeechEnd: reason => this.handleVadSpeechEnd(reason),
+    }, { log })
     ws.on('message', raw => this.handleMessage(raw))
     ws.on('close', () => this.dispose())
-    this.emit({ type: 'session.created', session: { id: this.session.id } })
+    this.emit({ type: 'session.created', session: { id: this.session.id, turn_detection: { provider: this.turnDetector.provider, ready: Boolean(this.turnDetector.ready), fallbackReason: this.turnDetector.fallbackReason || null }, vad: { provider: this.vad.provider, fallbackReason: this.vad.fallbackReason || null } } })
   }
 
   isAssistantBusy() {
@@ -92,7 +110,7 @@ export class CascadeSession {
   confirmBargeIn() {
     if (!this.isAssistantBusy()) return
     const spoken = this.activeResponse?.spokenSoFar || ''
-    if (spoken) this.interruptedText = spoken
+    if (spoken) this.interruptedText = this.session.playback_tracking ? '' : spoken
     this.responseQueue = []
     this.cancelActiveResponse('user_interruption')
   }
@@ -103,12 +121,17 @@ export class CascadeSession {
   }
 
   dispose() {
+    this.disposed = true
+    this.invalidateTurnDecision()
+    this.turnDetector.dispose()
+    this.vad.dispose?.()
     this.cancelActiveResponse('session_closed')
     this.utterance?.turnContext?.cancel?.()
     this.utterance?.recognizer?.abort()
     this.utterance = null
     this.bargeIn.reset()
     this.cancelScope.reset()
+    this.playbackResponses.clear()
   }
 
   emitForResponse(response, event) {
@@ -143,10 +166,72 @@ export class CascadeSession {
       this.handleItemCreate(event.item || {})
     } else if (event.type === 'response.create') {
       this.enqueueResponse(event.response || {})
+    } else if (event.type === 'conversation.playback') {
+      this.handlePlayback(event)
     } else if (event.type === 'response.cancel') {
       this.responseQueue = []
       this.cancelActiveResponse('client_cancelled')
     }
+  }
+
+  handlePlayback(event) {
+    const response = this.playbackResponses.get(event.response_id)
+    if (!response || !response.trackPlayback || response.playbackTerminal) return
+    if (!['started', 'ended', 'cancelled'].includes(event.status)) return
+    const position = event.played_ms
+    if (position !== undefined && (!Number.isFinite(position) || position < 0)) return
+    if (event.status === 'started') return
+    if (event.status === 'ended' && !response.audioComplete) return
+    if (Number.isFinite(position)) {
+      response.playedMs = Math.max(response.playedMs || 0, Math.min(position, response.audioMs))
+    }
+    // Legacy clients can confirm a whole completed response without an offset.
+    // Cancellation without an offset always stays uncertain.
+    if (event.status === 'ended' && response.audioComplete && position === undefined) {
+      response.playedMs = response.audioMs
+    }
+    response.playbackTerminal = event.status
+    if (event.status === 'cancelled' && this.activeResponse === response && !response.done) {
+      this.cancelActiveResponse('playback_cancelled')
+      return
+    }
+    this.reconcilePlayback(response)
+  }
+
+  playbackContent(response) {
+    return playbackHistory({
+      text: response.spokenSoFar,
+      audioMs: response.audioMs,
+      playedMs: response.playbackTerminal ? response.playedMs : undefined,
+      complete: response.audioComplete,
+      boundaries: response.audioBoundaries,
+    })
+  }
+
+  reconcilePlayback(response) {
+    if (!response.trackPlayback || !response.spokenSoFar) return
+    const result = this.playbackContent(response)
+    if (response.historyMessage) response.historyMessage.content = result.content
+    else {
+      response.historyMessage = { role: 'assistant', content: result.content }
+      this.pushHistory(response.historyMessage)
+    }
+    this.emit({
+      type: 'response.playback_corrected',
+      response_id: response.id,
+      content: result.content,
+      generated_text: response.spokenSoFar,
+      playback: {
+        playedMs: result.playedMs, precision: result.precision,
+        status: response.playbackTerminal || (response.cancelled ? 'cancelled' : 'pending'),
+      },
+    })
+  }
+
+  pushAssistantHistory(response, message) {
+    response.historyMessage = message
+    if (response.trackPlayback && response.spokenSoFar) message.content = this.playbackContent(response).content
+    this.pushHistory(message)
   }
 
   handleItemCreate(item) {
@@ -180,9 +265,10 @@ export class CascadeSession {
   // ---- Audio input path -------------------------------------------------
 
   handleAudio(buffer) {
-    if (!buffer.length) return
+    if (this.disposed || !buffer.length) return
     if (this.utterance) {
       this.utterance.frames.push(buffer)
+      this.utterance.audioBytes += buffer.length
       this.feedRecognizer()
     } else {
       this.preroll.push(buffer)
@@ -193,9 +279,17 @@ export class CascadeSession {
       }
     }
     this.vad.push(buffer)
+    // Bound a turn even if repeated semantic holds extend multiple VAD segments.
+    if (this.utterance?.audioBytes >= 16000 * 2 * 60) {
+      this.vad.reset()
+      void this.handleSpeechEnd()
+    }
   }
 
   handleSpeechStart() {
+    if (this.disposed) return
+    this.invalidateTurnDecision()
+    if (this.utterance) return // Resume the same ASR stream and semantic context.
     // Soft barge-in while the assistant is speaking: wait for STT partials
     // and suppress short backchannels (嗯/好/yeah) before cancelling audio.
     if (this.isAssistantBusy()) {
@@ -207,6 +301,7 @@ export class CascadeSession {
     const utterance = {
       itemId,
       frames: [...this.preroll],
+      audioBytes: this.preroll.reduce((sum, frame) => sum + frame.length, 0),
       sentBytes: 0,
       recognizer: null,
       recognizerReady: false,
@@ -256,7 +351,42 @@ export class CascadeSession {
     if (this.utterance) this.feedRecognizerFor(this.utterance)
   }
 
+  invalidateTurnDecision() {
+    this.turnGeneration += 1
+    clearTimeout(this.turnWaitTimer)
+    this.turnWaitTimer = null
+  }
+
+  async handleVadSpeechEnd(reason) {
+    const utterance = this.utterance
+    if (!utterance || this.disposed) return
+    if (reason !== 'silence' || this.turnDetector.provider !== 'smart-turn') return this.handleSpeechEnd()
+    this.invalidateTurnDecision()
+    const generation = this.turnGeneration
+    // Copy only the most recent 8 seconds, without joining an unbounded turn.
+    const recent = []
+    let bytes = 0
+    for (let i = utterance.frames.length - 1; i >= 0 && bytes < 256000; i--) {
+      const frame = utterance.frames[i].subarray(-Math.min(utterance.frames[i].length, 256000 - bytes))
+      recent.unshift(frame)
+      bytes += frame.length
+    }
+    let decision
+    try { decision = await this.turnDetector.predict(Buffer.concat(recent)) }
+    catch { decision = { complete: true, fallbackReason: 'inference_error' } }
+    if (this.disposed || generation !== this.turnGeneration || this.utterance !== utterance) return
+    this.emit({ type: 'cascade.turn_decision', item_id: utterance.itemId, ...decision })
+    if (level2Turn({ turnComplete: decision.complete === true }).act !== 'listen') return this.handleSpeechEnd()
+    // Incomplete is a bounded grace period, never an indefinite deadlock.
+    this.turnWaitTimer = setTimeout(() => {
+      if (!this.disposed && generation === this.turnGeneration && this.utterance === utterance) {
+        void this.handleSpeechEnd()
+      }
+    }, this.config.turnDetection?.maxWaitMs ?? 2000)
+  }
+
   async handleSpeechEnd() {
+    this.invalidateTurnDecision()
     const utterance = this.utterance
     if (!utterance) return
     this.utterance = null
@@ -266,9 +396,11 @@ export class CascadeSession {
     let transcript = ''
     try {
       await utterance.started
+      if (this.disposed) { utterance.turnContext?.cancel?.(); return }
       if (utterance.failed) throw utterance.failed
       this.feedRecognizerFor(utterance)
       transcript = await utterance.recognizer.finish()
+      if (this.disposed) { utterance.turnContext?.cancel?.(); return }
       this.emit({ type: 'cascade.timing', name: 'asr_finalized', ms: Math.max(0, Date.now() - speechEndedAt), item_id: itemId })
     } catch (error) {
       utterance.turnContext?.cancel?.()
@@ -286,6 +418,20 @@ export class CascadeSession {
       return
     }
     const decision = this.bargeIn.decideOnSpeechEnd(transcript)
+    if (decision.action === 'wait' || decision.action === 'cancel') {
+      this.haltOpenPlan(decision.action === 'cancel' ? 'cancel' : 'pause')
+      utterance.turnContext?.cancel?.()
+      this.responseQueue = []
+      this.cancelActiveResponse('user_requested_wait')
+      this.bargeIn.reset()
+      this.interruptedText = ''
+      this.emit({ type: 'input_audio_buffer.speech_stopped', item_id: itemId })
+      this.emit({ type: 'input_audio_buffer.committed', item_id: itemId })
+      this.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: itemId, transcript })
+      this.pushHistory({ role: 'user', content: transcript })
+      // Respect silence: record the command without opening another LLM/TTS turn.
+      return
+    }
     if (decision.action === 'suppress') {
       utterance.turnContext?.cancel?.()
       // Backchannel / noise while assistant spoke — keep playback going.
@@ -370,11 +516,19 @@ export class CascadeSession {
       ttsChain: Promise.resolve(),
       done: false,
       spokenSoFar: '',
+      trackPlayback: this.session.playback_tracking === true && this.wantsAudio(payload),
+      audioMs: 0,
+      audioComplete: false,
+      audioBoundaries: [],
       turnContext: queued.turnContext,
       timing: {
         llmFirstToken: false,
         ttsFirstByte: false,
       },
+    }
+    this.playbackResponses.set(response.id, response)
+    while (this.playbackResponses.size > MAX_HISTORY_MESSAGES) {
+      this.playbackResponses.delete(this.playbackResponses.keys().next().value)
     }
     this.activeResponse = response
     this.responseStartedAt = Date.now()
@@ -399,6 +553,7 @@ export class CascadeSession {
     if (response.done) return
     response.done = true
     response.synthesizer?.abort()
+    this.reconcilePlayback(response)
     this.emit({
       type: 'response.done',
       response: { id: response.id, status },
@@ -436,13 +591,19 @@ export class CascadeSession {
   async ensureSynthesizer(response) {
     if (response.synthesizer) return response.synthesizer
     const synthesizer = this.adapters.createSynthesizer(this.config, {
+      onTextBoundary: boundary => {
+        if (!response.cancelled && !response.done) response.audioBoundaries.push(boundary)
+      },
       onAudio: buffer => {
+        if (!this.cancelScope.shouldEmit(response.generation) || response.cancelled || response.done) return
+        response.audioMs += buffer.length / 2 / this.config.tts.sampleRate * 1000
         if (!response.timing.ttsFirstByte) {
           response.timing.ttsFirstByte = true
           this.emitTiming('tts_first_byte', Date.now(), response)
         }
         this.emitForResponse(response, {
           type: 'response.audio.delta',
+          sampleRate: this.config.tts.sampleRate,
           response_id: response.id,
           delta: encodePcmBase64(buffer),
         })
@@ -469,6 +630,7 @@ export class CascadeSession {
       }
       synthesizer.sendText(content)
       await synthesizer.finish()
+      response.audioComplete = true
       if (response.cancelled || this.cancelScope.isStale(response.generation)) {
         throw new Error('cancelled')
       }
@@ -490,7 +652,7 @@ export class CascadeSession {
       })
     }
     if (!response.cancelled && !this.cancelScope.isStale(response.generation)) {
-      this.pushHistory({ role: 'assistant', content })
+      this.pushAssistantHistory(response, { role: 'assistant', content })
     }
   }
 
@@ -505,6 +667,42 @@ export class CascadeSession {
     const renderedTurnContext = renderTurnContext(turnContext)
     if (renderedTurnContext) messages.push({ role: 'system', content: renderedTurnContext })
     return messages
+  }
+
+  messagesForTurn(payload, turnContext, { plan, catalog }) {
+    const messages = this.buildMessages(payload, turnContext)
+    const stance = level3Stance({
+      persona: this.session.persona,
+      situation: this.session.situation,
+      utterance: this.latestUserText(),
+    })
+    const note = plan && this.openPlan?.intents?.length && revisionKind(this.latestUserText()) === 'amend'
+      ? `\n\n未完成的意图，用户正在补充或改条件。保留这些意图，只更新槽位：${JSON.stringify(this.openPlan.intents)}`
+      : ''
+    const instruction = `${plan ? `${formatTurnPlanInstruction(catalog)}\n` : ''}${stance.instruction}${note}`
+    const system = messages.find(message => message.role === 'system')
+    if (system) system.content = `${system.content}\n\n${instruction}`
+    else messages.unshift({ role: 'system', content: instruction })
+    return messages
+  }
+
+  latestUserText() {
+    for (let index = this.history.length - 1; index >= 0; index -= 1) {
+      if (this.history[index].role === 'user') return String(this.history[index].content || '')
+    }
+    return ''
+  }
+
+  haltOpenPlan(kind) {
+    if (!this.openPlan?.intents?.length) return
+    const stopped = stopOpenPlan(this.openPlan, kind)
+    this.openPlan = { intents: stopped.intents, commands: [] }
+    this.emit({
+      type: 'response.turn_plan',
+      response_id: this.activeResponse?.id || id('resp'),
+      intents: turnPlanView(stopped).intents,
+      commands: [],
+    })
   }
 
   async generate(response, payload, { audio }) {
@@ -557,9 +755,65 @@ export class CascadeSession {
       }
     }
     const sentences = new SentenceStream({ onSentence: speakSentence })
+    const control = level2Turn({ utterance: this.latestUserText() }).act
+    if (control === 'pause' || control === 'cancel') {
+      const stopped = stopOpenPlan(this.openPlan, control)
+      this.openPlan = { intents: stopped.intents, commands: [] }
+      speakSentence(control === 'pause' ? '好，先停在这里。' : '好，这件不做了。')
+      await response.ttsChain
+      if (synthesizerFailure) throw synthesizerFailure
+      if (response.synthesizer) await response.synthesizer.finish()
+      if (spoken) {
+        this.emitForResponse(response, audio
+          ? { type: 'response.audio_transcript.done', response_id: response.id, transcript: spoken }
+          : { type: 'response.text.done', response_id: response.id, text: spoken })
+      }
+      const stoppedView = turnPlanView(stopped)
+      if (stoppedView.intents.length) {
+        this.emit({
+          type: 'response.turn_plan',
+          response_id: response.id,
+          intents: stoppedView.intents,
+          commands: [],
+        })
+      }
+      this.pushAssistantHistory(response, { role: 'assistant', content: spoken })
+      return
+    }
+    const floor = level4Floor({
+      utterance: this.latestUserText(),
+      addressee: this.session.addressee,
+      participants: this.session.participants,
+      privateFacts: this.session.privateFacts,
+    })
+    this.emit({
+      type: 'response.dialogue_level',
+      response_id: response.id,
+      level: floor.level,
+      speak: floor.speak,
+      reason: floor.reason,
+    })
+    if (!floor.speak) return
+    if (floor.reason === 'withhold') {
+      speakSentence(floor.reply)
+      await response.ttsChain
+      if (synthesizerFailure) throw synthesizerFailure
+      if (response.synthesizer) await response.synthesizer.finish()
+      if (spoken) {
+        this.emitForResponse(response, audio
+          ? { type: 'response.audio_transcript.done', response_id: response.id, transcript: spoken }
+          : { type: 'response.text.done', response_id: response.id, text: spoken })
+      }
+      this.pushAssistantHistory(response, { role: 'assistant', content: spoken })
+      return
+    }
+    const catalog = catalogFromTools(
+      this.session.tools,
+      getActiveCapabilityRegistry()?.listVoiceIntents?.() || [],
+    )
     const result = await this.adapters.streamChat(this.config.llm, {
-      messages: this.buildMessages(payload, response.turnContext),
-      tools: useTools ? this.session.tools : [],
+      messages: this.messagesForTurn(payload, response.turnContext, { plan: useTools, catalog }),
+      tools: useTools ? withTurnPlanTool(this.session.tools) : [],
       signal: response.abort.signal,
       onTextDelta: text => {
         if (
@@ -580,10 +834,21 @@ export class CascadeSession {
     if (dropped) {
       this.log(`级联 LLM 触顶，按句边界丢弃尾句：${dropped.slice(0, 40)}…`)
     }
+    const parsed = resolveExecutableCalls(result.toolCalls, useTools ? catalog : null)
+    const resolved = revisionKind(this.latestUserText()) === 'amend'
+      ? keepAmendment(this.openPlan, parsed, this.latestUserText())
+      : parsed
+    if (!spoken && resolved.clarify.length) {
+      const question = resolved.clarify.map(item => (
+        /[。！？]$/.test(item.ask) ? item.ask : `${item.ask}。`
+      )).join('')
+      if (question) speakSentence(question)
+    }
     await response.ttsChain
     if (synthesizerFailure) throw synthesizerFailure
     if (response.synthesizer) {
       await response.synthesizer.finish()
+      response.audioComplete = true
       if (response.cancelled || this.cancelScope.isStale(response.generation)) {
         throw new Error('cancelled')
       }
@@ -604,27 +869,40 @@ export class CascadeSession {
     if (response.cancelled || this.cancelScope.isStale(response.generation)) {
       throw new Error('cancelled')
     }
-    const toolCall = result.toolCalls[0]
-    if (toolCall) {
-      const callId = toolCall.id || id('call')
-      this.pushHistory({
+    const planView = turnPlanView(resolved)
+    if (planView.intents.length || planView.commands.length) {
+      this.emit({
+        type: 'response.turn_plan',
+        response_id: response.id,
+        intents: planView.intents,
+        commands: planView.commands,
+      })
+    }
+    if (resolved.intents.length) {
+      this.openPlan = { intents: resolved.intents, commands: resolved.calls }
+    }
+    if (resolved.calls.length) {
+      this.pushAssistantHistory(response, {
         role: 'assistant',
         content: spoken || null,
-        tool_calls: [{
-          id: callId,
+        tool_calls: resolved.calls.map(call => ({
+          id: call.callId,
           type: 'function',
-          function: { name: toolCall.name, arguments: toolCall.arguments },
-        }],
+          function: { name: call.name, arguments: call.arguments },
+        })),
       })
-      this.emit({
-        type: 'response.function_call_arguments.done',
-        response_id: response.id,
-        call_id: callId,
-        name: toolCall.name,
-        arguments: toolCall.arguments || '{}',
-      })
+      for (const call of resolved.calls) {
+        this.emit({
+          type: 'response.function_call_arguments.done',
+          response_id: response.id,
+          call_id: call.callId,
+          name: call.name,
+          arguments: call.arguments || '{}',
+          intent_id: call.intentId,
+        })
+      }
     } else if (spoken) {
-      this.pushHistory({ role: 'assistant', content: spoken })
+      this.pushAssistantHistory(response, { role: 'assistant', content: spoken })
     }
   }
 }

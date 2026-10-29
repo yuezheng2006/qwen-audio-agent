@@ -22,6 +22,7 @@
     "@radix-ui/react-tooltip": "^1.2.16",
     "@tauri-apps/api": "^2.11.1",
     "@vitejs/plugin-react": "^4.7.0",
+    "border-beam": "^1.4.1",
     "gsap": "^3.15.0",
     "livekit-client": "^2.22.3",
     "lucide-react": "^1.41.0",
@@ -30,6 +31,8 @@
     "react-dom": "^19.3.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "vite": "^7.3.7"
+    "thinking-orbs": "^0.3.2",
+    "vite": "^7.3.7",
+    "voice-glow": "^0.2.1"
   }
 }

@@ -1,10 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { browserFixture, openStudio, openStudioView, revealStudioHistory } from './browser-fixture.mjs'
 
 async function openClone(t) {
   const { browser, url } = await browserFixture(t)
   const page = await browser.newPage()
+  await page.route('**/api/environment/services', route => route.fulfill({ json: { services: { DASHSCOPE_API_KEY: true } } }))
   await page.route('**/api/voice/capabilities', route => route.fulfill({ json: { providers: [{ id: 'dashscope', can_enroll: true, can_import_id: true }] } }))
   await openStudio(page, url)
   await openStudioView(page, '声音克隆')
@@ -151,7 +154,7 @@ test('native clone sample decodes locally and stops Web Audio when leaving clone
   await page.evaluate(() => {
     window.__TAURI_INTERNALS__ = {}
     window.sampleStarts = 0; window.sampleStops = 0; window.sampleCloses = 0
-    window.OfflineAudioContext = class { async decodeAudioData() { return { duration: 12 } } }
+    window.OfflineAudioContext = class { async decodeAudioData() { return { duration: 12, sampleRate: 16000, length: 192000, numberOfChannels: 1, getChannelData: () => Float32Array.from({ length: 192000 }, (_, i) => .15 * Math.sin(i * .1)) } } }
     window.AudioContext = class {
       async resume() {}
       async decodeAudioData() { return { duration: 12 } }
@@ -231,4 +234,91 @@ test('native workbench switches real decoded results through one playback channe
   await page.waitForFunction(() => window.resultStarts === 2 && window.resultStops === 1)
   await openStudioView(page, '声音库')
   await page.waitForFunction(() => window.resultStops === 2)
+})
+
+async function captureCloneEvidence(page, name) {
+  const directory = process.env.LINGORA_BROWSER_ARTIFACTS
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await page.screenshot({ path: join(directory, `${name}.png`), fullPage: true })
+}
+
+function cloneFixtureWav(seconds = 4) {
+  const size = seconds * 16000 * 2
+  const wav = Buffer.alloc(44 + size)
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22)
+  wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34)
+  wav.write('data', 36); wav.writeUInt32LE(size, 40)
+  for (let index = 0; index < seconds * 16000; index++) wav.writeInt16LE(Math.round(5000 * Math.sin(index * 2 * Math.PI * 220 / 16000)), 44 + index * 2)
+  return wav
+}
+
+test('clone reports unavailable sample transport beside the primary action without submitting', { timeout: 60000 }, async t => {
+  const page = await openClone(t)
+  let submissions = 0
+  await page.route('**/api/voice/clone', route => { submissions++; return route.fulfill({ json: {} }) })
+  await page.route('**/api/voice/capabilities', route => route.fulfill({ json: { providers: [{ id: 'dashscope', can_enroll: true, can_import_id: true, sample_transport: 'public_url_required', sample_hints: { min_sec: 3, max_sec: 30 } }] } }))
+  await openStudioView(page, '声音库')
+  await openStudioView(page, '声音克隆')
+  await page.getByText('当前服务尚未配置录音传输，暂时无法提取音色。可展开选项切换服务，或导入已有音色 ID。', { exact: true }).waitFor()
+  await page.getByRole('tab', { name: '上传音频', exact: true }).click()
+  await page.locator('.voice-upload-dropzone input').setInputFiles({ name: 'fixture.wav', mimeType: 'audio/wav', buffer: cloneFixtureWav() })
+  await page.getByRole('button', { name: '试听当前样本' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '开始提取音色', exact: true }).isDisabled(), true)
+  assert.equal(submissions, 0)
+  await captureCloneEvidence(page, 'clone-transport-blocked')
+})
+
+test('clone retries retained audio then opens the saved voice in the gallery', { timeout: 60000 }, async t => {
+  const page = await openClone(t)
+  const requests = []
+  const profiles = []
+  await page.route('**/api/voice/profiles', route => route.fulfill({ json: { profiles, active: {} } }))
+  await page.route('**/api/voice/clone', route => {
+    requests.push(route.request().postDataJSON())
+    if (requests.length === 1) return route.fulfill({ status: 503, json: { error: '测试服务暂时不可用，请重试' } })
+    const profile = { id: 'qa-clone', label: '验收音色', provider: 'dashscope', status: 'ready', source: 'upload', remote_voice_id: 'fixture-only', has_preview: false }
+    profiles.push(profile)
+    return route.fulfill({ json: { status: 'ok', profile } })
+  })
+  await page.getByRole('tab', { name: '上传音频', exact: true }).click()
+  await page.locator('.voice-upload-dropzone input').setInputFiles({ name: 'fixture.wav', mimeType: 'audio/wav', buffer: cloneFixtureWav() })
+  await page.locator('.voice-recorded-clone-form input').first().fill('验收音色')
+  const submit = page.getByRole('button', { name: '开始提取音色', exact: true })
+  await submit.click()
+  await page.getByRole('alert').filter({ hasText: '测试服务暂时不可用' }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '试听当前样本' }).isVisible(), true)
+  await submit.click()
+  await page.getByRole('button', { name: '去声音库试听与使用', exact: true }).waitFor()
+  await captureCloneEvidence(page, 'clone-saved')
+  await page.getByRole('button', { name: '去声音库试听与使用', exact: true }).click()
+  await page.locator('#studio-panel-gallery:not([hidden])').waitFor()
+  await page.getByRole('listitem').filter({ hasText: '验收音色' }).waitFor()
+  await captureCloneEvidence(page, 'clone-gallery')
+  assert.equal(requests.length, 2)
+  assert.equal(requests[0].sample_data_url, requests[1].sample_data_url)
+  assert.equal(requests[1].label, '验收音色')
+  assert.equal(requests[1].provider, 'dashscope')
+  assert.ok(Buffer.from(requests[1].sample_data_url.split(',')[1], 'base64').length > 44)
+})
+
+test('clone checks real PCM locally, blocks silence and corrupt files, and restores a valid sample', { timeout: 60000 }, async t => {
+  const page = await openClone(t)
+  let submissions = 0
+  await page.route('**/api/voice/clone', route => { submissions++; return route.fulfill({ status: 500, json: { error: 'not expected' } }) })
+  await page.getByRole('tab', { name: '上传音频', exact: true }).click()
+  const upload = page.locator('.voice-upload-dropzone input')
+  const silence = cloneFixtureWav(); silence.fill(0, 44)
+  await upload.setInputFiles({ name: 'silent.wav', mimeType: 'audio/wav', buffer: silence })
+  await page.getByText('录音几乎没有声音，请检查麦克风后重新录制。', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '开始提取音色', exact: true }).isDisabled(), true)
+  assert.equal(submissions, 0)
+  await page.getByLabel('更换克隆样本').setInputFiles({ name: 'broken.wav', mimeType: 'audio/wav', buffer: Buffer.from('not an audio file') })
+  await page.getByText('无法解码这段音频，请重新录音或换成 WAV、MP3 文件。', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '开始提取音色', exact: true }).isDisabled(), true)
+  await page.getByLabel('更换克隆样本').setInputFiles({ name: 'valid.wav', mimeType: 'audio/wav', buffer: cloneFixtureWav() })
+  await page.getByText('基础信号检查完成', { exact: true }).waitFor()
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent.trim() === '开始提取音色' && !button.disabled))
+  assert.equal(submissions, 0, 'sample checks must not upload or submit audio')
 })

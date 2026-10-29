@@ -47,3 +47,30 @@
   .voice-studio-app .lingora-transcription .media-dropzone { padding-block: var(--space-3); }
   .lingora-transcription .transcription-intro span { display: none; }
 }
+
+.transcript-study { display: grid; gap: 12px; margin: 20px 0; }
+.transcript-study video { width: 100%; max-height: 300px; background: #111; border-radius: 12px; }
+.transcript-study input, .transcript-study textarea { display: block; width: 100%; box-sizing: border-box; padding: 10px; }
+.transcript-study-segments { max-height: 360px; overflow: auto; }
+.transcript-study-segments article { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px 4px; border-bottom: 1px solid #8883; }
+.transcript-study-segments p, .transcript-study li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.transcript-study-segments .is-current { background: #6688cc18; }
+.transcript-study small { opacity: .75; line-height: 1.6; }
+.lingora-transcription[hidden] { display: none; }
+.transcription-draft-status { padding: 12px; border: 1px solid #8883; border-radius: 10px; margin-bottom: 16px; }
+.transcription-draft-status small { display: block; line-height: 1.6; }
+.transcription-draft-status button { margin-top: 8px; }
+
+.lingora-transcription .transcription-history {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border, #dce2e8);
+  border-radius: 14px;
+}
+.lingora-transcription .transcription-history summary { cursor: pointer; font-weight: 600; }
+.lingora-transcription .transcription-history p { font-size: 13px; line-height: 1.6; }
+.lingora-transcription .transcription-history ul { list-style: none; padding: 0; max-height: 260px; overflow: auto; }
+.lingora-transcription .transcription-history li + li { margin-top: 8px; }
+.lingora-transcription .transcription-history li button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 10px 12px; }
+.lingora-transcription .transcription-history li span { overflow-wrap: anywhere; }
+.lingora-transcription .transcription-history small { opacity: .7; font-size: 12px; }

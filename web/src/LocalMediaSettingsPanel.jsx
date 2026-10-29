@@ -5,6 +5,7 @@ import './local-media-settings.css'
 
 const GROUPS = [
   { title: '原创歌曲 · ACE-Step', detail: '连接你已安装并启动的 ACE-Step 服务。密钥在「账号与密钥」。', fields: [['SINGING_ACE_URL', 'ACE-Step 服务地址', 'http://127.0.0.1:8001']] },
+  { title: '本地歌曲 · YuE2 MLX', detail: '使用已安装的 Apple Silicon Python 环境与权重。离线运行，需接电；模型仅限非商业用途。', fields: [['SINGING_YUE_PYTHON', 'YuE2 Python 路径', '/绝对路径/.venv/bin/python'], ['SINGING_YUE_MODEL', 'YuE2 模型目录', '/绝对路径/models/converted'], ['SINGING_YUE_VAE', 'YuE2 VAE 目录', '/绝对路径/models/vae']] },
   { title: '歌声转换 · Seed-VC', detail: '选择已准备好的 Python 环境、推理脚本和模型文件。', fields: [['SINGING_SEED_PYTHON', 'Seed-VC Python 路径', '/绝对路径/bin/python'], ['SINGING_SEED_SCRIPT', 'Seed-VC 推理脚本', '/绝对路径/inference.py'], ['SINGING_SEED_CHECKPOINT', 'Seed-VC 模型权重', '/绝对路径/model.pth'], ['SINGING_SEED_CONFIG', 'Seed-VC 配置文件', '/绝对路径/config.yml']] },
   { title: '可选字幕扩展 · AutoSubs', detail: '聆界转录与字幕不依赖此工具。仅在需要扩展时指定其可执行文件。', fields: [['LINGORA_AUTOSUBS_PATH', 'AutoSubs 路径', '/绝对路径/AutoSubs']] },
 ]

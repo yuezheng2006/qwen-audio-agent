@@ -13,6 +13,11 @@ import {
 const REALTIME_DEFAULTS = {
   wakeShortcut: 'CommandOrControl+Shift+Space',
   wakeWordEnabled: false,
+  wakeWordPhrases: '你好千问',
+  wakeWordThreshold: 0.25,
+  wakeWordKeywordThresholds: '',
+  wakeWordMaxActivePaths: 4,
+  wakeWordDualStream: false,
   realtimeProvider: 'dashscope',
   realtimeUrl: 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime',
   realtimeModel: 'qwen-audio-3.1-realtime-plus',

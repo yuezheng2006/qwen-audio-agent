@@ -6,6 +6,8 @@ A local client that connects to both **qwen-audio-agent Gateway** and an **avata
 
 The same example integrates self-hosted [OpenAvatarChat / FlashHead](https://github.com/juhayna-zh/OpenAvatarChat) through DHAV and commercial [Vidu](https://platform.vidu.cn/) / ARTC. This is an optional example, not a built-in avatar feature of the standard WebUI or desktop app.
 
+The Lingora conversation page's `?digitalHuman=mock` switch draws this directory's mock spectrum from the same 24 kHz reply PCM. It stays off unless that switch, `VITE_DIGITAL_HUMAN_MOCK=1`, or `localStorage['lingora.digitalHuman']='mock'` is set.
+
 ## Core capabilities
 
 | Integration | What you can try | Playback capability |

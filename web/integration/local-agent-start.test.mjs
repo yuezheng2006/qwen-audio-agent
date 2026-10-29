@@ -67,10 +67,10 @@ test(
       });
       await openStudio(p, fixture.url);
       await p.getByRole("button", { name: "设置", exact: true }).click();
-      await p.getByRole("button", { name: "账号与密钥", exact: true }).click();
+      await p.getByRole("button", { name: "本地 Agent", exact: true }).click();
       const panel = p
-        .locator("section.catalogue-panel")
-        .filter({ has: p.getByText("本地 Agent 连接", { exact: true }) });
+        .locator("section.settings-card")
+        .filter({ has: p.getByText("当前连接", { exact: true }) });
       const start = panel.getByRole("button", {
         name: "启动本机服务",
         exact: true,
@@ -97,7 +97,7 @@ test(
       assert.equal(await p.evaluate(() => window.gatewayStartCalls), 1);
       assert.equal(healthAfterStart, 0);
       await start.click();
-      await panel.getByText("测试后台", { exact: true }).waitFor();
+      await panel.getByText(/测试后台/).waitFor();
       assert.equal(await p.evaluate(() => window.gatewayStartCalls), 2);
       assert(healthAfterStart >= 1, "successful start must re-read health");
       assert.equal(await start.count(), 0);

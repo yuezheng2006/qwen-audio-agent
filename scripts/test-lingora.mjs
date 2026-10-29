@@ -18,6 +18,8 @@ if (mode === '--list') {
   for (const phase of phases) {
     const files = filesFor(phase)
     console.log(`[${phase}] ${files.length} 测试文件；按实际 node:test 事件核对精确标题`)
+    // Coverage includes optional workspaces, independent of the simplified default sidebar.
+    if (phase === 'integration') process.env.LINGORA_QA_ALL_SURFACES ??= '1'
     const stream = run({ files: files.map(file => resolve(root, file)), concurrency: phase === 'integration' ? 1 : 4, isolation: 'process', execArgv: ['--import', resolve(root, 'scripts/test-runtime-isolation.mjs')] })
     for await (const event of stream) {
       if (!['test:pass', 'test:fail'].includes(event.type)) continue

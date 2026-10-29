@@ -1,5 +1,6 @@
 node_modules/
 output/playwright/browser-webui-smoke/
+.test-results/
 web/dist/
 dist/
 .venv/

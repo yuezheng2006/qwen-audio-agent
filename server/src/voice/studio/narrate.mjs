@@ -13,6 +13,12 @@ export const DEFAULT_MAX_CHUNK_BYTES = 900
 export const SENTENCE_ENDINGS = new Set(['。', '！', '？', '!', '?', '；', ';', '\n'])
 const SPEAKABLE_RE = /[\p{L}\p{N}]/u
 
+function reportProviderFor(engine) {
+  if (engine === 'dashscope') return 'qwaudio-dashscope'
+  if (engine === 'listenhub') return 'qwaudio-listenhub'
+  return engine
+}
+
 export function isSpeakableNarrationUnit(text) {
   return SPEAKABLE_RE.test(String(text || ''))
 }
@@ -131,7 +137,13 @@ async function synthesizeUnitPcm({
   provider = 'dashscope',
   dashscopeWsUrl,
   listenhubBaseUrl,
+  fishBaseUrl,
+  minimaxBaseUrl,
+  minimaxGroupId,
+  minimaxLanguageBoost,
   instruction,
+  localModelRuntime,
+  voiceLocator,
   createSynthesizer,
   finishTimeoutMs,
 }) {
@@ -140,13 +152,24 @@ async function synthesizeUnitPcm({
   const engine = String(provider || 'dashscope').trim() || 'dashscope'
   const synthesizer = createSynthesizer({
     dashscopeWsUrl,
+    localModelRuntime,
     tts: {
       provider: engine,
       apiKey,
       model,
       voice,
+      ...(voiceLocator?.speaker ? { speaker: voiceLocator.speaker } : {}),
+      ...(voiceLocator?.sampleRef || voiceLocator?.sample_ref
+        ? { referenceAudio: voiceLocator.sampleRef || voiceLocator.sample_ref }
+        : {}),
+      ...(voiceLocator?.transcript ? { referenceText: voiceLocator.transcript } : {}),
+      ...(voiceLocator?.description ? { instruction: voiceLocator.description } : {}),
       sampleRate,
       ...(engine === 'listenhub' ? { listenhubBaseUrl } : {}),
+      ...(fishBaseUrl ? { fishBaseUrl } : {}),
+      ...(minimaxBaseUrl ? { minimaxBaseUrl } : {}),
+      ...(minimaxGroupId ? { minimaxGroupId } : {}),
+      ...(minimaxLanguageBoost ? { minimaxLanguageBoost } : {}),
       ...(direction ? { instruction: direction } : { instruction: undefined }),
     },
   }, {
@@ -180,7 +203,7 @@ export function buildNarrationCacheKey({
     joinPauseMs,
     maxChunkBytes,
     instruction: String(instruction || '').trim(),
-    provider: engine === 'listenhub' ? 'qwaudio-listenhub' : 'qwaudio-dashscope',
+    provider: reportProviderFor(engine),
   })
   return createHash('sha256').update(payload).digest('hex')
 }
@@ -205,6 +228,10 @@ export async function synthesizeNarration({
   maxChunkBytes = DEFAULT_MAX_CHUNK_BYTES,
   dashscopeWsUrl = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference',
   listenhubBaseUrl,
+  fishBaseUrl,
+  minimaxBaseUrl,
+  minimaxGroupId,
+  minimaxLanguageBoost,
   createSynthesizer = defaultCreateSynthesizer,
   finishTimeoutMs = 180_000,
   label = '',
@@ -213,6 +240,8 @@ export async function synthesizeNarration({
   matchType = '',
   fallback = false,
   instruction = '',
+  localModelRuntime,
+  voiceLocator,
 } = {}) {
   const key = String(apiKey || '').trim()
   const remote = String(voice || '').trim()
@@ -220,7 +249,7 @@ export async function synthesizeNarration({
   const pauseMs = Math.max(80, Math.min(450, Number(joinPauseMs) || DEFAULT_JOIN_PAUSE_MS))
   const styleInstruction = String(instruction || '').trim()
   const script = String(text || '').trim()
-  if (!key || !remote) {
+  if (!key || (!remote && provider !== 'local-audiocpp')) {
     const error = new Error('narrate 需要有效的 apiKey 与 voice')
     error.code = 'narrate_invalid'
     throw error
@@ -239,7 +268,7 @@ export async function synthesizeNarration({
   }
 
   const engine = String(provider || 'dashscope').trim() || 'dashscope'
-  const providerLabel = engine === 'listenhub' ? 'qwaudio-listenhub' : 'qwaudio-dashscope'
+  const providerLabel = reportProviderFor(engine)
   const pcmParts = []
   for (const unit of units) {
     const raw = await synthesizeUnitPcm({
@@ -252,9 +281,15 @@ export async function synthesizeNarration({
       provider: engine,
       dashscopeWsUrl,
       listenhubBaseUrl,
+      fishBaseUrl,
+      minimaxBaseUrl,
+      minimaxGroupId,
+      minimaxLanguageBoost,
       createSynthesizer,
       finishTimeoutMs,
       instruction: styleInstruction,
+      localModelRuntime,
+      voiceLocator,
     })
     if (!raw.length) {
       const error = new Error(`TTS 未返回音频：${unit.slice(0, 24)}`)

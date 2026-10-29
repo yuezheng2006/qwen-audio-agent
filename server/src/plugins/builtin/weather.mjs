@@ -8,6 +8,9 @@ export const weatherPluginManifest = definePluginManifest({
   label: '天气查询',
   description: '查询当前天气和短时预报。',
   capabilities: ['tool.weather'],
+  voiceIntents: [
+    { intent: 'weather.lookup', tool: 'weather', label: '查询天气' },
+  ],
   platforms: ['server'],
   permissions: ['network.open-meteo'],
 })

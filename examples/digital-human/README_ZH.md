@@ -6,6 +6,14 @@
 
 同一示例提供自部署 [OpenAvatarChat / FlashHead](https://github.com/juhayna-zh/OpenAvatarChat) 的 DHAV 接入，以及商业 [Vidu](https://platform.vidu.cn/) / ARTC 接入。这是可选示例，不是标准 WebUI 或桌面版内置的数字人功能。
 
+聆界对话页的 `?digitalHuman=mock` 使用本目录的 Mock 频谱渲染器，输入是同一段 24 kHz 回复 PCM。也可以在启动 web 前设置 `VITE_DIGITAL_HUMAN_MOCK=1`，或写入 `localStorage['lingora.digitalHuman']='mock'`。落一帧：
+
+```bash
+npm run example:digital-human:mock
+```
+
+本示例不修改框架运行时、SDK、GCP 或框架依赖，也不依赖 qwen-audio-agent-rtc。可以在仓库中运行，也可以复制本目录后使用官方 npm 包的公开 Client SDK，连接普通 Gateway。
+
 ## 核心能力
 
 | 接入方式 | 可体验内容 | 播放能力 |

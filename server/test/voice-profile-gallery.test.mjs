@@ -168,7 +168,9 @@ test('service patch list tag_counts and capabilities', () => {
 
     assert.equal(previewCapable('dashscope'), true)
     assert.equal(previewCapable('listenhub'), true)
-    assert.equal(previewCapable('fish'), false)
+    assert.equal(previewCapable('gemini'), true)
+    assert.equal(previewCapable('fish'), true)
+    assert.equal(previewCapable('minimax'), true)
     assert.ok(DEFAULT_QUALITY_TIPS.length >= 3)
 
     const caps = service.capabilities()
@@ -181,8 +183,8 @@ test('service patch list tag_counts and capabilities', () => {
     assert.equal(dash.leaves_device, true)
     assert.ok(dash.quality_tips.length >= 1)
     assert.equal(dash.sample_hints.min_sec, 3)
-    assert.equal(fish.can_preview, false)
-    assert.equal(fish.preview_reason, 'preview_unsupported')
+    assert.equal(fish.can_preview, true)
+    assert.equal(fish.preview_reason, undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

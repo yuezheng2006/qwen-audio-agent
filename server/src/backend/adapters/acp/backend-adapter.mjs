@@ -68,7 +68,7 @@ function clean(value) {
   return String(value || '').trim()
 }
 
-function assertCompletedAcpTurn(result, {
+export function assertCompletedAcpTurn(result, {
   signal,
   label = 'ACP Session',
   protocol = 'acp',

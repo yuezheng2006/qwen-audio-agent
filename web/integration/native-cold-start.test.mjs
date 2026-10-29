@@ -85,22 +85,25 @@ test(
       const initialStarts = await p.evaluate(() => window.starts);
       ready = true;
       await p.locator('.client-header[data-gateway-ready="true"]').waitFor({ timeout: 6000 });
+      await p.getByRole("button", { name: "对话", exact: true }).click();
       await p.getByRole("button", { name: "语音设置", exact: true }).click();
-      await p.getByRole("dialog", { name: "语音设置" }).getByText("详情", { exact: true }).click();
+      await p.getByRole("dialog", { name: "语音设置" }).getByText("连接", { exact: true }).click();
       await p.getByRole("dialog", { name: "语音设置" }).getByText("cold-start-model", { exact: true }).waitFor();
       await p.keyboard.press("Escape");
       assert.equal(await p.evaluate(() => window.starts), initialStarts);
       assert(healthRequests > failedRequests);
       await p.getByRole("button", { name: "设置", exact: true }).click();
       await p.getByRole("button", { name: "账号与密钥", exact: true }).click();
+      await p.getByRole("button", { name: "本地 Agent", exact: true }).click();
       const agent = p
-        .locator("section.catalogue-panel")
-        .filter({ has: p.getByText("本地 Agent 连接", { exact: true }) });
+        .locator("section.settings-card")
+        .filter({ has: p.getByText("当前连接", { exact: true }) });
       await agent
-        .getByText("冷启动测试后台", { exact: true })
+        .getByText(/冷启动测试后台/)
         .waitFor({ timeout: 6000 });
       assert.equal(await agent.locator(".available").count(), 2);
       assert.equal(await agent.getByRole("alert").count(), 0);
+      await p.getByRole("button", { name: "账号与密钥", exact: true }).click();
       assert.equal(
         await p.getByPlaceholder("已配置，留空保持原密钥").inputValue(),
         "mock-unsaved-draft",

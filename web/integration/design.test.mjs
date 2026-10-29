@@ -59,7 +59,7 @@ test(
     });
     await openStudio(p, fixture.url);
     await openStudioView(p, "声音设计");
-    await p.getByText("通义语音 · CosyVoice v3.5-plus", { exact: true }).waitFor();
+    await p.getByText("通义语音 · CosyVoice v3.5 Plus", { exact: true }).waitFor();
     assert.equal(await p.getByRole("button", { name: "服务与费用", exact: true }).count(), 0);
     assert.equal(await p.getByLabel('试听文稿（15–200字）', { exact: true }).isVisible(), false);
     await p.getByText('试听文稿与参数', { exact: true }).click();
@@ -79,10 +79,10 @@ test(
       .click();
     await p.getByText(/已保存到声音库，等待审核/).waitFor();
     assert.equal(created.provider, "dashscope");
-    const use = p.getByRole("button", { name: /在工作(室|台)使用|用于合成/ });
+    const use = p.getByRole("button", { name: "用于配音", exact: true });
     assert(await use.isDisabled());
     await p.getByRole("button", { name: "检查音色状态" }).click();
-    await p.getByRole("status").filter({ hasText: "审核通过，可用于合成" }).waitFor();
+    await p.getByRole("status").filter({ hasText: "可用于配音" }).waitFor();
     assert(await use.isEnabled());
     assert(
       await p.evaluate(

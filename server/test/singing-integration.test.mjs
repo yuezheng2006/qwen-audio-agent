@@ -180,3 +180,22 @@ test('Mureka cancellation during running stops polling and never downloads or re
   assert.equal(calls.filter(([, method]) => method === 'POST').length, 1)
   assert.ok(calls.every(([url]) => !url.includes('cdn.')))
 })
+
+test('ACE loaded models are discovered and explicit model is forwarded to generation', async t => {
+  const ace = express(); ace.use(express.json())
+  let selected
+  ace.get('/v1/models', (_req, res) => res.json({ code: 200, data: { models: [{ name: 'base', is_default: false }, { name: 'turbo', is_default: true }] } }))
+  ace.post('/release_task', (req, res) => { selected = req.body.model; res.json({ data: { task_id: 'one' } }) })
+  ace.post('/query_result', (_req, res) => res.json({ data: [{ task_id: 'one', status: 1, result: [{ file: '/v1/audio?path=one.wav' }] }] }))
+  ace.get('/v1/audio', (_req, res) => res.send(wav))
+  const upstream = await listen(ace)
+  t.after(() => stop(upstream.server))
+  const config = { aceUrl: upstream.url }
+  const provider = (await singingCapabilities(config)).providers.find(item => item.id === 'ace-step')
+  assert.equal(provider.available, true)
+  assert.deepEqual(provider.models.map(item => item.id), ['turbo', 'base'])
+  await generateSong(config, { model: 'base', prompt: 'piano', lyrics: '[Instrumental]', duration: 5 }, { signal: AbortSignal.timeout(5000) })
+  assert.equal(selected, 'base')
+  const { inspectAce } = await import('../src/singing/providers.mjs')
+  await assert.rejects(inspectAce(config, { fetchImpl: async () => new Response('{"data":{"models":[]}}') }), /尚未加载/)
+})

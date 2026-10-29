@@ -121,3 +121,28 @@ test('restores durable conversation positions and does not replay acknowledged h
   await restoredRegistry.flush()
   restoredHistory.close()
 })
+
+
+test('durable playback revisions restore heard context and separate generated diagnostics', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'qwaudio-playback-history-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const registry = new SessionJournalRegistry({ directory })
+  const sync = new ConversationSync()
+  const history = new SessionConversationHistory({ conversationSync: sync, sessionJournal: registry })
+  history.start()
+  const scope = { ownerId: 'owner', sessionId: 'voice' }
+  const base = { ...scope, id: 'response-1', role: 'assistant', source: 'realtime-direct' }
+  sync.record({ ...base, content: '完整生成文本' })
+  sync.record({ ...base, content: '已确认前缀', generatedContent: '完整生成文本', playback: { playedMs: 500, precision: 'provider-boundary' } })
+  await registry.flush()
+  history.close()
+  const restored = new ConversationSync()
+  const next = new SessionConversationHistory({ conversationSync: restored, sessionJournal: new SessionJournalRegistry({ directory }) })
+  next.start()
+  const messages = restored.frontendContext(scope)
+  assert.equal(messages.length, 1)
+  assert.equal(messages[0].content, '已确认前缀')
+  assert.equal(messages[0].generatedContent, '完整生成文本')
+  assert.equal(messages[0].playback.playedMs, 500)
+  next.close()
+})

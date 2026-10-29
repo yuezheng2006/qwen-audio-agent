@@ -29,7 +29,7 @@ test('formatRecordingTime keeps a stable mm:ss display', () => {
 })
 
 test('clone guide copy matches Omni clone, not a free-speech call stage', () => {
-  assert.equal(CLONE_PAGE_SUMMARY, '仅需 5–15 秒清晰人声即可克隆音色。')
+  assert.equal(CLONE_PAGE_SUMMARY, '按稿朗读约 10 秒，录音会自动停止。')
   assert.deepEqual(CLONE_GUIDE_TIPS.map(item => item.title), [
     '录制你自己的声音',
     '选择安静的环境',
@@ -38,13 +38,13 @@ test('clone guide copy matches Omni clone, not a free-speech call stage', () => 
 })
 
 test('clone call timer and orb follow Omni Chat chrome', () => {
-  assert.equal(formatCloneTimer(0), '00:00 / 00:15')
+  assert.equal(formatCloneTimer(0), '00:00 / 00:10')
   assert.equal(formatCloneTimer(3, 15), '00:03 / 00:15')
   assert.equal(formatCloneTimer(65.9, 90), '01:05 / 01:30')
   assert.equal(cloneCallHint({}), '点按开始')
   assert.equal(cloneCallHint({ recording: true }), '我在听')
   assert.equal(cloneCallHint({ busy: true }), '准备中')
-  assert.equal(cloneCallHint({ hasSample: true }), '可以提取')
+  assert.equal(cloneCallHint({ hasSample: true }), '样本已录入')
   assert.equal(cloneCallHint({ sourceMode: 'upload' }), '选择文件')
   assert.equal(cloneOrbState({ recording: true }), 'listening')
   assert.equal(cloneOrbState({ busy: true }), 'thinking')

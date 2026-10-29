@@ -16,6 +16,7 @@ import {
 import { validateRealtimeProvider } from '../src/voice/providers/registry.mjs'
 import { buildFrontendToolContext } from '../src/frontend/tools/frontend-tool-context.mjs'
 import { inputRequestResponseInstructions } from '../src/frontend/frontend-tools.mjs'
+import { permissionReference } from '../src/voice/tools/permission-reference.mjs'
 import {
   DASHSCOPE_AUDIO_30_REALTIME_MODEL,
   DASHSCOPE_AUDIO_31_REALTIME_MODEL,
@@ -1181,7 +1182,7 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
     summary: '查看系统内存',
   })
   const permissionText = permission.item.content[0].text
-  assert.match(permissionText, /permission_id=permission-one/)
+  assert.match(permissionText, new RegExp(`permission_id=${permissionReference('permission-one')}`))
   assert.match(permissionText, /task_id=task_42/)
   assert.doesNotMatch(permissionText, /authorization_id/)
   assert.match(permission.response.instructions, /自然、简短地说明待执行的工作/)
@@ -2385,6 +2386,7 @@ test('the Qwen provider exposes its supported realtime capabilities', () => {
     responseMetadataCorrelation: false,
     perResponseInstructions: true,
     sessionOutputVoice: true,
+    playbackHistory: false,
     conversationItemIdEcho: true,
     acknowledgesConversationItems: true,
     restoreConversationContext: true,
@@ -2740,4 +2742,18 @@ test('rejects connect fast when speech-to-speech reports its single session slot
     /session slots are in use/,
   )
   assert.equal(frontend.ready, false)
+})
+
+
+test('playback receipts use an opt-in protocol hook, never foreign provider wire events', () => {
+  const receipt = { type: 'playback.cancelled', responseId: 'response-1', playedMs: 425 }
+  const cascade = new RealtimeFrontend({ provider: REALTIME_PROVIDERS.cascade })
+  const sent = []
+  cascade.send = event => sent.push(event)
+  cascade.reportPlayback(receipt)
+  assert.equal(cascade.capabilities.playbackHistory, true)
+  assert.deepEqual(sent, [{ type: 'conversation.playback', response_id: 'response-1', status: 'cancelled', played_ms: 425 }])
+  const qwen = createQwenFrontend()
+  qwen.send = () => assert.fail('Qwen does not opt in to playback receipt forwarding')
+  qwen.reportPlayback(receipt)
 })

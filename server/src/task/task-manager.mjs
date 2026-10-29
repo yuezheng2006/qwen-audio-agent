@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { config } from '../core/config.mjs'
+import { resolveRuntimePaths } from '../../../shared/runtime-paths.mjs'
 import { TaskScheduler } from './task-scheduler.mjs'
 import { TaskStore } from './task-store.mjs'
 import { TaskDomainEvent } from './task-events.mjs'
@@ -25,7 +25,9 @@ import {
   isTaskCancellable,
   isTaskTerminal,
   isUserWork,
+  normalizeTaskNotificationPolicy,
   normalizeTaskScope,
+  shouldNotifyTaskCompletion,
   persistedTask,
   publicTask,
   TaskScope,
@@ -40,6 +42,29 @@ import {
 import { logger } from '../core/logger.mjs'
 import { BackendEventType } from '../core/backend-events.mjs'
 import { SessionJournalRegistry } from '../session/session-journal-registry.mjs'
+
+function boundedNumber(value, fallback, min = Number.NEGATIVE_INFINITY, max = Number.POSITIVE_INFINITY) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, parsed))
+}
+
+// Keep this module import-safe: loading TaskManager must not read or create the
+// user's full configuration. The Gateway supplies richer settings at startup;
+// these defaults cover the standalone task manager singleton.
+const runtimePaths = resolveRuntimePaths()
+const taskConfig = Object.freeze({
+  configDirectory: runtimePaths.configDirectory,
+  taskStatePath: process.env.QWEN_AUDIO_AGENT_TASK_STATE_PATH
+    ? resolve(process.env.QWEN_AUDIO_AGENT_TASK_STATE_PATH)
+    : resolve(runtimePaths.configDirectory, 'state/tasks.json'),
+  taskTerminalTtlMs: boundedNumber(process.env.QWEN_AUDIO_AGENT_TASK_TERMINAL_TTL_MS, 86_400_000, 60_000),
+  taskPendingNotificationTtlMs: boundedNumber(process.env.QWEN_AUDIO_AGENT_TASK_NOTIFICATION_TTL_MS, 604_800_000, 60_000),
+  maxTerminalTasksPerOwner: boundedNumber(process.env.QWEN_AUDIO_AGENT_MAX_TERMINAL_TASKS_PER_OWNER, 100, 10),
+  taskMaxConcurrent: boundedNumber(process.env.QWEN_AUDIO_AGENT_TASK_MAX_CONCURRENT, 1, 1, 64),
+  taskMaxConcurrentPerOwner: boundedNumber(process.env.QWEN_AUDIO_AGENT_TASK_MAX_CONCURRENT_PER_OWNER, 1, 1, 16),
+  scheduledTaskTimeoutMs: boundedNumber(process.env.QWEN_AUDIO_AGENT_SCHEDULED_TASK_TIMEOUT_MS, 1_800_000, 60_000),
+})
 
 export function taskExecutionContext(task, { onEvent, signal }) {
   return Object.freeze({
@@ -266,6 +291,14 @@ export class TaskManager {
     for (const snapshot of candidates) {
       const id = String(snapshot.id)
       const existing = this.tasks.get(id)
+      if (
+        existing
+        && Number.isFinite(Number(snapshot.createdAt))
+        && Number.isFinite(Number(existing.createdAt))
+        && Number(snapshot.createdAt) < Number(existing.createdAt)
+      ) {
+        continue
+      }
       // A journal event is the durable revision. Remove the compact snapshot
       // projection before replaying it so a terminal Journal state can repair
       // a stale/failed tasks.json state after a crash.
@@ -301,11 +334,11 @@ export class TaskManager {
         transitionTask(task, TaskStatus.FAILED)
         task.error = 'qwen-audio-agent 重启时这项项目任务失去连接，请重新提交。'
         task.completedAt = Date.now()
-        task.notificationStatus = isUserWork(task) ? 'pending' : 'none'
+        task.notificationStatus = shouldNotifyTaskCompletion(task) ? 'pending' : 'none'
         task.promise = Promise.resolve(publicTask(task))
         task.resolve = null
         this.emit(TaskDomainEvent.FAILED, task)
-        if (isUserWork(task)) {
+        if (shouldNotifyTaskCompletion(task)) {
           this.emit(TaskDomainEvent.NOTIFICATION_PENDING, task)
         }
         continue
@@ -456,6 +489,7 @@ export class TaskManager {
     laneKey,
     laneLimit = 1,
     kind,
+    notificationPolicy,
     scope,
     parentTaskId = null,
     priority = 0,
@@ -480,6 +514,7 @@ export class TaskManager {
       status: 'queued',
       scope: normalizedScope,
       kind: String(kind),
+      notificationPolicy: normalizeTaskNotificationPolicy(notificationPolicy),
       parentTaskId: parentTaskId ? String(parentTaskId) : null,
       priority: Number.isFinite(Number(priority)) ? Number(priority) : 0,
       objective: String(objective || '').trim(),
@@ -526,14 +561,18 @@ export class TaskManager {
     ownerId,
     sessionId,
     turnId,
-    schedule: { at, recurrence = 'once' } = {},
+    schedule: { at, recurrence = 'once', timeZone } = {},
     type = 'reminder',
     timeoutMs = null,
     runner = null,
+    seriesId = null,
+    recurrenceStartAt = null,
   }) {
     const kind = type === 'task' ? 'scheduled_task' : 'reminder'
+    const id = this.allocateTaskId()
+    const normalizedRecurrence = String(recurrence || 'once').trim().toLowerCase()
     const task = {
-      id: this.allocateTaskId(),
+      id,
       status: 'scheduled',
       scope: TaskScope.USER,
       kind,
@@ -543,9 +582,20 @@ export class TaskManager {
       turnId: turnId || null,
       priority: 0,
       parentTaskId: null,
-      schedule: { type: 'at', at: Number(at), recurrence },
+      schedule: {
+        type: 'at',
+        at: Number(at),
+        recurrence: normalizedRecurrence,
+        ...(timeZone ? { timeZone } : {}),
+      },
+      ...(seriesId
+        ? { seriesId: String(seriesId) }
+        : normalizedRecurrence !== 'once' ? { seriesId: id } : {}),
+      ...(recurrenceStartAt !== null && recurrenceStartAt !== undefined
+        ? { recurrenceStartAt: Number(recurrenceStartAt) }
+        : {}),
       timeoutMs: type === 'task'
-        ? Number(timeoutMs) || config.scheduledTaskTimeoutMs
+        ? Number(timeoutMs) || taskConfig.scheduledTaskTimeoutMs
         : null,
       createdAt: Date.now(),
       startedAt: null,
@@ -820,7 +870,7 @@ export class TaskManager {
         task.elapsedMs = task.startedAt
           ? task.completedAt - task.startedAt
           : 0
-        task.notificationStatus = isUserWork(task) ? 'pending' : 'none'
+        task.notificationStatus = shouldNotifyTaskCompletion(task) ? 'pending' : 'none'
         task.terminalHandled = true
         this.releaseScheduler(task)
         const completedSnapshot = publicTask(task)
@@ -830,7 +880,7 @@ export class TaskManager {
             : TaskDomainEvent.FAILED,
           task,
         )
-        if ((task.executionVersion || 0) === executionVersion && isUserWork(task)) {
+        if ((task.executionVersion || 0) === executionVersion && shouldNotifyTaskCompletion(task)) {
           this.emit(TaskDomainEvent.NOTIFICATION_PENDING, task)
         }
         resolveExecution?.(completedSnapshot)
@@ -894,12 +944,12 @@ export class TaskManager {
         task.elapsedMs = task.startedAt
           ? task.completedAt - task.startedAt
           : 0
-        task.notificationStatus = isUserWork(task) ? 'pending' : 'none'
+        task.notificationStatus = shouldNotifyTaskCompletion(task) ? 'pending' : 'none'
         task.terminalHandled = true
         this.releaseScheduler(task)
         const failedSnapshot = publicTask(task)
         this.emit(TaskDomainEvent.FAILED, task)
-        if ((task.executionVersion || 0) === executionVersion && isUserWork(task)) {
+        if ((task.executionVersion || 0) === executionVersion && shouldNotifyTaskCompletion(task)) {
           this.emit(TaskDomainEvent.NOTIFICATION_PENDING, task)
         }
         resolveExecution?.(failedSnapshot)
@@ -910,22 +960,16 @@ export class TaskManager {
     return task.cancelPromise
   }
 
-  async cancelSeries(seriesId, { ownerId } = {}) {
-    const normalizedSeriesId = String(seriesId || '').trim()
-    if (!normalizedSeriesId) return []
-    const targets = [...this.tasks.values()]
-      .filter(task => (
-        task.seriesId === normalizedSeriesId
-        && (ownerId === undefined || task.ownerId === String(ownerId))
-        && isTaskCancellable(task.status)
-      ))
-      .sort((left, right) => left.createdAt - right.createdAt)
-    const cancelled = []
-    for (const task of targets) {
-      const result = await this.cancel(task.id, { ownerId })
-      if (result) cancelled.push(result)
-    }
-    return cancelled
+  async cancelSeries(seriesId, { ownerId, scope = TaskScope.USER } = {}) {
+    const id = String(seriesId || '').trim()
+    if (!id) return []
+    const matches = [...this.tasks.values()].filter(task => (
+      task.seriesId === id
+      && normalizeTaskScope(task.scope) === scope
+      && (ownerId === undefined || task.ownerId === String(ownerId))
+      && (isTaskCancellable(task.status) || task.status === 'cancelling')
+    ))
+    return (await Promise.all(matches.map(task => this.cancel(task.id, { ownerId, scope })))).filter(Boolean)
   }
 
   finishCancellation(task) {
@@ -1062,22 +1106,22 @@ export class TaskManager {
 }
 
 export const taskStore = new TaskStore({
-  filePath: config.taskStatePath,
+  filePath: taskConfig.taskStatePath,
   onWarning: warning => logger.warn('task.persistence_warning', { warning }),
 })
 
 export const taskSessionJournal = new SessionJournalRegistry({
-  directory: resolve(config.configDirectory, 'sessions'),
+  directory: resolve(taskConfig.configDirectory, 'sessions'),
   logger,
 })
 
 export const taskManager = new TaskManager({
   store: taskStore,
   logger,
-  maxConcurrent: config.taskMaxConcurrent,
-  maxConcurrentPerOwner: config.taskMaxConcurrentPerOwner,
-  terminalTtlMs: config.taskTerminalTtlMs,
-  pendingNotificationTtlMs: config.taskPendingNotificationTtlMs,
-  maxTerminalTasksPerOwner: config.maxTerminalTasksPerOwner,
+  maxConcurrent: taskConfig.taskMaxConcurrent,
+  maxConcurrentPerOwner: taskConfig.taskMaxConcurrentPerOwner,
+  terminalTtlMs: taskConfig.taskTerminalTtlMs,
+  pendingNotificationTtlMs: taskConfig.taskPendingNotificationTtlMs,
+  maxTerminalTasksPerOwner: taskConfig.maxTerminalTasksPerOwner,
   sessionJournal: taskSessionJournal,
 })

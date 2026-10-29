@@ -1,3 +1,4 @@
+import { assertRuntimeCompatibility } from '../../../shared/local-models/runtime-compatibility.mjs'
 import { studioTtsConfig } from '../voice/studio/tts-config.mjs'
 import { VoiceDiagnostics, registerVoiceDiagnosticsRoutes } from '../diagnostics/voice-diagnostics.mjs'
 import { LocalResources } from '../resources/local-resources.mjs'
@@ -11,10 +12,15 @@ import { BackendAvailability } from '../agent/backend-availability.mjs'
 import { BackendWorkRuntime } from '../backend/backend-work-runtime.mjs'
 import { TaskOperations } from '../orchestration/task-operations.mjs'
 import { config as defaultConfig } from '../core/config.mjs'
-import { logger as defaultLogger, runWithLogContext } from '../core/logger.mjs'
+import { logger as defaultLogger } from '../core/logger.mjs'
 import { conversationSync as defaultConversationSync } from '../conversation/conversation-sync.mjs'
 import { InputAssetRegistry } from '../voice/input-asset-registry.mjs'
 import { IdentityManager } from '../core/identity.mjs'
+import {
+  GatewayAccessManager,
+  GatewayDeviceRegistry,
+  parseGatewayAccessKeys,
+} from '../access/gateway-access.mjs'
 import { FrontendNotesStore } from '../conversation/frontend-notes.mjs'
 import { MemoryAudit } from '../conversation/memory-audit.mjs'
 import {
@@ -23,7 +29,7 @@ import {
 } from '../conversation/memory-extractor.mjs'
 import { FrontendMemoryService } from '../conversation/frontend-memory-service.mjs'
 import { MarkdownContextStore } from '../conversation/markdown-context-store.mjs'
-import { FrontendMemoryRuntime } from '../conversation/memory-runtime.mjs'
+import { FrontendMemoryRuntime as LegacyFrontendMemoryRuntime } from '../conversation/memory-runtime.mjs'
 import { SessionConversationHistory } from './session-conversation-history.mjs'
 import { PreferenceCandidateStore } from '../conversation/preference-candidate-store.mjs'
 import { PreferenceCandidatePool } from '../conversation/preference-candidates.mjs'
@@ -31,42 +37,28 @@ import { PreferencePromoter } from '../conversation/preference-promoter.mjs'
 import { ProfileObserver } from '../conversation/profile-observer.mjs'
 import { SessionDigestPool } from '../conversation/session-digest.mjs'
 import { SessionSummariser } from '../conversation/session-summariser.mjs'
-import {
-  DomainImportError,
-  DomainLibrary,
-  classifySource,
-} from '../domain/domain-library.mjs'
+import { DomainLibrary } from '../domain/domain-library.mjs'
 import { DomainSummariser } from '../domain/domain-summariser.mjs'
-import {
-  enforceSameOrigin,
-  isDesktopAppOrigin,
-} from '../core/request-security.mjs'
-import {
-  GATEWAY_CAPABILITIES,
-  GATEWAY_PROTOCOL_VERSION,
-} from '../core/gateway-protocol.mjs'
 import { attachGatewayClientTransport } from '../transport/gateway-client-transport.mjs'
 import { createFrontendRuntime } from './frontend-runtime.mjs'
-import { registerWebRtcIngress } from '../transport/webrtc/routes.mjs'
+import { registerGatewayHttpRoutes } from './gateway-http-routes.mjs'
 import {
   defaultRealtimeProviderRegistry,
-  describeActiveRealtime,
 } from '../voice/realtime-provider.mjs'
 import { InputArbitration } from '../voice/input-arbitration.mjs'
-import { SessionPermissionPolicy } from '../voice/session-permission-policy.mjs'
+import { PermissionPolicy } from '../task/permission-policy.mjs'
 import {
   taskManager as defaultTaskManager,
   taskStore as defaultTaskStore,
   taskSessionJournal as defaultTaskSessionJournal,
 } from '../task/task-manager.mjs'
 import { ReminderScheduler } from '../task/reminder-scheduler.mjs'
-import { webDistributionPath } from '../core/install-paths.mjs'
+import { TaskNotificationPolicy } from '../task/task-state.mjs'
 import { installOfflineNotifications } from './offline-notifications.mjs'
 import {
   FrontendRetrievalRuntime,
 } from '../frontend/retrieval/frontend-retrieval-runtime.mjs'
 import { createWebSearchProvider } from '../providers/search/factory.mjs'
-import { FrontendKnowledgeRuntime } from '../frontend/knowledge/knowledge-runtime.mjs'
 import { LocalDomainKnowledgeProvider } from '../frontend/knowledge/local-domain-provider.mjs'
 import { assertFrontendToolSource } from '../frontend/tools/frontend-tool-source.mjs'
 import { FrontendMcpClient } from '../providers/mcp/frontend-mcp-client.mjs'
@@ -79,30 +71,17 @@ import {
 import {
   loadFrontendOpenApiConfiguration,
 } from '../providers/openapi/frontend-openapi-config.mjs'
-import {
-  projectGatewayTaskEvent,
-  projectGatewayTaskSnapshot,
-} from '../transport/gateway-task-event-projector.mjs'
-import {
-  projectGatewayTaskEventForFormat,
-} from '../transport/agui-event-projector.mjs'
-import { startSseKeepAlive } from '../transport/sse-keepalive.mjs'
-import {
-  gatewayDeviceConnectionResponse,
-  parseGatewayConnectionEndpoint,
-} from '../access/device-connection.mjs'
-import { replaySession } from '../session/session-replay.mjs'
 import { GatewayClientCommandRuntime } from '../client/client-command-runtime.mjs'
 import {
-  BUILTIN_CLIENT_EVENT_DEFINITIONS,
   ClientEventDefinitionRegistry,
   GatewayEventRouter,
 } from '../client/client-event-router.mjs'
-import { registerVoiceRoutes } from './voice-routes.mjs'
+import { registerVoiceRoutes, listOwnerProfiles } from './voice-routes.mjs'
 import { registerLiveTranslateRoutes } from '../voice/translate/routes.mjs'
 import { handleLiveTranslateUpgrade } from '../voice/translate/gateway.mjs'
 import { registerSingingRoutes } from '../singing/routes.mjs'
 import { registerStudioReadinessRoutes } from './studio-readiness.mjs'
+import { registerDictationRoutes } from './dictation-routes.mjs'
 import { registerMediaRoutes } from './media-routes.mjs'
 import { registerCapabilityRoutes } from './capability-routes.mjs'
 import { createMediaOrchestrator } from '../media/media-orchestrator.mjs'
@@ -112,10 +91,26 @@ import { loadPresetCatalog } from '../voice/studio/preset-catalog.mjs'
 import { createVoiceCloneProviders } from '../voice/studio/providers/registry.mjs'
 import { createVoiceStudioService } from '../voice/studio/service.mjs'
 import { createSampleAssetStore } from '../voice/studio/sample-asset-store.mjs'
-import { persistCascadeTts, upsertEnvFile } from '../../../scripts/lib/runtime-config-file.mjs'
 import { registerEnvironmentRoutes } from './environment-routes.mjs'
 import { resolveCascadeTtsPluginConfig } from '../../../shared/cascade-tts-plugins.mjs'
 import { restartGateway } from './restart-gateway.mjs'
+
+// Memory and knowledge are optional composition modules. Resolve them at the
+// boundary so a pruned lightweight build can still boot the Gateway core.
+const memoryModule = await import('../memory/module.mjs').catch(() => null)
+const memoryProviderModule = await import('../memory/provider-factory.mjs').catch(() => null)
+const knowledgeRuntimeModule = await import('../knowledge/runtime.mjs').catch(() => null)
+const runtimeConfigFile = await import('../../../scripts/lib/runtime-config-file.mjs').catch(() => null)
+const createConfiguredMemoryProvider = memoryProviderModule?.createConfiguredMemoryProvider
+const FrontendMemoryRuntime = memoryModule?.FrontendMemoryRuntime || LegacyFrontendMemoryRuntime
+const MemorySessionObserver = memoryModule?.MemorySessionObserver || null
+const FrontendKnowledgeRuntime = knowledgeRuntimeModule?.FrontendKnowledgeRuntime || null
+const persistCascadeTts = runtimeConfigFile?.persistCascadeTts || (() => {
+  throw new Error('runtime config persistence is unavailable in this build')
+})
+const upsertEnvFile = runtimeConfigFile?.upsertEnvFile || (() => {
+  throw new Error('runtime config persistence is unavailable in this build')
+})
 import {
   startCascadeServer,
   stopCascadeServer,
@@ -123,6 +118,14 @@ import {
 import { MarkdownContentStore } from '../voice/reader/content-store.mjs'
 import { createReaderProgressStore } from '../voice/reader/reader-progress.mjs'
 import { createLiveAvatarOutputFactory } from '../avatar/liveavatar-output.mjs'
+import { LocalModelManager } from '../local-models/asset-manager.mjs'
+import { AudioCppEngineSupervisor } from '../voice/local-runtime/engine-supervisor.mjs'
+import { LocalAudioCppRuntime } from '../voice/local-runtime/service.mjs'
+import { registerModelRoutes } from './model-routes.mjs'
+import { registerSpeechRoutes } from './speech-routes.mjs'
+import { AudioCppRuntimeManager } from '../local-models/runtime-manager.mjs'
+import { VoiceCapabilityRuntime } from '../voice/voice-capability-runtime.mjs'
+import { createCascadeAsrService } from '../voice/studio/asr.mjs'
 
 export function createGatewayApplication({
   config = defaultConfig,
@@ -144,6 +147,7 @@ export function createGatewayApplication({
   memoryProvider = undefined,
   frontendMemory = null,
   knowledgeProvider = null,
+  knowledgeRuntimeOptions = {},
   // Compatibility alias for embedders that adopted the original injection name.
   knowledgeRetrievalProvider = null,
   frontendKnowledge = null,
@@ -160,10 +164,39 @@ export function createGatewayApplication({
   spawnThinkingDescription = '',
   mediaOrchestrator = null,
   voiceDiagnostics = new VoiceDiagnostics(),
-  gatewayAccess = null,
-  publicEndpoint = undefined,
+  voiceCapabilityRuntime: suppliedVoiceCapabilityRuntime = null,
+  gatewayAccess: _gatewayAccess = null,
+  publicEndpoint: _publicEndpoint = undefined,
   webrtc = undefined,
 } = {}) {
+const modelDirectory = config.modelDirectory
+  || resolve(config.dataDirectory || config.configDirectory, 'models')
+const localModelManager = new LocalModelManager({
+  root: modelDirectory,
+  statePath: resolve(config.stateDirectory || config.dataDirectory || config.configDirectory, 'local-models.json'),
+})
+const voiceCapabilityRuntime = suppliedVoiceCapabilityRuntime || new VoiceCapabilityRuntime({ config })
+const audioCppRuntimeManager = new AudioCppRuntimeManager({
+  root: resolve(modelDirectory, 'runtimes'),
+})
+const localAudioRuntime = new LocalAudioCppRuntime({
+  manager: localModelManager,
+  supervisor: new AudioCppEngineSupervisor({
+    stateDirectory: config.stateDirectory || config.dataDirectory || config.configDirectory,
+    logger,
+  }),
+  runtimePath: process.env.QWEN_AUDIO_AUDIOCPP_BIN
+    || (async (backend, minimum) => {
+      const runtime = audioCppRuntimeManager.describe(backend)
+      assertRuntimeCompatibility(runtime.version, minimum)
+      return { path: await audioCppRuntimeManager.ensure(backend), version: runtime.version }
+    }),
+  inspectRuntime: process.env.QWEN_AUDIO_AUDIOCPP_BIN ? undefined : backend => audioCppRuntimeManager.inspect(backend),
+  outputDirectory: resolve(config.cacheDirectory || config.dataDirectory || config.configDirectory, 'local-tts'),
+  backend: process.env.QWEN_AUDIO_AUDIOCPP_BACKEND || (process.platform === 'darwin' ? 'metal' : 'cpu'),
+})
+localModelManager.runtime = localAudioRuntime
+config.cascade.localModelRuntime = localAudioRuntime
 const localResources = new LocalResources({ directory: resolve(config.dataDirectory || config.configDirectory, 'resource-grants') })
 const resourceToolsSupported = agent.setLocalResources?.(localResources) === true
 const workBackend = backendRuntime || new BackendWorkRuntime({ backend: agent })
@@ -171,7 +204,8 @@ const sessionJournalRuntime = sessionJournal || defaultTaskSessionJournal
 const respondAuthorization = (taskId, id, decision, options) => (
   agent.respondAuthorization(taskId, id, decision, options)
 )
-const permissionPolicy = new SessionPermissionPolicy({
+const permissionPolicy = new PermissionPolicy({
+  taskManager,
   ttlMs: config.conversationSessionTtlMs,
   maxSessions: config.maxConversationSessions,
 })
@@ -256,6 +290,21 @@ const identityManager = new IdentityManager({
   mode: config.identityMode,
   personalOwnerId: config.personalOwnerId,
 })
+const publicEndpointRuntime = _publicEndpoint || null
+const gatewayAccessRuntime = new GatewayAccessManager({
+  identityManager,
+  secret: config.authSecret || `${randomUUID()}${randomUUID()}`,
+  configuredKeys: parseGatewayAccessKeys({
+    accessToken: config.gatewayAccessToken || '',
+    accessKeys: config.gatewayAccessKeys || '',
+    personalOwnerId: config.personalOwnerId,
+  }),
+  deviceRegistry: new GatewayDeviceRegistry({
+    filePath: config.gatewayDeviceStatePath || null,
+    onWarning: warning => logger.warn('gateway_access.persistence_warning', { warning }),
+  }),
+  personalOwnerId: config.personalOwnerId,
+})
 // 麦克风抢占控制面：外部宿主（输入法、平台应用）需要录音时通过
 // /api/input/suspend 宣告，Gateway 责成所有客户端停采；持有过期自动恢复。
 const inputArbitration = new InputArbitration({ logger })
@@ -301,26 +350,28 @@ conversationSync.configureRetention({
 // changing Realtime, extraction, or tool handling code.
 let defaultMemoryProvider = null
 if (memoryProvider === undefined && !frontendMemory) {
-  const userDocuments = new MarkdownContextStore({
-    filePath: config.userModelPath,
-    scope: 'user',
-    personalOwnerId: config.personalOwnerId,
-    maxChars: 6000,
-    template: '# USER',
-    onWarning: warning => logger.warn('user_model.persistence_warning', { warning }),
-  })
-  const memoryDocuments = new MarkdownContextStore({
-    filePath: config.frontendMemoryPath,
-    scope: 'memory',
-    personalOwnerId: config.personalOwnerId,
-    maxChars: 8000,
-    template: '# MEMORY',
-    onWarning: warning => logger.warn('memory.persistence_warning', { warning }),
-  })
-  defaultMemoryProvider = new FrontendMemoryService({
-    userStore: userDocuments,
-    memoryStore: memoryDocuments,
-  })
+  defaultMemoryProvider = createConfiguredMemoryProvider
+    ? createConfiguredMemoryProvider({ config, logger })
+    : memoryModule
+      ? new FrontendMemoryService({
+          userStore: new MarkdownContextStore({
+            filePath: config.userModelPath,
+            scope: 'user',
+            personalOwnerId: config.personalOwnerId,
+            maxChars: 6000,
+            template: '# USER',
+            onWarning: warning => logger.warn('user_model.persistence_warning', { warning }),
+          }),
+          memoryStore: new MarkdownContextStore({
+            filePath: config.frontendMemoryPath,
+            scope: 'memory',
+            personalOwnerId: config.personalOwnerId,
+            maxChars: 8000,
+            template: '# MEMORY',
+            onWarning: warning => logger.warn('memory.persistence_warning', { warning }),
+          }),
+        })
+    : null
 }
 const memoryProviderRuntime = memoryProvider === undefined
   ? defaultMemoryProvider
@@ -328,6 +379,10 @@ const memoryProviderRuntime = memoryProvider === undefined
 const frontendMemoryRuntime = frontendMemory || (memoryProviderRuntime
   ? new FrontendMemoryRuntime({ provider: memoryProviderRuntime })
   : null)
+const providerOwnsSessionObservation = (
+  typeof frontendMemoryRuntime?.ownsSessionObservation === 'function'
+  && frontendMemoryRuntime.ownsSessionObservation() === true
+)
 // Restored scheduled tasks submit the same self-contained Work input as live
 // requests. Frontend conversation history and memory stay at the frontend.
 taskManager.configureScheduledTaskRunner(
@@ -383,7 +438,7 @@ const memoryExtractor = new MemoryExtractor({
 let preferenceCandidates = null
 let preferencePromoter = null
 let profileObserver = null
-if (config.preferenceLearningEnabled) {
+if (config.preferenceLearningEnabled && !providerOwnsSessionObservation) {
   preferenceCandidates = new PreferenceCandidatePool({
     store: new PreferenceCandidateStore({
       filePath: config.preferenceCandidatePath,
@@ -443,7 +498,7 @@ if (config.sessionDigestEnabled) {
 // 「这是什么」那一句，这是刻意的降级顺序。
 let domainLibrary = null
 let domainSummariser = null
-if (config.domainLibraryEnabled) {
+if (config.domainLibraryEnabled && FrontendKnowledgeRuntime) {
   domainLibrary = new DomainLibrary({
     documentDirectory: config.domainDocumentDirectory,
     indexPath: config.domainIndexPath,
@@ -469,8 +524,8 @@ if (config.domainLibraryEnabled) {
 const knowledgeProviderRuntime = knowledgeProvider
   || knowledgeRetrievalProvider
   || (domainLibrary ? new LocalDomainKnowledgeProvider({ library: domainLibrary }) : null)
-const frontendKnowledgeRuntime = frontendKnowledge || (knowledgeProviderRuntime
-  ? new FrontendKnowledgeRuntime({ provider: knowledgeProviderRuntime })
+const frontendKnowledgeRuntime = frontendKnowledge || (FrontendKnowledgeRuntime && knowledgeProviderRuntime
+  ? new FrontendKnowledgeRuntime({ provider: knowledgeProviderRuntime, ...knowledgeRuntimeOptions })
   : null)
 let cascadeEndpointPrepared = false
 let voiceSampleAssetStore = null
@@ -495,7 +550,9 @@ const voiceStudioService = config.voiceStudioEnabled === false
         dashscopeTargetModel: config.audioModel,
         fishApiKey: process.env.FISH_API_KEY,
         minimaxApiKey: process.env.MINIMAX_API_KEY,
+        googleApiKey: process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || config.googleApiKey,
       }),
+      asr: createCascadeAsrService({ cascadeConfig: config.cascade }),
       // A saved studio voice selects the cascade frontend for future sessions.
       isCascadeMode: true,
       getActiveCascade: () => config.cascade.tts,
@@ -568,6 +625,8 @@ function enqueueDomainConversion({ ownerId, sourcePath, target }) {
   return taskManager.create({
     objective,
     ownerId,
+    kind: 'knowledge_ingestion',
+    notificationPolicy: TaskNotificationPolicy.SILENT,
     // 与后台活共用一条泳道：转换是一次普通的后台执行，不该和用户派的活抢并发。
     laneKey: `backend:${ownerId}`,
     laneLimit: 1,
@@ -579,8 +638,10 @@ function enqueueDomainConversion({ ownerId, sourcePath, target }) {
       // { id, ownerId, objective, instruction, inputParts }，没有工作目录这一项。
       // 目标位置靠 objective 里的绝对路径表达（conversionTarget 返回的 path 是
       // join(documentDirectory, filename)），所以后端不依赖 cwd 也能写对地方。
-      const result = await workBackend.run({
+      const run = workBackend.runIsolated || workBackend.run
+      const result = await run.call(workBackend, {
         objective,
+        instruction: objective,
       }, { ownerId, taskId, signal, onEvent })
 
       // 后端说完成不等于真的写了 —— 以文件系统为准，不以它的回话为准。
@@ -614,572 +675,126 @@ const runtimeCommands = clientCommandRuntime || new GatewayClientCommandRuntime(
 const gatewayEventRouter = clientEventRouter || new GatewayEventRouter({
   registry: new ClientEventDefinitionRegistry({
     definitions: [
-      ...BUILTIN_CLIENT_EVENT_DEFINITIONS,
       ...clientEventDefinitions,
     ],
   }),
 })
 
-app.disable('x-powered-by')
-app.use((req, res, next) => {
-  const origin = req.headers.origin
-  if (isDesktopAppOrigin(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin)
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With')
-    res.setHeader('Access-Control-Allow-Credentials', 'true')
-    res.setHeader('Vary', 'Origin')
-    if (req.method === 'OPTIONS') {
-      res.status(204).end()
-      return
-    }
-  }
-  next()
-})
-app.use(enforceSameOrigin)
-app.use((req, res, next) => {
-  req.identity = identityManager.resolveHttp(req, res)
-  const requestId = randomUUID()
-  res.setHeader('X-Request-Id', requestId)
-  runWithLogContext({
-    requestId,
-    ownerId: req.identity?.ownerId,
-  }, next)
-})
-app.use((req, res, next) => {
-  const startedAt = Date.now()
-  res.once('finish', () => {
-    const fields = {
-      method: req.method,
-      path: req.path,
-      status: res.statusCode,
-      durationMs: Date.now() - startedAt,
-    }
-    if (res.statusCode >= 500) {
-      logger.warn('http.request_failed', fields)
-    } else {
-      logger.debug('http.request_completed', fields)
-    }
-  })
-  next()
-})
-app.use('/api/media/assets', express.raw({ type: 'application/octet-stream', limit: '256mb' }))
-app.use('/api/singing/assets', express.raw({ type: 'application/octet-stream', limit: '64mb' }))
-app.use(express.json({ limit: '8mb' }))
-
-registerEnvironmentRoutes(app, { config })
-
-registerVoiceRoutes(app, {
-  voiceStudioService,
-  getStudioTts: () => studioTtsConfig({
-    ...config,
-    dashscopeApiKey: process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
-    listenhubApiKey: process.env.LISTENHUB_API_KEY || config.listenhubApiKey,
-    listenhubBaseUrl: process.env.LISTENHUB_API_BASE_URL,
-  }),
-  voiceProfileDir: config.voiceProfileDir
-    || resolve(config.configDirectory || config.dataDirectory || process.cwd(), 'voice-profiles'),
-  sampleAssetStore: voiceSampleAssetStore,
-  getCascadeTts: () => ({
-    provider: process.env.CASCADE_TTS_PROVIDER || 'dashscope',
-    apiKey: process.env.CASCADE_TTS_API_KEY || config.dashscopeApiKey,
-    model: process.env.CASCADE_TTS_MODEL || config.audioModel,
-    voice: process.env.CASCADE_TTS_VOICE_ID || config.audioVoice,
-    sampleRate: 24000,
-  }),
-  getStudioLlm: () => ({
-    baseUrl: config.cascade?.llm?.baseUrl,
-    apiKey: config.cascade?.llm?.apiKey || process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
-    model: config.cascade?.llm?.model || 'qwen-flash',
-  }),
-})
-
-registerLiveTranslateRoutes(app, { cascadeConfig: config.cascade })
-
-registerStudioReadinessRoutes(app, { config })
-registerVoiceDiagnosticsRoutes(app, { diagnostics: voiceDiagnostics })
-registerLocalResourceRoutes(app, { resources: localResources, toolsSupported: resourceToolsSupported })
-
-const singingRuntime = registerSingingRoutes(app, {
-  directory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'singing'),
-})
-
-registerMediaRoutes(app, {
-  mediaOrchestrator: resolvedMediaOrchestrator,
-  mediaDirectory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'media-assets'),
-  outputDirectory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'media-output'),
-})
-
-// Keep the WebUI capability surface mounted in the main application. These
-// routes intentionally sit before the static SPA fallback; otherwise a deep
-// panel such as 阅读 or 设置 receives index.html with HTTP 200 and appears to
-// be a successful but empty data load.
-registerCapabilityRoutes(app, {
-  memoryStore: memoryProviderRuntime,
-  knowledgeStore: frontendKnowledgeRuntime,
-  contentStore,
-  notesStore,
-  taskManager,
-  readerProgressByOwner,
-  readerSessionsByOwner,
-  readerProgressStore,
-  getOwnerId: req => req.identity?.ownerId || config.personalOwnerId || 'anonymous',
-  capabilityRegistry: null,
-  supportInboundToken: process.env.SUPPORT_INBOUND_TOKEN || '',
-  memoryBasePath: '/api/memory-items',
-})
-
 let realtimeGateway
 let frontendRuntime
-
-app.get('/livez', (req, res) => {
-  res.json({ ok: true, status: 'live' })
-})
-
-app.get('/readyz', (req, res) => {
-  res.json({ ok: true, status: 'ready' })
-})
-
-app.get('/api/health', (req, res) => {
-  const backend = agent.status()
-  const backendDescription = agent.describe()
-  const realtime = describeActiveRealtime(realtimeProvider, {
-    registry: realtimeProviderRegistry,
-  })
-  res.json({
-    // Gateway liveness is independent from optional backend readiness.
-    ok: true,
-    status: 'ready',
-    // Contract surface: clients branch on a capability, not a product version.
-    protocolVersion: GATEWAY_PROTOCOL_VERSION,
-    capabilities: GATEWAY_CAPABILITIES,
-    gatewayInstanceId: process.env.QWEN_AUDIO_GATEWAY_INSTANCE_ID || null,
-    gatewayStartedAt: process.env.QWEN_AUDIO_GATEWAY_STARTED_AT || null,
-    inputSuspension: inputArbitration.status(),
-    voiceConfigured: realtime.configured,
-    realtimeProvider: realtime.provider,
-    frontendMode: realtime.provider === 'cascade' ? 'cascade' : 's2s',
-    cascade: {
-      ttsProvider: config.cascade.tts.provider,
-      tts: config.cascade.tts.model,
-      voice: config.cascade.tts.voice,
-      voiceLabel: config.cascade.tts.voiceLabel || null,
-    },
-    realtimeLabel: realtime.label,
-    realtimeModel: realtime.model,
-    realtimeModelProfile: realtime.modelProfile,
-    realtimeModelCatalog: realtime.modelCatalog,
-    realtimeInputSampleRate: realtime.inputSampleRate,
-    realtimeConfigurationSignature: realtime.configurationSignature,
-    // Front ends a client may select for its session through the realtime
-    // connect event.
-    realtimeProviders: realtime.providers,
-    announceIntoContext: config.announceIntoContext,
-    resultContextMaxChars: config.resultContextMaxChars,
-    announcementBatchMs: config.announcementBatchMs,
-    announcementQuietMs: config.announcementQuietMs,
-    frontendMemory: frontendMemoryRuntime?.health() || {
-      ok: true,
-      configured: false,
-      provider: null,
-    },
-    frontendProfile: config.frontendProfile || {
-      configured: false,
-      name: 'default',
-      description: '',
-    },
-    frontendRetrieval: retrievalRuntime.describe(),
-    frontendKnowledge: frontendKnowledgeRuntime?.describe() || {
-      configured: false,
-      capabilities: [],
-      provider: null,
-    },
-    frontendMcp: frontendMcpRuntime?.health?.() || {
-      ok: true,
-      initialized: true,
-      tools: 0,
-      servers: [],
-    },
-    frontendOpenApi: frontendOpenApiRuntime?.health?.() || {
-      ok: true,
-      initialized: true,
-      tools: 0,
-      apis: [],
-    },
-    notes: notesStore.health(),
-    taskStore: taskStore.health(),
-    identityMode: config.identityMode,
-    voiceClients: realtimeGateway?.status() || {
-      connected: 0,
-      activeOwners: 0,
-      byType: {},
-    },
-    backend: {
-      ...backendDescription,
-      ...backend,
-    },
-  })
-})
-
-// Provider-neutral memory control plane for replaceable Conversation Clients.
-// It exposes the same bounded documents used by Realtime without leaking the
-// Markdown default or any injected provider's persistence details.
-app.get('/api/memory', (req, res, next) => {
-  if (!frontendMemoryRuntime) {
-    return res.status(404).json({ error: 'frontend memory is not configured' })
-  }
-  try {
-    return res.json({
-      documents: frontendMemoryRuntime.list(req.identity.ownerId),
-    })
-  } catch (error) {
-    return next(error)
-  }
-})
-
-app.patch('/api/memory', async (req, res, next) => {
-  if (!frontendMemoryRuntime) {
-    return res.status(404).json({ error: 'frontend memory is not configured' })
-  }
-  const changes = req.body?.changes
-  if (!Array.isArray(changes) || changes.length === 0) {
-    return res.status(400).json({ error: 'changes must be a non-empty array' })
-  }
-  try {
-    return res.json(await frontendMemoryRuntime.apply(
-      req.identity.ownerId,
-      changes,
-      { source: 'gateway-memory-api' },
-    ))
-  } catch (error) {
-    if (error?.code === 'stale_document') {
-      return res.status(409).json({ error: error.message, code: error.code })
-    }
-    if (['invalid_edit', 'ambiguous_edit', 'edit_not_found'].includes(error?.code)) {
-      return res.status(400).json({ error: error.message, code: error.code })
-    }
-    return next(error)
-  }
-})
-
-// Host control plane for microphone arbitration. The host announces that it is
-// taking the microphone and the Gateway commands its clients to stop capturing.
-// Both calls are idempotent per owner, and a suspension expires on its own so a
-// host that crashes cannot silence the Gateway for good.
-app.post('/api/input/suspend', (req, res) => {
-  try {
-    return res.json(inputArbitration.suspend({
-      owner: req.body?.owner,
-      reason: req.body?.reason,
-      ttlMs: req.body?.ttlMs,
-    }))
-  } catch (error) {
-    if (error?.code === 'QWAUDIO_INPUT_OWNER_REQUIRED') {
-      return res.status(400).json({ error: error.message, code: error.code })
-    }
-    throw error
-  }
-})
-
-app.post('/api/input/resume', (req, res) => {
-  res.json(inputArbitration.resume({ owner: req.body?.owner }))
-})
-
-app.get('/api/input', (req, res) => {
-  res.json(inputArbitration.status())
-})
-
-app.get('/api/backend/ui', async (req, res, next) => {
-  if (!agent.describe().capabilities.backendUi) {
-    return res.status(404).json({ error: '当前后台 Agent 没有独立的 Web 地址' })
-  }
-  try {
-    const url = await agent.uiUrl({ ownerId: req.identity.ownerId })
-    if (!url) {
-      return res.status(404).json({
-        error: '当前后台 Agent 没有独立的 Web 地址',
-      })
-    }
-    return res.redirect(302, url)
-  } catch (error) {
-    return next(error)
-  }
-})
-
-app.get('/api/tasks', (req, res) => {
-  res.json({
-    tasks: runtimeCommands.listTasks({
-      session_id: req.query.sessionId,
-      active: req.query.active === 'true',
-      limit: Number.MAX_SAFE_INTEGER,
-    }, { ownerId: req.identity.ownerId, allSessions: true }),
-  })
-})
-
-// Durable session facts are intentionally exposed separately from UI state.
-// Clients may use this for reconnect/recovery; projections should not need to
-// understand the on-disk JSONL format.
-// 资料库。入口是「给一条本机路径」而不是上传字节流 —— 这是本地服务，用户手上
-// 本来就有文件，复制一份比经 base64 中转再落盘简单得多。web 端的按钮只要把
-// 选中文件的路径 POST 过来即可。
-app.get('/api/domain', (req, res) => {
-  if (!domainLibrary) {
-    res.status(404).json({ error: 'domain_library_disabled' })
-    return
-  }
-  res.json({
-    documents: domainLibrary.list(req.identity.ownerId).map(publicDomainEntry),
-  })
-})
-
-app.post('/api/domain/import', async (req, res, next) => {
-  if (!domainLibrary) {
-    res.status(404).json({ error: 'domain_library_disabled' })
-    return
-  }
-  const ownerId = req.identity.ownerId
-  const sourcePath = req.body?.path
-
-  // PDF / Word 先交给后端提取文字。刻意不让它把全文回传：模型的输出上限装不下
-  // 一份手册，而且「原样复述」正是它最不可靠的事 —— 结果会是摘要或改写，而我们
-  // 要的恰恰是原文保真。后端的 cwd 就是这个 workspace，让它直接写文件，
-  // 回一句写好了即可。
-  if (classifySource(sourcePath) === 'convertible') {
-    let target
-    try {
-      target = domainLibrary.conversionTarget({ ownerId, sourcePath })
-    } catch (error) {
-      if (error instanceof DomainImportError) {
-        res.status(400).json({ error: error.code, message: error.message })
-        return
-      }
-      return next(error)
-    }
-    const task = enqueueDomainConversion({ ownerId, sourcePath, target })
-    res.status(202).json({ status: 'converting', task_id: task.id, target: target.filename })
-    return
-  }
-
-  let entry
-  try {
-    entry = domainLibrary.import({ ownerId, sourcePath })
-  } catch (error) {
-    if (error instanceof DomainImportError) {
-      res.status(400).json({ error: error.code, message: error.message })
-      return
-    }
-    return next(error)
-  }
-  // 摘要要等：导入是用户点一下按钮的动作，它愿意等一次模型调用换一句
-  // 「这是什么」，而且紧接着的问答就可能用到。失败也照常返回已收下的条目。
-  const summarised = domainSummariser
-    ? await domainSummariser.maybeRun({ ownerId, id: entry.id })
-    : null
-  res.json({ document: publicDomainEntry(summarised || entry) })
-})
-
-app.delete('/api/domain/:id', (req, res) => {
-  if (!domainLibrary) {
-    res.status(404).json({ error: 'domain_library_disabled' })
-    return
-  }
-  const removed = domainLibrary.remove({
-    ownerId: req.identity.ownerId,
-    id: req.params.id,
-  })
-  if (!removed) {
-    res.status(404).json({ error: 'not_found' })
-    return
-  }
-  res.json({ removed: publicDomainEntry(removed) })
-})
-
-app.get('/api/timeline', (req, res) => {
-  const items = taskManager.list({
-    ownerId: req.identity.ownerId,
-    sessionId: req.query.sessionId,
-  })
-    .filter(task => task.presentation?.inline?.content)
-    .map(task => ({
-      id: `inline_${task.id}`,
-      taskId: task.id,
-      createdAt: task.completedAt || task.createdAt,
-      ...task.presentation.inline,
-    }))
-    .sort((left, right) => left.createdAt - right.createdAt)
-  res.json({ items })
-})
-
-// Durable session facts are intentionally exposed separately from the UI
-// timeline. Clients may use this for reconnect/recovery; projections should
-// not need to understand the on-disk JSONL format.
-app.get('/api/sessions/:sessionId/events', async (req, res, next) => {
-  try {
-    const events = await sessionJournalRuntime.read(
-      req.identity.ownerId,
-      req.params.sessionId,
-    )
-    res.json({ events })
-  } catch (error) {
-    next(error)
-  }
-})
-
-app.get('/api/sessions/:sessionId/replay', async (req, res, next) => {
-  try {
-    const events = await sessionJournalRuntime.read(
-      req.identity.ownerId,
-      req.params.sessionId,
-    )
-    res.json({ replay: replaySession(events, { sessionId: req.params.sessionId }) })
-  } catch (error) {
-    next(error)
-  }
-})
-
-// Conversation history is independent of task records and global memory.
-app.get('/api/conversations', async (req, res, next) => {
-  try {
-    res.json({ conversations: await conversationHistoryRuntime.list({ ownerId: req.identity.ownerId }) })
-  } catch (error) { next(error) }
-})
-
-app.delete('/api/conversations/:sessionId', async (req, res, next) => {
-  try {
-    const ownerId = req.identity.ownerId
-    const sessionId = req.params.sessionId
-    const active = taskManager.list({ ownerId, sessionId }).some(task => !['completed', 'failed', 'cancelled'].includes(task.status))
-    if (active) return res.status(409).json({ error: 'conversation_has_active_tasks', message: '该对话仍有任务，请先完成或取消任务再删除。' })
-    const removed = await conversationHistoryRuntime.remove({ ownerId, sessionId })
-    if (!removed) return res.status(404).json({ error: 'conversation_not_found' })
-    res.json({ deleted: true, id: sessionId, scope: 'conversation_history' })
-  } catch (error) { next(error) }
-})
-
-// Stable, bounded UI projection. Clients never depend on Session Journal
-// records or diagnostic logs, and Realtime consumes this same projection.
-app.get('/api/conversations/:sessionId/messages', async (req, res, next) => {
-  try {
-    if (conversationHistoryRuntime.isDeleted?.({ ownerId: req.identity.ownerId, sessionId: req.params.sessionId })) return res.status(410).json({ error: 'conversation_deleted' })
-    const messages = await runtimeCommands.history({
-      session_id: req.params.sessionId,
-    }, { ownerId: req.identity.ownerId })
-    res.json({ messages })
-  } catch (error) {
-    next(error)
-  }
-})
-
-app.get('/api/tasks/:id', (req, res) => {
-  try {
-    res.json(runtimeCommands.getTask(req.params.id, {
-      ownerId: req.identity.ownerId,
-    }))
-  } catch (error) {
-    if (error?.code === 'task_not_found') {
-      return res.status(404).json({ error: 'task not found' })
-    }
-    res.status(400).json({ error: error.message })
-  }
-})
-
-app.delete('/api/tasks/:id', async (req, res, next) => {
-  try {
-    const task = await runtimeCommands.cancelTask(req.params.id, {
-      ownerId: req.identity.ownerId,
-    }, { wait: true })
-    res.json(task)
-  } catch (error) {
-    if (error?.code === 'task_not_found') {
-      return res.status(404).json({ error: 'task not found' })
-    }
-    if (error?.code === 'task_not_cancellable') {
-      return res.status(409).json({
-        error: 'task is no longer active',
-        task: runtimeCommands.getTask(req.params.id, {
-          ownerId: req.identity.ownerId,
-        }),
-      })
-    }
-    next(error)
-  }
-})
-
-app.post('/api/permissions/:id', async (req, res, next) => {
-  const decision = String(req.body?.decision || '')
-  if (!['once', 'always', 'reject'].includes(decision)) {
-    return res.status(400).json({
-      error: 'decision must be once, always, or reject',
-    })
-  }
-  try {
-    const permission = await runtimeCommands.respondPermission({
-      permission_id: req.params.id,
-      decision,
-    }, { ownerId: req.identity.ownerId })
-    return res.json(permission)
-  } catch (error) {
-    if (error?.status === 404 || error?.code === 'permission_not_found') {
-      return res.status(404).json({ error: error.message })
-    }
-    return next(error)
-  }
-})
-
-app.get('/api/tasks/:id/events', (req, res) => {
-  const task = taskManager.get(req.params.id, { ownerId: req.identity.ownerId })
-  if (!task) return res.status(404).json({ error: 'task not found' })
-  const projectEvent = event => projectGatewayTaskEventForFormat(
-    event,
-    req.query.format,
-  )
-  res.setHeader('Content-Type', 'text/event-stream')
-  res.setHeader('Cache-Control', 'no-cache')
-  res.setHeader('Connection', 'keep-alive')
-  res.flushHeaders()
-  const write = event => res.write(`data: ${JSON.stringify(event)}\n\n`)
-  write(projectEvent(projectGatewayTaskSnapshot(task)))
-  startSseKeepAlive(res)
-  const unsubscribe = taskManager.subscribe(event => {
-    if (event.ownerId === req.identity.ownerId && event.task.id === req.params.id) {
-      const publicEvent = projectGatewayTaskEvent(event)
-      if (publicEvent) write(projectEvent(publicEvent))
-    }
-  })
-  res.on('close', unsubscribe)
-})
-
-// Omitted feature routes stay absent; unknown API paths must not serve the SPA.
-const webRtcIngress = registerWebRtcIngress(app, {
-  options: webrtc,
+let singingRuntime
+let mediaRuntime
+let dictationRuntime
+const webRtcIngress = registerGatewayHttpRoutes(app, {
+  config,
   logger,
+  agent,
+  gatewayAccessRuntime,
+  publicEndpointRuntime,
+  inputArbitration,
+  realtimeProvider,
+  getRealtimeProvider: () => realtimeProvider,
+  realtimeProviderRegistry,
+  frontendMemoryRuntime,
+  frontendKnowledgeRuntime,
+  retrievalRuntime,
+  frontendMcpRuntime,
+  frontendOpenApiRuntime,
+  notesStore,
+  taskStore,
+  taskManager,
+  runtimeCommands,
+  sessionJournalRuntime,
+  optionalModules: [],
+  webrtc,
   getGateway: () => realtimeGateway,
-  providerRegistry: realtimeProviderRegistry,
-  providerName: realtimeProvider,
-})
-app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }))
-
-const webDist = webDistributionPath()
-// Imported orb skins live under the config directory. The orb page fetches
-// `skins/<id>/...` relative to its own origin, so serving them here means a
-// host that points a window at the Gateway needs no separate asset server.
-// Static assets only, no fallback to index.html for missing files.
-app.use('/skins', express.static(resolve(config.configDirectory, 'skins'), {
-  index: false,
-  redirect: false,
-  dotfiles: 'ignore',
-  // Imports and removals must be visible on the next orb reload.
-  setHeaders: response => response.setHeader('cache-control', 'no-store'),
-}), (req, res) => res.status(404).json({ error: 'not found' }))
-app.use(express.static(webDist))
-app.get('*', (req, res) => res.sendFile(resolve(webDist, 'index.html')))
-app.use((error, req, res, next) => {
-  logger.error('http.unhandled_error', {
-    method: req.method,
-    path: req.path,
-    error,
-  })
-  next(error)
+  memoryProviderRuntime,
+  domainLibrary,
+  domainSummariser,
+  publicDomainEntry,
+  enqueueDomainConversion,
+  conversationHistoryRuntime,
+  memoryBasePath: '/api/memory-items',
+  registerFeatureRoutes: router => {
+    registerEnvironmentRoutes(router, { config })
+    registerModelRoutes(router, { manager: localModelManager })
+    registerSpeechRoutes(router, {
+      voiceStudioService,
+      getSpeechConfig: () => config,
+      getSpeechManifest: () => voiceCapabilityRuntime.manifest(),
+      recordSpeechVerification: (id, receipt) => voiceCapabilityRuntime.record(id, receipt),
+      getStudioTts: () => studioTtsConfig({
+        ...config,
+        dashscopeApiKey: process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
+        listenhubApiKey: process.env.LISTENHUB_API_KEY || config.listenhubApiKey,
+        listenhubBaseUrl: process.env.LISTENHUB_API_BASE_URL,
+        fishApiKey: process.env.FISH_API_KEY || config.fishApiKey,
+        minimaxApiKey: process.env.MINIMAX_API_KEY || config.minimaxApiKey,
+        minimaxBaseUrl: process.env.MINIMAX_API_BASE_URL || config.minimaxBaseUrl,
+        minimaxGroupId: process.env.MINIMAX_GROUP_ID || config.minimaxGroupId,
+      }),
+    })
+    registerVoiceRoutes(router, {
+      voiceStudioService,
+      getStudioTts: () => studioTtsConfig({
+        ...config,
+        dashscopeApiKey: process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
+        listenhubApiKey: process.env.LISTENHUB_API_KEY || config.listenhubApiKey,
+        listenhubBaseUrl: process.env.LISTENHUB_API_BASE_URL,
+        fishApiKey: process.env.FISH_API_KEY || config.fishApiKey,
+        minimaxApiKey: process.env.MINIMAX_API_KEY || config.minimaxApiKey,
+        minimaxBaseUrl: process.env.MINIMAX_API_BASE_URL || config.minimaxBaseUrl,
+        minimaxGroupId: process.env.MINIMAX_GROUP_ID || config.minimaxGroupId,
+      }),
+      voiceProfileDir: config.voiceProfileDir
+        || resolve(config.configDirectory || config.dataDirectory || process.cwd(), 'voice-profiles'),
+      sampleAssetStore: voiceSampleAssetStore,
+      getCascadeTts: () => ({
+        provider: process.env.CASCADE_TTS_PROVIDER || 'dashscope',
+        apiKey: process.env.CASCADE_TTS_API_KEY || config.dashscopeApiKey,
+        model: process.env.CASCADE_TTS_MODEL || config.audioModel,
+        voice: process.env.CASCADE_TTS_VOICE_ID || config.audioVoice,
+        sampleRate: 24000,
+      }),
+      getStudioLlm: () => ({
+        baseUrl: config.cascade?.llm?.baseUrl,
+        apiKey: config.cascade?.llm?.apiKey || process.env.DASHSCOPE_API_KEY || config.dashscopeApiKey,
+        model: config.cascade?.llm?.model || 'qwen-flash',
+      }),
+    })
+    registerLiveTranslateRoutes(router, { cascadeConfig: config.cascade })
+    registerStudioReadinessRoutes(router, {
+      config,
+      getProfiles: ownerId => ownerId && voiceStudioService ? listOwnerProfiles(voiceStudioService, ownerId) : [],
+      checkLocalModel: id => localAudioRuntime.readiness(id),
+    })
+    registerVoiceDiagnosticsRoutes(router, { diagnostics: voiceDiagnostics })
+    registerLocalResourceRoutes(router, { resources: localResources, toolsSupported: resourceToolsSupported })
+    singingRuntime = registerSingingRoutes(router, {
+      directory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'singing'),
+    })
+    dictationRuntime = registerDictationRoutes(router)
+    mediaRuntime = registerMediaRoutes(router, {
+      cascadeConfig: config.cascade,
+      mediaOrchestrator: resolvedMediaOrchestrator,
+      mediaDirectory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'media-assets'),
+      outputDirectory: resolve(config.dataDirectory || config.configDirectory || process.cwd(), 'media-output'),
+    })
+    registerCapabilityRoutes(router, {
+      memoryStore: memoryProviderRuntime,
+      knowledgeStore: frontendKnowledgeRuntime,
+      contentStore,
+      notesStore,
+      taskManager,
+      readerProgressByOwner,
+      readerSessionsByOwner,
+      readerProgressStore,
+      getOwnerId: req => req.identity?.ownerId || config.personalOwnerId || 'anonymous',
+      capabilityRegistry: null,
+      supportInboundToken: process.env.SUPPORT_INBOUND_TOKEN || '',
+      memoryBasePath: '/api/memory-items',
+    })
+  },
 })
 
 const server = createServer(app)
@@ -1207,6 +822,18 @@ frontendRuntime = createFrontendRuntime({
   memoryExtractor,
   preferencePromoter,
   profileObserver,
+  sessionObservers: [
+    ...(MemorySessionObserver ? [new MemorySessionObserver({
+      memoryService: frontendMemoryRuntime,
+      memoryExtractor,
+      preferencePromoter,
+      profileObserver,
+      conversationSync,
+    })] : []),
+    ...(sessionSummariser ? [{
+      onSessionClosed: ({ ownerId, sessionId }) => sessionSummariser.maybeRun({ ownerId, sessionId }),
+    }] : []),
+  ],
   sessionDigests,
   sessionSummariser,
   domainLibrary,
@@ -1226,12 +853,19 @@ frontendRuntime = createFrontendRuntime({
   defaultRealtimeProvider: realtimeProvider,
   frontendRetrieval: retrievalRuntime,
   frontendKnowledge: frontendKnowledgeRuntime,
+  resolveVoiceProfile: (ownerId, voiceId) => (
+    voiceStudioService?.resolveVoiceProfile?.(ownerId, voiceId)
+    || (String(ownerId) === 'user_personal'
+      ? voiceStudioService?.resolveVoiceProfile?.('local', voiceId)
+      : null)
+  ),
   frontendToolSources,
   spawnThinkingDescription,
   taskAnnouncementFactory,
   taskManager,
   conversationSync,
   avatarOutputFactory,
+  voiceCapabilityRuntime,
   contentStore,
   readerProgressByOwner,
   readerSessionsByOwner,
@@ -1239,7 +873,7 @@ frontendRuntime = createFrontendRuntime({
   logger,
 })
 realtimeGateway = attachGatewayClientTransport(server, {
-  identityManager,
+  identityManager: gatewayAccessRuntime,
   frontendRuntime,
   inputArbitration,
   clientActionNames,
@@ -1264,7 +898,11 @@ const start = ({ host = config.host, port = config.port } = {}) => {
   const listen = () => server.listen(port, host, () => {
     const address = server.address()
     const boundPort = address && typeof address === 'object' ? address.port : port
-    const origin = `http://${host}:${boundPort}`
+    const originHost = ['0.0.0.0', '::'].includes(host) ? '127.0.0.1' : host
+    const origin = `http://${originHost}:${boundPort}`
+    Promise.resolve(publicEndpointRuntime?.start?.(origin)).catch(error => {
+      logger.warn('gateway.public_endpoint_start_failed', { error })
+    })
     const readyReport = {
       type: 'qwen-audio-agent:gateway-ready',
       origin,
@@ -1303,7 +941,13 @@ let closePromise = null
 const close = () => {
   if (closePromise) return closePromise
   closePromise = Promise.resolve().then(async () => {
+    try { await mediaRuntime?.close() } catch (error) {
+      logger.warn('media_jobs.shutdown_persistence_failed', { message: error.message })
+    }
+    await dictationRuntime?.close()
     await singingRuntime.close()
+    await publicEndpointRuntime?.close?.()
+    await localAudioRuntime.close()
     backendAvailability.close()
     unsubscribeOfflineNotifications?.()
     reminderScheduler?.close()
@@ -1311,8 +955,12 @@ const close = () => {
     // not survive into the next run.
     inputArbitration.close()
     await webRtcIngress?.close()
-    await realtimeGateway?.close?.()
+    // Drain frontend session observers before closing the transport that may
+    // still deliver their final turn. This ordering is part of the shutdown
+    // state machine: observe -> flush -> provider close -> socket close.
+    const realtimeClose = Promise.resolve(realtimeGateway?.close?.())
     await frontendRuntime.close()
+    await realtimeClose
     await frontendMcpRuntime?.close?.()
     await frontendOpenApiRuntime?.close?.()
     await frontendKnowledgeRuntime?.close?.()
@@ -1359,7 +1007,9 @@ return {
     runtimeCommands,
     gatewayEventRouter,
     knowledgeProvider: knowledgeProviderRuntime,
+    knowledgeLibrary: null,
     voiceStudio: voiceStudioService,
+    voiceCapabilityRuntime,
     identityManager,
     inputArbitration,
     inputAssets: inputAssetRegistry,

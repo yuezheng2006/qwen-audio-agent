@@ -33,21 +33,26 @@ test('clone provider labels stay short and keep detection out of the selector', 
 })
 
 test('clone models are short selectable options per service', () => {
-  assert.deepEqual(cloneModelOptions('dashscope').map(item => item.label), ['Flash', 'Plus'])
+  assert.deepEqual(cloneModelOptions('dashscope').map(item => item.label), ['Flash', 'Plus', '3.1 Flash'])
   assert.deepEqual(cloneModelOptions('dashscope').map(item => item.value), [
     'qwen-audio-3.0-tts-flash',
     'qwen-audio-3.0-tts-plus',
+    'qwen-audio-3.1-tts-flash',
   ])
   assert.equal(resolveCloneModel('dashscope', ''), 'qwen-audio-3.0-tts-flash')
   assert.equal(resolveCloneModel('dashscope', 'plus'), 'qwen-audio-3.0-tts-plus')
   assert.equal(cloneModelLabel('dashscope', 'qwen-audio-3.0-tts-plus'), 'Plus')
 
-  assert.deepEqual(cloneModelOptions('fish').map(item => item.label), ['S2.1 免费', 'S2.1', 'S2', 'S1'])
-  assert.equal(resolveCloneModel('fish', 'qwen-audio-3.0-tts-flash'), 's2.1-pro-free')
+  assert.deepEqual(cloneModelOptions('fish').map(item => item.label), ['Drama 3', 'S2.1', 'S2.1 免费', 'S2', 'S1'])
+  assert.equal(resolveCloneModel('fish', 'qwen-audio-3.0-tts-flash'), 'drama-3')
   assert.equal(resolveCloneModel('fish', 's2.1-pro'), 's2.1-pro')
 
   assert.deepEqual(cloneModelOptions('minimax').map(item => [item.value, item.label]), [
-    ['speech-02-turbo', 'Turbo'],
+    ['speech-2.8-hd', '2.8 HD'],
+    ['speech-2.8-turbo', '2.8 Turbo'],
+    ['speech-2.6-hd', '2.6 HD'],
+    ['speech-02-hd', '02 HD'],
+    ['speech-02-turbo', '02 Turbo'],
   ])
   assert.equal(resolveCloneModel('listenhub', ''), 'flowtts')
   assert.equal(cloneModelLabel('listenhub', 'flowtts'), 'FlowTTS')
@@ -55,6 +60,17 @@ test('clone models are short selectable options per service', () => {
   const custom = cloneModelOptions('dashscope', 'custom-tts')
   assert.equal(custom.at(-1).value, 'custom-tts')
   assert.equal(resolveCloneModel('dashscope', 'custom-tts'), 'custom-tts')
+
+  assert.deepEqual(cloneModelOptions('ming').map(item => item.label), [
+    '0.5B Dense',
+    'Tiny MoE',
+    'Audio Flash',
+    'Audio Tiny',
+  ])
+  assert.equal(resolveCloneModel('ming', '0.5b'), 'inclusionAI/Ming-3.0-tts-0.5B')
+  assert.equal(resolveCloneModel('ming', 'tiny'), 'inclusionAI/Ming-3.0-tts-tiny')
+  assert.equal(resolveCloneModel('ming', 'audio-flash'), 'inclusionAI/Ming-3.0-audio-flash')
+  assert.equal(resolveCloneModel('ming', 'audio-tiny'), 'inclusionAI/Ming-3.0-audio-tiny')
 })
 
 test('data boundary copy is explicit about audio leaving the device', () => {

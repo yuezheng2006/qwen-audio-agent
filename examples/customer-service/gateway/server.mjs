@@ -115,6 +115,10 @@ export function startCustomerServiceGateway({
     agentCardUrl,
     label: 'Customer Service Agent',
     reuseContext: true,
+    // The example keeps an A2A Task open while waiting for customer approval.
+    // Polling observes AUTH_REQUIRED/INPUT_REQUIRED reliably; a streaming
+    // response would remain open and hide the suspended state from Gateway.
+    useStreaming: false,
   })
   const agent = createBackendAgentHost(backend, {
     name: 'Customer Service A2A Agent',

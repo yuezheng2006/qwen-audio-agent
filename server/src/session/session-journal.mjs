@@ -4,7 +4,6 @@ import { dirname } from 'node:path'
 import {
   createSessionHeader,
   normalizeSessionEvent,
-  validateSessionLog,
 } from '../../../shared/session-events.mjs'
 import { readSessionJournalSync } from './session-journal-reader.mjs'
 import { compactJournalEvents, journalRetention, recordBytes, retainedJournalHeader } from './session-journal-retention.mjs'
@@ -30,31 +29,40 @@ export class SessionJournal {
     this.eventIds = new Set()
     this.initialized = false
     this.writeQueue = Promise.resolve()
+    this.openPromise = null
     this.bytes = recordBytes(this.header)
     this.pendingWrites = 0
   }
 
   async open() {
     if (this.initialized) return this
-    await mkdir(dirname(this.filePath), { recursive: true, mode: 0o700 })
-    let validated
-    try {
-      validated = readSessionJournalSync(this.filePath, { sessionId: this.sessionId, retention: this.retention })
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-      await appendFile(this.filePath, line(this.header), { encoding: 'utf8', mode: 0o600 })
+    if (this.openPromise) return this.openPromise
+    this.openPromise = (async () => {
+      await mkdir(dirname(this.filePath), { recursive: true, mode: 0o700 })
+      let validated
+      try {
+        validated = readSessionJournalSync(this.filePath, { sessionId: this.sessionId, retention: this.retention })
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error
+        await appendFile(this.filePath, line(this.header), { encoding: 'utf8', mode: 0o600 })
+        this.initialized = true
+        return this
+      }
+      if (validated.removed) {
+        await this.replaceFile(validated.header, validated.events)
+      } else {
+        if (validated.discardedBytes) await truncate(this.filePath, validated.validBytes)
+        if (validated.needsNewline) await appendFile(this.filePath, '\n', 'utf8')
+      }
+      this.install(validated.header, validated.events)
       this.initialized = true
       return this
+    })()
+    try {
+      return await this.openPromise
+    } finally {
+      this.openPromise = null
     }
-    if (validated.removed) {
-      await this.replaceFile(validated.header, validated.events)
-    } else {
-      if (validated.discardedBytes) await truncate(this.filePath, validated.validBytes)
-      if (validated.needsNewline) await appendFile(this.filePath, '\n', 'utf8')
-    }
-    this.install(validated.header, validated.events)
-    this.initialized = true
-    return this
   }
 
   install(header, events) {

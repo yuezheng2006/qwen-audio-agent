@@ -17,12 +17,15 @@ test('settings catalog starts on appearance and only lists real pages', () => {
   assert.equal(SETTINGS_GROUPS[0].items[0].id, 'appearance')
   assert.deepEqual(ids, [
     'appearance',
+    'focus',
     'memory',
+    'models',
     'voices',
     'connection',
     'audio',
     'agent',
     'keys',
+    'check',
     'resources',
     'permissions',
     'storage',
@@ -63,7 +66,7 @@ test('settings search filters pane-2 items by label and keywords', () => {
 
 test('settings keyboard helper walks visible items', () => {
   const items = flattenSettingsItems(filterSettingsGroups(''))
-  assert.equal(adjacentSettingsId(items, 'appearance', 1), 'memory')
+  assert.equal(adjacentSettingsId(items, 'appearance', 1), 'focus')
   assert.equal(adjacentSettingsId(items, 'appearance', -1), 'appearance')
   assert.equal(adjacentSettingsId(items, 'about', 1), 'about')
   assert.equal(adjacentSettingsId(['voices', 'audio'].map(id => ({ id })), 'voices', 1), 'audio')
@@ -72,4 +75,9 @@ test('settings keyboard helper walks visible items', () => {
 test('settings search shortcut follows the platform', () => {
   assert.equal(settingsSearchShortcut('MacIntel'), '⌘K')
   assert.equal(settingsSearchShortcut('Win32'), 'Ctrl+K')
+})
+
+test('service names and model installation are discoverable', () => {
+ for (const name of ['Fish', 'MiniMax', 'Mureka', 'ACE-Step']) assert.equal(flattenSettingsItems(filterSettingsGroups(name))[0].id, 'keys')
+ for (const name of ['本地模型', '下载', 'GGUF']) assert.equal(flattenSettingsItems(filterSettingsGroups(name))[0].id, 'models')
 })

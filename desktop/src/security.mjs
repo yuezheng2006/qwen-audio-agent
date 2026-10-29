@@ -53,7 +53,10 @@ export function desktopOrbUrl(value, {
   sessionId = '',
 } = {}) {
   const url = new URL(value)
-  url.searchParams.set('desktop', 'orb')
+  // Keep the renderer mode aligned with the native window surface. Passing
+  // desktop=orb together with surface=panel makes the window full-size while
+  // React still renders the floating orb conversation shell.
+  url.searchParams.set('desktop', surfaceMode === 'panel' ? 'panel' : 'orb')
   const skinId = normalizeOrbSkinId(orbSkin)
   if (skinId) {
     url.searchParams.set('orbSkin', skinId)

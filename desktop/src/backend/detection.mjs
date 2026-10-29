@@ -6,6 +6,7 @@ export function detectBackendSetups({
   env = process.env,
   platform = process.platform,
   pathCacheFile = '',
+  cacheFile = pathCacheFile,
   WorkerImpl = Worker,
   workerUrl = defaultWorkerUrl,
   timeoutMs = 15_000,
@@ -15,7 +16,7 @@ export function detectBackendSetups({
       workerData: {
         env: { ...env },
         platform,
-        pathCacheFile,
+        pathCacheFile: cacheFile,
       },
     })
     let settled = false

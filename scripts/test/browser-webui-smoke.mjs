@@ -12,6 +12,7 @@ const projectRoot = resolve(import.meta.dirname, '../..')
 const webRoot = resolve(projectRoot, 'web')
 const port = Number(process.env.QWEN_BROWSER_SMOKE_PORT || 4174)
 const baseUrl = `http://127.0.0.1:${port}`
+const upstreamOnly = process.argv.includes('--upstream')
 
 // Keep the browser test deterministic and offline: the page gets a local
 // protocol double. Lifecycle cases use controlled media doubles; the real-audio
@@ -25,6 +26,7 @@ const MOCK_BROWSER_APIS = String.raw`
   const realAudio = photoCapture || location.search.includes('browser-smoke=real-audio') || videoCall
   const state = {
     inputMessages: [],
+    sinkChanges: [],
     mediaRequests: 0,
     cameraRequests: 0,
     cameraStops: 0,
@@ -261,6 +263,21 @@ const MOCK_BROWSER_APIS = String.raw`
       return Promise.resolve()
     }
 
+    async setSinkId(sinkId) {
+      this.sinkId = sinkId
+      state.sinkChanges.push(sinkId)
+    }
+
+    createAnalyser() {
+      return {
+        context: this, fftSize: 256, frequencyBinCount: 128,
+        connect() {}, disconnect() {},
+        getByteTimeDomainData(data) { data.fill(128) },
+        getFloatTimeDomainData(data) { data.fill(0) },
+        getByteFrequencyData(data) { data.fill(0) },
+      }
+    }
+
     createMediaStreamSource() {
       return {
         connect() { increment('sourceConnects') },
@@ -376,6 +393,8 @@ const MOCK_BROWSER_APIS = String.raw`
   }
   window.browserSmoke = {
     inputMessages: () => [...state.inputMessages],
+    sinkChanges: () => [...state.sinkChanges],
+    changeOutput() { mediaDevices.emit('devicechange', {}) },
     sleepTool() {
       document.documentElement.dataset.actionResult = ''
       serverEvent(state.activeSocket, { type: 'client.action.request',
@@ -458,6 +477,20 @@ async function preparePage(context, path, diagnostics, pageBaseUrl = `${baseUrl}
     modelCapabilities: { textInput: true, audioInput: true, imageInput: true, videoInput: true },
     transportCapabilities: { textInput: true, audioInput: true, imageBufferInput: !path.includes('no-video-transport') },
   } : null
+  // Isolate workbench startup requests from the user's running Gateway.
+  const fixtures = {
+    '/api/models': { models: [] },
+    '/api/speech/capabilities': { providers: [] },
+    '/api/environment/services': { services: [] },
+    '/api/voice/profiles': { profiles: [], active: {} },
+    '/api/conversations': { conversations: [] },
+  }
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (fixtures[path]) return route.fulfill({ json: fixtures[path] })
+    diagnostics.push({ type: 'unexpected-api', message: path })
+    return route.fulfill({ status: 503, json: { error: 'Unconfigured smoke fixture' } })
+  })
   await page.route('**/api/health', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -790,6 +823,7 @@ async function testCameraPermission(context, diagnostics) {
 
 async function testComposerIme(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=composer-ime', diagnostics)
+  await enterConversation(page)
   await waitForAttribute(page, 'data-negotiated-socket', value => Number(value) > 0)
   const composer = page.locator('.multimodal-composer')
   const input = composer.locator('textarea')
@@ -819,6 +853,7 @@ async function testComposerIme(context, diagnostics) {
 
 async function testComposerSendFailure(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=send-failure', diagnostics)
+  await enterConversation(page)
   await waitForAttribute(page, 'data-negotiated-socket', value => Number(value) > 0)
   const composer = page.locator('.multimodal-composer')
   const input = composer.locator('textarea')
@@ -848,6 +883,7 @@ async function testComposerSendFailure(context, diagnostics) {
 
 async function testComposerAttachments(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=composer-attachments', diagnostics)
+  await enterConversation(page)
   await waitForAttribute(page, 'data-negotiated-socket', value => Number(value) > 0)
   await page.evaluate(() => {
     const NativeFileReader = window.FileReader
@@ -950,6 +986,7 @@ async function testComposerAttachments(context, diagnostics) {
 
 async function testPhotoCapture(context, diagnostics) {
   const page = await preparePage(context, '?browser-smoke=photo-capture', diagnostics)
+  await enterConversation(page)
   await waitForAttribute(page, 'data-negotiated-socket', value => Number(value) > 0)
   const composer = page.locator('.multimodal-composer')
   const photos = page.locator('.composer-attachment')
@@ -1001,6 +1038,7 @@ async function testPhotoCapture(context, diagnostics) {
   await finishPage(page, diagnostics)
 
   const denied = await preparePage(context, '?browser-smoke=photo-capture-deny-camera', diagnostics)
+  await enterConversation(denied)
   await denied.locator('.multimodal-composer').getByRole('button', { name: '拍照', exact: true }).click()
   await denied.getByRole('dialog').getByRole('alert').waitFor()
   assert.equal(await denied.getByRole('dialog').getByRole('button', { name: '拍摄照片', exact: true }).isEnabled(), false)
@@ -1009,6 +1047,7 @@ async function testPhotoCapture(context, diagnostics) {
   await finishPage(denied, diagnostics)
 
   const pending = await preparePage(context, '?browser-smoke=photo-capture-delay-camera', diagnostics)
+  await enterConversation(pending)
   await pending.locator('.multimodal-composer').getByRole('button', { name: '拍照', exact: true }).click()
   await waitForAttribute(pending, 'data-camera-requests', value => value === '1')
   await pending.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
@@ -1017,6 +1056,22 @@ async function testPhotoCapture(context, diagnostics) {
   assert.equal(await pending.getByRole('dialog').count(), 0)
   assert.equal(await pending.locator('.composer-attachment').count(), 0)
   await finishPage(pending, diagnostics)
+}
+
+async function testOutputDeviceChange(context, diagnostics) {
+  const page = await preparePage(context, '?browser-smoke=output-change', diagnostics)
+  await enterConversation(page)
+  await page.getByRole('button', { name: '开启麦克风', exact: true }).click()
+  await waitForAttribute(page, 'data-playback-starts', value => Number(value) >= 1)
+  const connection = await page.evaluate(() => browserSmoke.connection())
+  const contexts = await page.locator('html').getAttribute('data-audio-contexts')
+  await page.evaluate(() => browserSmoke.changeOutput())
+  await page.waitForFunction(() => browserSmoke.sinkChanges().length >= 2, null, { timeout: 5_000 })
+  assert.deepEqual(await page.evaluate(() => browserSmoke.sinkChanges()), [{ type: 'none' }, ''])
+  assert.deepEqual(await page.evaluate(() => browserSmoke.connection()), connection)
+  assert.equal(await page.locator('html').getAttribute('data-audio-contexts'), contexts)
+  assert.equal(await page.locator('html').getAttribute('data-audio-closes') || '0', '0')
+  await finishPage(page, diagnostics)
 }
 
 let server
@@ -1040,22 +1095,25 @@ try {
   await testComposerIme(context, diagnostics)
   await testComposerSendFailure(context, diagnostics)
   await testComposerAttachments(context, diagnostics)
-  await testHappyPath(context, diagnostics)
-  await testBrowserLanguage(context, diagnostics)
-  await testReconnectInterruptsPlayback(context, diagnostics)
-  await testEndedTrackIsReacquired(context, diagnostics)
-  await testPermissionDenied(context, diagnostics)
-  await testNativeAudioWorklet(context, diagnostics)
-  await testDesktopAudioWorklet(context, diagnostics)
-  await testDesktopSleepWake(context, diagnostics)
-  await testDesktopAutoSleep(context, diagnostics)
-  await testVideoCall(context, diagnostics)
-  await testCameraPermission(context, diagnostics)
+  await testOutputDeviceChange(context, diagnostics)
+  if (!upstreamOnly) {
+    await testHappyPath(context, diagnostics)
+    await testBrowserLanguage(context, diagnostics)
+    await testReconnectInterruptsPlayback(context, diagnostics)
+    await testEndedTrackIsReacquired(context, diagnostics)
+    await testPermissionDenied(context, diagnostics)
+    await testNativeAudioWorklet(context, diagnostics)
+    await testDesktopAudioWorklet(context, diagnostics)
+    await testDesktopSleepWake(context, diagnostics)
+    await testDesktopAutoSleep(context, diagnostics)
+    await testVideoCall(context, diagnostics)
+    await testCameraPermission(context, diagnostics)
+  }
   await context.tracing.stop()
   tracingActive = false
   await context.close()
   context = null
-  console.log('Browser WebUI smoke passed: one-shot photo capture, testComposerIme, testComposerSendFailure, composer attachment races, voice lifecycle, native AudioWorklet capture, desktop CSP, sleep/wake cycles, video-call entry, camera toggle, reconnect, responsive dock and permission recovery.')
+  console.log(upstreamOnly ? 'Upstream GUI regression passed: one-shot photo capture, attachment read races, IME confirmation, failed-send draft/attachment retry, output-device follow without reconnect.' : 'Browser WebUI smoke passed: one-shot photo capture, testComposerIme, testComposerSendFailure, voice lifecycle, native AudioWorklet capture, desktop CSP, sleep/wake cycles, video-call entry, camera toggle, reconnect, responsive dock and permission recovery.')
 } catch (error) {
   await mkdir(diagnosticsDirectory, { recursive: true })
   const pages = context?.pages?.() || []

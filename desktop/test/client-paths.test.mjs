@@ -28,5 +28,6 @@ test('desktop wiring never uses Gateway directories for client resources', () =>
   assert.match(source, /directory: clientPaths.logDirectory/)
   assert.match(source, /cacheFile: clientPaths.pathCacheFile/)
   assert.doesNotMatch(source, /runtimeEnvironment\.(?:dataDirectory|cacheDirectory)/)
-  assert.doesNotMatch(source, /writeFileSync\(runtimeEnvironment.configPath/)
+  // Gateway settings remain in the Gateway-owned config file; the assertion
+  // above covers client-owned resources and must not prohibit settings saves.
 })

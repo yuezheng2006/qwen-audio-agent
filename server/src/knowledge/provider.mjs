@@ -4,6 +4,7 @@ import {
 } from '../core/citation.mjs'
 
 export const KNOWLEDGE_PROVIDER_PROTOCOL_VERSION = 1
+export const KNOWLEDGE_PROVIDER_KINDS = Object.freeze(['local', 'weknora', 'none'])
 
 const PROVIDER_KEY = /^[a-z0-9][a-z0-9-]*$/u
 const HEALTH_STATUSES = new Set([

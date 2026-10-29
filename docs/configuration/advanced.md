@@ -79,6 +79,26 @@ and mark uninspected data. A partial final record left by an abnormal exit is re
 and repaired the next time that session is opened for writing. Corrupt committed records are never
 silently deleted.
 
+## Local Speech Models
+
+The Voice Studio catalogue includes 21 audio.cpp GGUF variants across IndexTTS 2/2.5,
+VoxCPM2, OmniVoice, and Qwen3-TTS. Models and the pinned audio.cpp v0.7.4 runtime are
+downloaded on demand under `QWEN_AUDIO_MODEL_DIR` (the user data `models/` directory by
+default); they are never bundled in npm, DMG, NSIS, or ASAR artifacts.
+
+```bash
+qwenaudio models list --json
+qwenaudio models install omnivoice-q8 --yes
+qwenaudio models verify omnivoice-q8
+qwenaudio voice generate omnivoice-q8 --text "Hello" --output hello.wav
+```
+
+Downloads resume from partial files and enforce the pinned revision, byte size, and SHA-256.
+macOS Apple Silicon defaults to Metal; Windows x64 supports CPU, Vulkan, and CUDA 12.4.
+Select a backend with `QWEN_AUDIO_AUDIOCPP_BACKEND`, or point
+`QWEN_AUDIO_AUDIOCPP_BIN` at an audited local runtime. Installing, importing, removing,
+and starting runtimes is restricted to the Gateway host.
+
 ## Other Runtime Settings
 
 Network, backend startup, audio modes, and tool switches are documented at their respective boundaries:

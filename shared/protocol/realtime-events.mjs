@@ -49,6 +49,7 @@ export const GatewayServerEvent = Object.freeze({
   TRANSCRIPT_DELTA: 'transcript.delta',
   TRANSCRIPT_FINAL: 'transcript.final',
   TRANSCRIPT_DISCARD: 'transcript.discard',
+  TURN_PLAN: 'turn.plan',
   TOOL_CALL: 'tool.call',
   // Owner-scoped invalidation only; clients reload GET /api/memory.
   MEMORY_CHANGED: 'memory.changed',
