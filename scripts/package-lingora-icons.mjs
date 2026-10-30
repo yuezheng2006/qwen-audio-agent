@@ -18,6 +18,8 @@ try {
       copyFileSync(join(output, entry.name), join(icons, entry.name))
     }
   }
+  copyFileSync(join(icons, 'icon.png'), join(root, 'desktop/build/icon.png'))
+  copyFileSync(join(icons, 'icon.icns'), join(root, 'desktop/build/icon.icns'))
   console.log('Lingora desktop icons generated from icons/icon.png (macOS, Windows and PNG).')
 } finally {
   rmSync(output, { recursive: true, force: true })

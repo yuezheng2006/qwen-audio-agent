@@ -152,7 +152,15 @@ function mp3(bytes) {
 async function cloudJson(fetchImpl, url, key, signal, body, maxBytes = 2 * 1024 * 1024) {
   signal.throwIfAborted()
   const response = await fetchImpl(url, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal, redirect: 'error' })
-  if (!response.ok) throw new Error(`在线歌曲请求失败（HTTP ${response.status}），请检查区域、额度与账户权限；未自动重试。`)
+  if (!response.ok) {
+    let detail = ''
+    try {
+      const payload = JSON.parse((await readBoundedResponse(response, 64 * 1024)).toString('utf8'))
+      if (payload?.base_resp?.status_code === 2153) detail = '（MiniMax 音乐 API 已停止向新账号开放，仅既有付费音乐账户可用）'
+      else if (response.status === 429 && /quota|billing/i.test(String(payload?.error?.message || ''))) detail = '（Mureka API 平台余额不足；mureka.cn 官网金币与 platform.mureka.cn API 额度不互通，需在 API 开放平台单独充值）'
+    } catch { /* keep generic HTTP status */ }
+    throw new Error(`在线歌曲请求失败（HTTP ${response.status}）${detail}，请检查区域、额度与账户权限；未自动重试。`)
+  }
   const result = JSON.parse((await readBoundedResponse(response, maxBytes)).toString('utf8'))
   if (!result || typeof result !== 'object' || result.error) throw new Error('在线服务返回错误；未自动重试付费请求。')
   return result

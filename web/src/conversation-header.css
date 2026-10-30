@@ -159,7 +159,7 @@
   --control-height-primary: 32px;
   --control-font-size: 12px;
 }
-#root .app .client-header .lingora-mark > :is(svg, img) { width: 28px; height: 28px; border-radius: 8px; }
+#root .app .client-header .lingora-mark > :is(svg, img) { width: 28px; height: 28px; border-radius: 0; }
 #root .app .client-header :is(.session-action, .conversation-history-trigger, .header-mic) { height: 32px; min-height: 32px; }
 #root .app .client-header .session-action { padding: 0 12px; gap: 6px; }
 #root .app .client-header :is(.conversation-history-trigger, .header-mic) { width: 32px; min-width: 32px; padding: 0; }

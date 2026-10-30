@@ -1,4 +1,4 @@
-import logo from './brand/home.png'
+import logo from './brand/logo.png'
 
 export const LINGORA_NAME = '聆界'
 export const LINGORA_LATIN_NAME = 'Lingora'

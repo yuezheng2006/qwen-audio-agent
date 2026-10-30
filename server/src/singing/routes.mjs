@@ -6,8 +6,9 @@ import { resolve, extname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { singingConfig, singingCapabilities, generateSong, convertSong, generateMinimaxSong, generateMurekaSong } from './providers.mjs'
 
-export function registerSingingRoutes(app, { directory, config = singingConfig(), generate = generateSong, convert = convertSong, minimax = generateMinimaxSong, mureka = generateMurekaSong, yue = generateYue, writer = writeSongDraft, readCapabilities = singingCapabilities } = {}) {
+export function registerSingingRoutes(app, { directory, config = null, generate = generateSong, convert = convertSong, minimax = generateMinimaxSong, mureka = generateMurekaSong, yue = generateYue, writer = writeSongDraft, readCapabilities = singingCapabilities } = {}) {
   if (!directory) throw new Error('Singing directory required')
+  const currentConfig = () => config || singingConfig()
   const root = resolve(directory)
   const jobs = new Map()
   const assets = new Map()
@@ -28,10 +29,11 @@ export function registerSingingRoutes(app, { directory, config = singingConfig()
     } catch (error) { return res.status(400).json({ error: `作品保存失败：${error.message}` }) }
   })
   app.get('/api/singing/jobs', (req, res) => res.json({ jobs: [...jobs.values()].filter(job => job.owner === req.identity.ownerId && (!req.query.project_id || job.projectId === req.query.project_id)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(publicJob) }))
-  app.get('/api/singing/capabilities', async (_req, res) => res.json(await readCapabilities(config)))
+  app.get('/api/singing/capabilities', async (_req, res) => res.json(await readCapabilities(currentConfig())))
   app.post('/api/singing/draft', async (req, res) => {
-    if (!config.writerKey) return res.status(503).json({ error: '请先配置百炼 API Key。' })
-    try { return res.json({ draft: await writer(config, req.body || {}) }) }
+    const activeConfig = currentConfig()
+    if (!activeConfig.writerKey) return res.status(503).json({ error: '请先配置百炼 API Key。' })
+    try { return res.json({ draft: await writer(activeConfig, req.body || {}) }) }
     catch (error) { return res.status(400).json({ error: error.message || '写歌失败。' }) }
   })
   app.post('/api/singing/assets', async (req, res) => {
@@ -50,7 +52,8 @@ export function registerSingingRoutes(app, { directory, config = singingConfig()
     if (input.mode === 'convert' && input.provider && input.provider !== 'seed-vc') return res.status(400).json({ error: '歌声转换仅支持 Seed-VC。' })
     const provider = input.mode === 'convert' ? 'seed-vc' : input.provider
     if (input.mode === 'generate' && !['ace-step', 'yue-mlx', 'minimax-music', 'mureka'].includes(provider)) return res.status(400).json({ error: '请明确选择歌曲生成服务。' })
-    const capabilities = await readCapabilities(config)
+    const activeConfig = currentConfig()
+    const capabilities = await readCapabilities(activeConfig)
     if (!capabilities.providers.find(item => item.id === provider)?.configured) return res.status(503).json({ error: ['minimax-music', 'mureka'].includes(provider) ? '在线歌曲服务未配置，请检查密钥与服务区域。' : '此歌曲引擎未配置，请先完成本机安装和设置。' })
     const readiness = capabilities.providers.find(item => item.id === provider)?.preflight
     if (readiness && !readiness.ready) return res.status(409).json({ error: '启动前检测未通过，请查看检测结果并重新检测。', preflight: readiness })
@@ -91,7 +94,7 @@ export function registerSingingRoutes(app, { directory, config = singingConfig()
         job.controller.signal.throwIfAborted()
         job.status = 'running'
         persistJob(job)
-        const result = await ({ 'ace-step': generate, 'yue-mlx': yue, 'seed-vc': convert, 'minimax-music': minimax, mureka }[provider])(config, normalized, { signal: job.controller.signal, directory: taskDirectory })
+        const result = await ({ 'ace-step': generate, 'yue-mlx': yue, 'seed-vc': convert, 'minimax-music': minimax, mureka }[provider])(activeConfig, normalized, { signal: job.controller.signal, directory: taskDirectory })
         job.controller.signal.throwIfAborted()
         const outputs = Buffer.isBuffer(result) ? [{ bytes: result, mime: 'audio/wav', ext: 'wav' }] : result
         if (!Array.isArray(outputs) || !outputs.length || outputs.length > 3) throw new Error('歌曲引擎未返回有效输出')

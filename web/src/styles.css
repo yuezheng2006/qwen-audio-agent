@@ -325,7 +325,7 @@ html[data-desktop="orb"] .settings-drawer {
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; min-width: 190px; }
 .lingora-mark { display: inline-flex; align-items: center; flex: 0 0 auto; }
 .lingora-mark > svg,
-.lingora-mark > img { width: 32px; height: 32px; display: block; border-radius: 9px; object-fit: cover; }
+.lingora-mark > img { width: 32px; height: 32px; display: block; border-radius: 0; object-fit: contain; }
 .lingora-mark > svg { filter: drop-shadow(0 0 12px #7156e768); }
 .lingora-mark-compact > svg,
 .lingora-mark-compact > img { width: 32px; height: 32px; }

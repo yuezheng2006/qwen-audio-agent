@@ -618,6 +618,7 @@ function createWindow() {
   const height = DESKTOP_ORB_HEIGHT
   const initialPosition = orbPlacement.initialPosition()
   const window = new BrowserWindow({
+    icon: resolve(sourceRoot, 'desktop/build/icon.png'),
     width,
     height,
     minWidth: width,
@@ -703,6 +704,7 @@ function createSettingsWindow() {
     Math.min(800, workAreaHeight - 48),
   )
   const window = new BrowserWindow({
+    icon: resolve(sourceRoot, 'desktop/build/icon.png'),
     width: settingsWindowWidth,
     height: settingsWindowHeight,
     minWidth: 460,

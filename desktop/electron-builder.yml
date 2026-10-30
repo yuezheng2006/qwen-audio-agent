@@ -57,7 +57,7 @@ extraResources:
 
 mac:
   category: public.app-category.productivity
-  icon: clients/lingora-desktop/src-tauri/icons/icon.icns
+  icon: desktop/build/icon.icns
   hardenedRuntime: true
   entitlements: desktop/build/entitlements.mac.plist
   entitlementsInherit: desktop/build/entitlements.mac.inherit.plist

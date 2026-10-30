@@ -1,10 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from './app-paths.js'
-import NativeSamplePreview from './NativeSamplePreview.jsx'
+import { BarVisualizer, Waveform, WaveformPlayer } from './audio-ui/index.js'
+import { Icon } from './ui/icons.jsx'
 import './singing-panel.css'
 
 const running = job => ['queued', 'running', 'pending', 'processing'].includes(job?.status)
 const message = value => typeof value === 'string' ? value : value?.message
+const PROVIDER_APPLY_LINKS = {
+  'minimax-music': {
+    label: '去申请 MiniMax 密钥',
+    url: 'https://platform.minimaxi.com/user-center/basic-information/interface-key',
+    extraLabel: '开通 MiniMax Audio',
+    extraUrl: 'https://www.minimax.io/audio',
+    settingsTab: 'keys',
+  },
+  mureka: {
+    label: '去 Mureka API 开放平台充值',
+    url: 'https://platform.mureka.cn/',
+    extraLabel: '计费说明（官网金币与 API 不互通）',
+    extraUrl: 'https://platform.mureka.cn/docs/cn/faq.html#%E8%AE%A1%E8%B4%B9%E4%B8%8E%E4%BD%BF%E7%94%A8',
+    settingsTab: 'keys',
+  },
+  'ace-step': {
+    label: '查看 ACE-Step 部署说明',
+    url: 'https://github.com/ace-step/ACE-Step',
+    settingsTab: 'connection',
+  },
+  'yue-mlx': {
+    label: '查看 YuE2 模型卡',
+    url: 'https://modelscope.ai/models/m-a-p/YuE2-3B',
+    settingsTab: 'connection',
+  },
+  'seed-vc': {
+    label: '查看 Seed-VC 部署说明',
+    url: 'https://github.com/Plachtaa/seed-vc',
+    settingsTab: 'connection',
+  },
+}
+const WRITER_APPLY_URL = 'https://bailian.console.aliyun.com/?tab=model#/api-key'
 async function json(response) {
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(message(data.message) || message(data.error) || `请求失败（${response.status}）`)
@@ -25,7 +58,7 @@ export default function SingingPanel({ open, onOpenSettings }) {
   const [projectNotice, setProjectNotice] = useState('')
   const [writer, setWriter] = useState(null)
   const [writing, setWriting] = useState(false)
-  const [mode, setMode] = useState('generate')
+  const [mode, setMode] = useState(savedDraft.provider === 'seed-vc' ? 'convert' : 'generate')
   const [selectedProvider, setSelectedProvider] = useState(savedDraft.provider || null)
   const [lyrics, setLyrics] = useState(typeof savedDraft.lyrics === 'string' ? savedDraft.lyrics : '')
   const [prompt, setPrompt] = useState(typeof savedDraft.prompt === 'string' ? savedDraft.prompt : '')
@@ -78,9 +111,11 @@ export default function SingingPanel({ open, onOpenSettings }) {
   const online = providers?.filter(item => ['minimax-music', 'mureka'].includes(item.id)) || []
   const providerId = selectedProvider || online.find(item => item.configured)?.id || online[0]?.id || 'minimax-music'
   const provider = providers?.find(item => item.id === providerId)
+  const applyInfo = PROVIDER_APPLY_LINKS[providerId] || PROVIDER_APPLY_LINKS['minimax-music']
   const local = ['ace-step', 'seed-vc', 'yue-mlx'].includes(providerId)
   const ready = !checkingCapabilities && provider?.configured === true && (!provider.preflight || provider.preflight.ready)
-  const active = Boolean(busy) || writing || savingProject || running(job)
+  const jobActive = Boolean(busy) || running(job)
+  const active = jobActive || writing || savingProject
   useEffect(() => { try { localStorage.setItem('lingora.music-draft.v1', JSON.stringify({ projectId, title, brief, prompt, lyrics, instrumental, duration, model: aceModel, provider: providerId })) } catch { /* Storage can be unavailable. */ } }, [projectId, title, brief, prompt, lyrics, instrumental, duration, providerId, aceModel])
   useEffect(() => {
     if (!open) return undefined
@@ -115,11 +150,11 @@ export default function SingingPanel({ open, onOpenSettings }) {
     const target = projects.find(item => item.id === id)
     setSavingProject(true); setLibraryError('')
     try {
-      if (projectId || title || brief || lyrics || prompt) await saveProject()
+      if (projectId || (!id && (title || brief || lyrics || prompt))) await saveProject()
       const draft = target?.draft || {}
       setProjectId(target?.id || '')
       setTitle(draft.title || ''); setBrief(draft.brief || ''); setLyrics(draft.lyrics || ''); setPrompt(draft.prompt || '')
-      setInstrumental(draft.instrumental === true); setDuration(draft.duration || 30); setSelectedProvider(draft.provider || null); setAceModel(draft.model || '')
+      setInstrumental(draft.instrumental === true); setDuration(draft.duration || 30); setSelectedProvider(draft.provider || null); setMode(draft.provider === 'seed-vc' ? 'convert' : 'generate'); setAceModel(draft.model || '')
       setJob(null); setLastCompleted(null); setProjectNotice(target ? '已打开本机作品' : '新作品'); setError('')
       setLibraryRevision(value => value + 1)
     } catch (reason) { setLibraryError(reason.message) }
@@ -224,39 +259,51 @@ export default function SingingPanel({ open, onOpenSettings }) {
         const state = !providers ? '检测中' : item?.configured ? '密钥已填' : '未开通'
         return <button key={id} type="button" aria-label={label} title={`${meter} · ${state}`} aria-pressed={providerId === id} disabled={active} onClick={() => { setMode('generate'); setSelectedProvider(id); setError('') }}>{label}</button>
       })}</div>
+      {onOpenSettings && <div className="music-setup-links"><button type="button" className="music-setup-link" onClick={() => onOpenSettings('keys')}>账号与密钥</button><button type="button" className="music-setup-link" onClick={() => onOpenSettings('connection')}>地址与区域</button></div>}
     </div>
     {!local && provider?.reason && <p className="singing-hint music-engine-note">{provider.reason}</p>}
-    {providers && !provider?.configured && !provider?.reason && !capError && !local && <p className="singing-hint music-engine-note">当前在线服务尚未开通，请到设置申请密钥。</p>}
-    {onOpenSettings && !local && <div className="music-setup-links"><button type="button" className="music-setup-link" onClick={() => onOpenSettings('keys')}>账号与密钥</button><button type="button" className="music-setup-link" onClick={() => onOpenSettings('connection')}>地址与区域</button></div>}
-    {provider?.preflight && <section className="singing-preflight" aria-label="本地音乐启动前检测">
-      <header><strong>{provider.preflight.ready ? '启动前检测通过' : '暂不可启动 · 请先处理以下项目'}</strong><button type="button" disabled={active || checkingCapabilities} onClick={() => setRevision(value => value + 1)}>{checkingCapabilities ? '检测中…' : '重新检测'}</button></header>
-      <ul>{provider.preflight.checks.map(check => <li key={check.id} data-state={check.status}><span>{check.status === 'pass' ? '✓' : '!'}</span><div><strong>{check.label}</strong><p>{check.detail}</p>{check.action && <small>{check.action}</small>}</div></li>)}</ul>
-      <p className="singing-hint">{provider.preflight.scope} 检测时间：{new Date(provider.preflight.checkedAt).toLocaleTimeString()}</p>
-    </section>}
+    {providers && !provider?.configured && !provider?.reason && !capError && !local && <p className="singing-hint music-engine-note">当前在线服务尚未开通，请先申请并填写 API 密钥。</p>}
+    {!local && applyInfo && <div className="music-apply-bar">
+      <a className="music-apply-link" href={applyInfo.url} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>{applyInfo.label}</span></a>
+      {applyInfo.extraUrl && <a className="music-apply-link" href={applyInfo.extraUrl} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>{applyInfo.extraLabel}</span></a>}
+      {!provider?.configured && onOpenSettings && <button type="button" className="music-setup-link" onClick={() => onOpenSettings('keys')}>已获取密钥？去填写 →</button>}
+    </div>}
     {capError && <p className="singing-hint" role="alert">{capError}</p>}
-    <details className="singing-advanced"><summary>高级 · 本地引擎</summary><p className="singing-hint">本机引擎要自己安装并启动。这里不下载权重，也不代为启动进程。</p><div className="singing-modes">{[['ace-step', 'generate', 'ACE-Step 歌曲', '本机 HTTP'], ['yue-mlx', 'generate', 'YuE2 歌曲', 'MLX · 非商业'], ['seed-vc', 'convert', '歌声音色转换', '本地文件']].map(([id, value, label, meter]) => {
+    <details className="singing-advanced" open={local || undefined}><summary>高级 · 本地引擎</summary><p className="singing-hint">本机引擎要自己安装并启动。这里不下载权重，也不代为启动进程。</p><div className="singing-modes">{[['ace-step', 'generate', 'ACE-Step 歌曲', '本机 HTTP'], ['yue-mlx', 'generate', 'YuE2 歌曲', 'MLX · 非商业'], ['seed-vc', 'convert', '歌声音色转换', '本地文件']].map(([id, value, label, meter]) => {
       const item = providers?.find(entry => entry.id === id)
       const state = !providers ? '检测中' : item?.available ? '可运行' : item?.configured ? '已配置' : '未配置'
       return <button key={id} type="button" aria-label={label} title={`${meter} · ${state}`} aria-pressed={providerId === id} disabled={active} onClick={() => { setMode(value); setSelectedProvider(id); setError('') }}>{label}</button>
     })}</div>
     {local && provider?.reason && <p className="singing-hint">{provider.reason}</p>}
     {providers && !provider?.configured && !provider?.reason && !capError && local && <p className="singing-hint">当前本地引擎尚未配置，请到设置填写路径。</p>}
+    {local && applyInfo && <div className="music-apply-bar">
+      <a className="music-apply-link" href={applyInfo.url} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>{applyInfo.label}</span></a>
+      {!provider?.configured && onOpenSettings && <button type="button" className="music-setup-link" onClick={() => onOpenSettings('connection')}>去配置本地路径 →</button>}
+    </div>}
+    {provider?.preflight && <section className="singing-preflight" aria-label="本地音乐启动前检测">
+      <header><strong>{provider.preflight.ready ? '启动前检测通过' : '暂不可启动 · 请先处理以下项目'}</strong><button type="button" disabled={active || checkingCapabilities} onClick={() => setRevision(value => value + 1)}>{checkingCapabilities ? '检测中…' : '重新检测'}</button></header>
+      <ul>{provider.preflight.checks.map(check => <li key={check.id} data-state={check.status}><span>{check.status === 'pass' ? '✓' : '!'}</span><div><strong>{check.label}</strong><p>{check.detail}</p>{check.action && <small>{check.action}</small>}</div></li>)}</ul>
+      <p className="singing-hint">{provider.preflight.scope} 检测时间：{new Date(provider.preflight.checkedAt).toLocaleTimeString()}</p>
+    </section>}
     {providerId === 'yue-mlx' && <article className="singing-local-model-card"><div className="singing-local-model-title"><strong>YuE2-3B</strong><span>48 kHz 立体声 · CC BY-NC 4.0</span></div><dl className="music-spec"><div><dt>已接入</dt><dd>MLX 8bit 歌词生成</dd></div><div><dt>未接入</dt><dd>乐谱编辑、零样本翻唱</dd></div><div><dt>用途</dt><dd>研究与非商业</dd></div></dl><a href="https://modelscope.ai/models/m-a-p/YuE2-3B" target="_blank" rel="noreferrer">查看模型卡与论文</a></article>}
     </details>
     </section>
     {mode === 'generate' && <section className="music-brief-card" aria-label="一句话写歌">
-      <input className="music-title" aria-label="作品标题" placeholder="未命名作品" value={title} maxLength={80} disabled={active} onChange={event => setTitle(event.target.value)} />
+      <div className="music-brief-header">
+        <input className="music-title" aria-label="作品标题" placeholder="未命名作品" value={title} maxLength={80} disabled={active} onChange={event => setTitle(event.target.value)} />
+        <span className="music-writer-badge">{writer?.label || '通义千问 · Qwen Plus'}</span>
+      </div>
       <textarea aria-label="创作想法" placeholder="用一句话描述这首歌，例如：一首关于夏夜海边兜风的城市流行" value={brief} maxLength={2000} disabled={active} onChange={event => setBrief(event.target.value)} />
-      <div><small>{writer?.label || '通义千问 · Qwen Plus'} · {brief.length}/2000{!writer?.configured && ' · 请先配置百炼密钥'}</small><button type="button" disabled={active || !writer?.configured || !brief.trim()} onClick={writeDraft}>{writing ? '正在写歌…' : '写歌'}</button></div>
+      <div className="music-brief-footer"><div className="music-brief-meta"><small>{brief.length}/2000{!writer?.configured && ' · 请先配置百炼密钥'}</small>{!writer?.configured && <a className="music-apply-link" href={WRITER_APPLY_URL} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>去申请百炼密钥</span></a>}</div><button type="button" disabled={active || !writer?.configured || !brief.trim()} onClick={writeDraft}><Icon name="wand" size={16} /><span>{writing ? '正在写歌…' : '写歌'}</span></button></div>
     </section>}
     <div className="singing-grid">
       <form className="singing-form" onSubmit={submit}>
         <div className="singing-form-body">
           <fieldset disabled={active}>
             {mode === 'generate' ? <>
-              <section className="music-field-group" aria-label="歌曲风格编辑"><label>风格<textarea aria-label="歌曲风格" value={prompt} required maxLength={promptLimit} onChange={event => setPrompt(event.target.value)} placeholder="描述想要的声音：city pop、温暖合成器、轻松节奏、女声" /></label>
-              <div className="music-style-tags" aria-label="音乐风格标签">{['pop', 'city pop', 'lo-fi', 'folk', 'rock', 'electronic', 'R&B', 'jazz'].map(tag => <button key={tag} type="button" onClick={() => setPrompt(value => `${value}${value.trim() ? ', ' : ''}${tag}`.slice(0, promptLimit))}>{tag}</button>)}</div></section>
-              <section className="music-field-group" aria-label="歌词编辑"><div className="music-lyrics-heading"><strong>歌词</strong><div><button type="button" aria-pressed={!instrumental} onClick={() => setInstrumental(false)}>填写歌词</button><button type="button" aria-pressed={instrumental} onClick={() => setInstrumental(true)}>纯音乐</button></div></div>
+              <section className="music-field-group"><label><span className="music-field-heading"><strong>风格</strong><small>{prompt.length}/{promptLimit}</small></span><textarea aria-label="歌曲风格" value={prompt} required maxLength={promptLimit} onChange={event => setPrompt(event.target.value)} placeholder="描述想要的声音：city pop、温暖合成器、轻松节奏、女声" /></label>
+              <div className="music-style-tags" aria-label="音乐风格标签">{['pop', 'city pop', 'lo-fi', 'folk', 'rock', 'electronic', 'R&B', 'jazz'].map(tag => <button key={tag} type="button" data-active={prompt.toLowerCase().includes(tag.toLowerCase()) || undefined} onClick={() => setPrompt(value => `${value}${value.trim() ? ', ' : ''}${tag}`.slice(0, promptLimit))}>{tag}</button>)}</div></section>
+              <section className="music-field-group"><div className="music-lyrics-heading"><strong>歌词</strong><div><button type="button" aria-pressed={!instrumental} onClick={() => setInstrumental(false)}>填写歌词</button><button type="button" aria-pressed={instrumental} onClick={() => setInstrumental(true)}>纯音乐</button></div></div>
               {instrumental ? <p className="singing-hint">纯音乐不会发送已写歌词，切回填写歌词可继续编辑。{providerId !== 'ace-step' && ' 当前仅 ACE-Step 已接入纯音乐，请切换生成模型。'}</p> : <>
                 <div className="music-sections" aria-label="插入歌词段落">{['Verse', 'Chorus', 'Bridge', 'Outro'].map(section => <button key={section} type="button" onClick={() => setLyrics(value => `${value}${value.trim() ? '\n\n' : ''}[${section}]\n`.slice(0, lyricsLimit))}>＋ {section}</button>)}</div>
                 <label className="singing-lyrics"><textarea aria-label="歌曲歌词" value={lyrics} required maxLength={lyricsLimit} onChange={event => setLyrics(event.target.value)} placeholder="写下歌词，用 [Verse]、[Chorus] 等标记段落。" /><small>{lyrics.length}/{lyricsLimit}</small></label>
@@ -266,7 +313,7 @@ export default function SingingPanel({ open, onOpenSettings }) {
                 {provider?.models?.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select></label>}
               {providerId === 'ace-step' && <label>歌曲时长（秒）<input aria-label="歌曲时长" type="number" min="5" max="180" required value={duration} onChange={event => setDuration(event.target.value)} /></label>}
-            </> : <><label>源演唱<input aria-label="源演唱文件" type="file" accept="audio/*" onChange={event => chooseFile(event, setSource)} /><small>{source?.name || '选择含演唱的音频。'}</small></label>{source && <div className="singing-file-preview"><NativeSamplePreview blob={source} open={open} label="源演唱" /></div>}<label>参考声音<input aria-label="参考声音文件" type="file" accept="audio/*" onChange={event => chooseFile(event, setReference)} /><small>{reference?.name || '选择你有权使用的参考声音。'}</small></label>{reference && <div className="singing-file-preview"><NativeSamplePreview blob={reference} open={open} label="参考声音" /></div>}</>}
+            </> : <><label>源演唱<input aria-label="源演唱文件" type="file" accept="audio/*" onChange={event => chooseFile(event, setSource)} /><small>{source?.name || '选择含演唱的音频。'}</small></label>{source && <div className="singing-file-preview"><WaveformPlayer blob={source} open={open} label="源演唱" playLabel="试听" stopLabel="停止试听" /></div>}<label>参考声音<input aria-label="参考声音文件" type="file" accept="audio/*" onChange={event => chooseFile(event, setReference)} /><small>{reference?.name || '选择你有权使用的参考声音。'}</small></label>{reference && <div className="singing-file-preview"><WaveformPlayer blob={reference} open={open} label="参考声音" playLabel="试听" stopLabel="停止试听" /></div>}</>}
           </fieldset>
         </div>
         <div className="singing-form-footer">
@@ -274,11 +321,18 @@ export default function SingingPanel({ open, onOpenSettings }) {
           <button className="singing-submit ui-button--primary" type="submit" disabled={active || !ready || (mode === 'generate' && instrumental && providerId !== 'ace-step') || (mode === 'convert' && (!source || !reference))}>{busy || (running(job) ? '任务处理中…' : mode === 'generate' ? '开始创作歌曲' : '开始转换歌声')}</button>
         </div>
       </form>
-      <section className="singing-result" aria-label="歌曲任务结果"><h3>任务与结果</h3>
-        <details className="music-version-list" open><summary>历史版本 · {history.length}</summary>
+      <section className="singing-result" aria-label="歌曲任务结果"><div className="singing-result-header"><h3>任务与结果</h3>{resultJob?.provider && <span className="music-provider-pill">结果来源：{({'minimax-music':'MiniMax Music',mureka:'Mureka','ace-step':'ACE-Step','yue-mlx':'YuE2','seed-vc':'Seed-VC'}[resultJob.provider]) || resultJob.provider}</span>}</div>
+        {!job && !jobActive && !lastCompleted && <div className="singing-empty-stage"><Waveform height={32} barWidth={3} barGap={3} label="待生成音轨波形" /><p className="singing-hint">生成结果将在这里展示，可试听并下载。</p></div>}
+        {jobActive && <div className="singing-live-stage"><div className="singing-live-header"><p role="status">{busy || (job?.status === 'queued' ? '排队中' : '正在处理歌曲')}</p><BarVisualizer processing barCount={18} className="audio-bar-visualizer singing-live-bars" /></div><progress aria-label="歌曲任务进度" {...(Number.isFinite(job?.progress) ? { value: job.progress, max: 100 } : {})} /><div className="singing-actions"><button type="button" disabled={busy === '正在取消'} onClick={cancel}>取消任务</button></div>{(job?.mode || mode) === 'generate' && <p className="singing-hint">取消会停止等待；不保证停止服务端生成或计费。</p>}</div>}
+        {job?.status === 'cancelled' && <p role="status" className="singing-status-banner">任务已取消。草稿保留，可重新提交。</p>}
+        {job?.status === 'failed' && <div className="singing-failure-box"><p role="alert">{message(job.error) || '歌曲处理失败，请检查引擎后重新提交。'}</p><div className="music-apply-bar">{(PROVIDER_APPLY_LINKS[job.provider] || applyInfo)?.url && <a className="music-apply-link" href={(PROVIDER_APPLY_LINKS[job.provider] || applyInfo).url} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>{(PROVIDER_APPLY_LINKS[job.provider] || applyInfo).label}</span></a>}{(PROVIDER_APPLY_LINKS[job.provider] || applyInfo)?.extraUrl && <a className="music-apply-link" href={(PROVIDER_APPLY_LINKS[job.provider] || applyInfo).extraUrl} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>{(PROVIDER_APPLY_LINKS[job.provider] || applyInfo).extraLabel}</span></a>}{job.provider === 'minimax-music' && <a className="music-apply-link" href={PROVIDER_APPLY_LINKS.mureka.url} target="_blank" rel="noreferrer"><Icon name="arrowSquareOut" size={14} /><span>{PROVIDER_APPLY_LINKS.mureka.label}</span></a>}{onOpenSettings && <button type="button" className="music-setup-link" onClick={() => onOpenSettings((PROVIDER_APPLY_LINKS[job.provider] || applyInfo)?.settingsTab || 'keys')}>去设置填写密钥 →</button>}</div></div>}
+        {outputs.length > 0 && <div className="singing-tracks"><p role="status" className="singing-status-banner">{resultJob?.id === job?.id && job?.status === 'completed' ? '歌曲已完成' : '上次已完成的歌曲（保留供试听与下载）'}</p>{outputs.map((output, index) => <section className="singing-track" key={output.output_url || index}><div className="singing-track-head"><h4>{output.title || (outputs.length > 1 ? `歌曲 ${index + 1}` : (resultJob?.input?.title || title || '完成音轨'))}</h4><span className="singing-track-ext">{(output.ext || 'wav').toUpperCase()}</span></div>{outputSource(output) ? <WaveformPlayer src={outputSource(output)} open={open} label={outputs.length > 1 ? `歌曲 ${index + 1}` : '歌曲结果'} playLabel="试听" stopLabel="停止试听" /> : <p role="alert">歌曲结果地址无效，请重新查询任务。</p>}<div className="singing-actions"><button type="button" onClick={() => download(output, index)}><Icon name="download" size={16} /><span>{outputs.length > 1 ? `下载歌曲 ${index + 1}` : '下载歌曲'}</span></button></div></section>)}</div>}
+        {error && <p role="alert">{error}</p>}
+        {error && job?.id && <button type="button" onClick={() => setRevision(value => value + 1)}>重试查询任务</button>}
+        <details className="music-version-list" open><summary><span>历史版本</span><span className="music-version-count">{history.length}</span></summary>
           {!history.length && <p className="singing-hint">每次生成都会留下独立版本，保留当时的参数和结果。</p>}
-          {history.map(version => <article key={version.id}><div><strong>{version.input?.title || '未命名作品'}</strong><small>{new Date(version.createdAt).toLocaleString()} · {({ completed: '已完成', failed: '失败 / 中断', cancelled: '已取消', running: '生成中', queued: '排队中' })[version.status] || version.status}</small></div><div className="singing-actions"><button type="button" disabled={active} onClick={() => { setJob(version); if (version.status === 'completed') setLastCompleted(version) }}>查看结果</button>{version.mode === 'generate' && <button type="button" disabled={active} onClick={() => reuseVersion(version)}>复用参数</button>}</div></article>)}
-        </details>{resultJob?.provider && <p className="singing-hint">结果来源：{({'minimax-music':'MiniMax Music',mureka:'Mureka','ace-step':'ACE-Step','seed-vc':'Seed-VC'}[resultJob.provider]) || resultJob.provider}</p>}{!job && !busy && !lastCompleted && <p className="singing-hint">生成结果将在这里展示，可试听并下载。</p>}{active && <><p role="status">{busy || (job?.status === 'queued' ? '排队中' : '正在处理歌曲')}</p><progress aria-label="歌曲任务进度" {...(Number.isFinite(job?.progress) ? { value: job.progress, max: 100 } : {})} /><div className="singing-actions"><button type="button" disabled={busy === '正在取消'} onClick={cancel}>取消任务</button></div>{(job?.mode || mode) === 'generate' && <p className="singing-hint">取消会停止等待；不保证停止服务端生成或计费。</p>}</>}{job?.status === 'cancelled' && <p role="status">任务已取消。草稿保留，可重新提交。</p>}{job?.status === 'failed' && <p role="alert">{message(job.error) || '歌曲处理失败，请检查引擎后重新提交。'}</p>}{outputs.length > 0 && <><p role="status">{resultJob?.id === job?.id && job?.status === 'completed' ? '歌曲已完成' : '上次已完成的歌曲（保留供试听与下载）'}</p>{outputs.map((output, index) => <section className="singing-track" key={output.output_url || index}>{outputs.length > 1 && <h4>{output.title || `歌曲 ${index + 1}`}</h4>}{outputSource(output) ? <NativeSamplePreview src={outputSource(output)} open={open} label={outputs.length > 1 ? `歌曲 ${index + 1}` : '歌曲结果'} /> : <p role="alert">歌曲结果地址无效，请重新查询任务。</p>}<div className="singing-actions"><button type="button" onClick={() => download(output, index)}>{outputs.length > 1 ? `下载歌曲 ${index + 1}` : '下载歌曲'}</button></div></section>)}</>}{error && <p role="alert">{error}</p>}{error && job?.id && <button type="button" onClick={() => setRevision(value => value + 1)}>重试查询任务</button>}</section>
+          {history.map(version => <article key={version.id} data-status={version.status}><div className="music-version-meta"><strong>{version.input?.title || '未命名作品'}</strong><span className="music-version-badge" data-status={version.status}>{({ completed: '已完成', failed: '失败 / 中断', cancelled: '已取消', running: '生成中', queued: '排队中' })[version.status] || version.status}</span><small>{new Date(version.createdAt).toLocaleString()}</small></div><div className="singing-actions"><button type="button" disabled={active} onClick={() => { setJob(version); if (version.status === 'completed') setLastCompleted(version) }}>查看结果</button>{version.mode === 'generate' && <button type="button" disabled={active} onClick={() => reuseVersion(version)}>复用参数</button>}</div></article>)}
+        </details></section>
     </div>
   </section>
 }

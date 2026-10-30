@@ -16,6 +16,8 @@ export default function WaveformPlayer({
   blob,
   open = true,
   label = '音频',
+  playLabel = '播放',
+  stopLabel = '暂停',
   ariaLabel,
   autoPlay = false,
   className = '',
@@ -171,7 +173,7 @@ export default function WaveformPlayer({
         <audio
           ref={audioRef}
           src={src}
-          preload="metadata"
+          preload="none"
           aria-label={ariaLabel || `${label}试听`}
           onTimeUpdate={onTime}
           onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
@@ -184,7 +186,8 @@ export default function WaveformPlayer({
         type="button"
         className="audio-ui-play"
         aria-pressed={playing}
-        aria-label={playing ? `暂停${label}` : `播放${label}`}
+        aria-label={playing ? `${stopLabel}${label}` : `${playLabel}${label}`}
+        title={playing ? `${stopLabel}${label}` : `${playLabel}${label}`}
         onClick={toggle}
       >
         <Icon name={playing ? 'pause' : 'play'} size={14} />
