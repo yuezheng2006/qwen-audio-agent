@@ -2,6 +2,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from '../ui/index.js'
 import StudioWorkbench from './StudioWorkbench.jsx'
 import StoryEditor from './StoryEditor.jsx'
 import ReadingPanel from '../ReadingPanel.jsx'
+import CapabilityAtoms from '../CapabilityAtoms.jsx'
 import './podcast-panel.css'
 
 const FORMS = [
@@ -42,6 +43,7 @@ export default function PodcastPanel({
           ))}
         </ToggleGroupRoot>
       </header>
+      <CapabilityAtoms feature="podcast" />
       <div className="podcast-stage">
         <div hidden={form !== 'solo'}>
           <StudioWorkbench

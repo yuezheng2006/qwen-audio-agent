@@ -15,6 +15,7 @@ import MediaPanel from './studio/MediaPanel.jsx'
 import LiveTranslatePanel from './LiveTranslatePanel.jsx'
 import SingingPanel from './SingingPanel.jsx'
 import StudioOverview from './StudioOverview.jsx'
+import CapabilityMatrix from './CapabilityMatrix.jsx'
 import NativeSamplePreview from './NativeSamplePreview.jsx'
 import { isLocalClientSurface, isNativeClient } from './desktop-bridge.js'
 import {
@@ -958,6 +959,7 @@ export default function VoiceStudioPanel({
         <div className="voice-studio-stage">
         {needsCloudSetup && !['overview', 'podcast', 'catalogue', 'transcribe', 'singing'].includes(view) && <div className="studio-setup-note" role="status"><p>本地录音、裁剪和系统朗读已可使用。当前页面的云端能力请到设置开通对应服务。</p><button type="button" className="voice-text-btn" onClick={onOpenSettings}>前往设置开通服务 →</button></div>}
         <section role="tabpanel" id="studio-panel-overview" aria-labelledby="studio-tab-overview" hidden={view !== 'overview'}><StudioOverview open={open && view === 'overview'} enabledSurfaces={surfaces} onNavigate={setView} onOpenSettings={onOpenSettings} onOpenDemos={onOpenDemos} onOpenConversation={onOpenConversation} onStartNarration={onStartNarration} onOpenLibrary={onOpenLibrary} environment={nativeEnvironment}/></section>
+        <section role="tabpanel" id="studio-panel-coverage" aria-label="能力覆盖" hidden={view !== 'coverage'}><CapabilityMatrix open={open && view === 'coverage'} onBack={() => setView('overview')} /></section>
         {surfaceOn('podcast') && <section role="tabpanel" id="studio-panel-podcast" aria-labelledby="studio-tab-podcast" hidden={view !== 'podcast'}>
           <PodcastPanel
             open={open && view === 'podcast'}

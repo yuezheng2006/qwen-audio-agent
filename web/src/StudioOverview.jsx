@@ -9,11 +9,12 @@ const DAILY = [
 ]
 
 const TOOLS = [
-  { id: 'podcast', view: 'podcast', title: '播客', action: '打开播客', icon: 'waveform' },
-  { id: 'transcribe', view: 'transcribe', title: '转录', action: '打开转录', icon: 'file' },
-  { id: 'translate', view: 'translate', title: '翻译', action: '打开翻译', icon: 'translate' },
-  { id: 'singing', view: 'singing', title: '歌曲', action: '打开歌曲', icon: 'music' },
-  { id: 'catalogue', view: 'catalogue', title: '模型', action: '打开模型与配置', icon: 'faders' },
+  { id: 'podcast', view: 'podcast', title: '播客工作室', detail: '组织节目、配音与章节内容。', action: '打开播客', icon: 'waveform', group: '创作' },
+  { id: 'transcribe', view: 'transcribe', title: '音频转录', detail: '把录音转成可编辑的文字。', action: '打开转录', icon: 'file', group: '处理' },
+  { id: 'idea-inbox', view: 'idea-inbox', title: '口述需求', detail: '整理语音想法，区分待办和暂缓。', action: '整理口述需求', icon: 'notes', group: '处理' },
+  { id: 'translate', view: 'translate', title: '实时翻译', detail: '在对话中识别并翻译语音。', action: '打开翻译', icon: 'translate', group: '处理' },
+  { id: 'singing', view: 'singing', title: '歌曲创作', detail: '从歌词与灵感生成歌曲。', action: '打开歌曲', icon: 'music', group: '创作' },
+  { id: 'catalogue', view: 'catalogue', title: '模型与服务', detail: '管理本地模型与在线服务。', action: '打开模型与配置', icon: 'faders', group: '设置' },
 ]
 
 const QUICK_NARRATION = '白日依山尽，黄河入海流。欲穷千里目，更上一层楼。'
@@ -52,8 +53,8 @@ export default function StudioOverview({ open, onNavigate, onOpenConversation, o
             </div>
           </section>
         </div>
-
-        {daily.length > 0 && <div className="overview-daily-wrap">
+        <aside className="overview-workflows" aria-label="工作流入口">
+        {daily.length > 0 && <section className="overview-daily-wrap">
           <div className="overview-section-heading"><span>你的声音，从这里开始</span><small>选一个喜欢的，或创造一个独有的</small></div>
           <ul className="overview-daily" aria-label="准备音色">
           {daily.map(entry => (
@@ -69,7 +70,26 @@ export default function StudioOverview({ open, onNavigate, onOpenConversation, o
             </li>
           ))}
           </ul>
-        </div>}
+        </section>}
+        {tools.length > 0 && <nav className="overview-tool-groups" aria-label="工具分类">
+          {['处理', '创作', '设置'].map(group => {
+            const entries = tools.filter(entry => entry.group === group)
+            if (!entries.length) return null
+            return <section className="overview-tool-group" key={group}>
+              <h2>{group}</h2>
+              <ul className="overview-tools">
+                {entries.map(entry => <li key={entry.id}>
+                  <button type="button" className="overview-tool ui-structural-button" aria-label={entry.action} onClick={() => onNavigate?.(entry.view)}>
+                    <span className="overview-tool-icon"><Icon name={entry.icon} size={18} /></span>
+                    <span><strong>{entry.title}</strong><small>{entry.detail}</small></span>
+                    <span className="overview-tool-arrow" aria-hidden="true">↗</span>
+                  </button>
+                </li>)}
+              </ul>
+            </section>
+          })}
+        </nav>}
+        </aside>
       </div>
 
       <footer className="overview-footer">
@@ -84,16 +104,6 @@ export default function StudioOverview({ open, onNavigate, onOpenConversation, o
         想和助手实时交流？打开语音对话 <span aria-hidden="true">→</span>
       </button>
 
-      {tools.length > 0 && <ul className="overview-tools" aria-label="其他工具">
-        {tools.map(entry => (
-          <li key={entry.id}>
-            <button type="button" className="overview-tool ui-structural-button" aria-label={entry.action} onClick={() => onNavigate?.(entry.view)}>
-              <Icon name={entry.icon} size={16} />
-              <span>{entry.title}</span>
-            </button>
-          </li>
-        ))}
-      </ul>}
       </footer>
     </section>
   )

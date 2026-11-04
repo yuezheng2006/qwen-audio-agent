@@ -77,6 +77,23 @@ export default function App() {
   const { config, notice } = useExampleConfig()
   const vidu = config?.renderer?.id === 'vidu'
   const avatar = useDualConnection({ sessionId, config, image: image || DEFAULT_IMAGE, autoMic: vidu })
+  useEffect(() => {
+    const release = () => avatar.releasePressToTalk()
+    const releaseKey = event => { if (event.key === ' ' || event.key === 'Enter') release() }
+    const releaseHidden = () => { if (document.visibilityState !== 'visible') release() }
+    window.addEventListener('blur', release)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    window.addEventListener('keyup', releaseKey)
+    document.addEventListener('visibilitychange', releaseHidden)
+    return () => {
+      window.removeEventListener('blur', release)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+      window.removeEventListener('keyup', releaseKey)
+      document.removeEventListener('visibilitychange', releaseHidden)
+    }
+  }, [avatar.releasePressToTalk])
   const desktop = window.viduAvatarDesktop
   const overlay = Boolean(desktop && vidu)
   const [alwaysOnTop, setAlwaysOnTop] = useState(false)
@@ -176,6 +193,31 @@ export default function App() {
         >
           {avatar.micEnabled ? '麦克风静音' : '开启麦克风'}
         </button>
+        <button
+          className="ghost"
+          aria-label="按住说话"
+          aria-pressed={avatar.micEnabled}
+          onPointerDown={event => {
+            if (event.button !== 0) return
+            event.preventDefault()
+            event.currentTarget.setPointerCapture?.(event.pointerId)
+            void avatar.pressToTalk()
+          }}
+          onPointerUp={avatar.releasePressToTalk}
+          onPointerCancel={avatar.releasePressToTalk}
+          onLostPointerCapture={avatar.releasePressToTalk}
+          onKeyDown={event => {
+            if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+              event.preventDefault()
+              void avatar.pressToTalk()
+            }
+          }}
+          onKeyUp={event => {
+            if (event.key === ' ' || event.key === 'Enter') avatar.releasePressToTalk()
+          }}
+          disabled={avatar.state !== 'connected' || avatar.micEnabled}
+          data-testid="avatar-ptt"
+        >按住说话</button>
       </header>
 
       <section className="workspace">

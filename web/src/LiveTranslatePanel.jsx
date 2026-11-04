@@ -25,6 +25,7 @@ import {
   translationLines,
   translationScript,
 } from './live-translate.js'
+import CapabilityAtoms from './CapabilityAtoms.jsx'
 import { Button, Icon, Select, ToggleGroupItem, ToggleGroupRoot, CollapsibleRoot, CollapsibleTrigger, CollapsibleContent } from './ui/index.js'
 import { useLiveTranslate } from './use-live-translate.js'
 import './live-translate.css'
@@ -289,6 +290,7 @@ export default function LiveTranslatePanel({ open }) {
           </Button>
         )}
       </header>
+      <CapabilityAtoms feature="translate" />
 
       {session.error && <p className="settings-error" role="alert">{session.error}</p>}
 

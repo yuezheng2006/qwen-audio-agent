@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from './app-paths.js'
 import { BarVisualizer, Waveform, WaveformPlayer } from './audio-ui/index.js'
 import { Icon } from './ui/icons.jsx'
+import CapabilityAtoms from './CapabilityAtoms.jsx'
 import './singing-panel.css'
 
 const running = job => ['queued', 'running', 'pending', 'processing'].includes(job?.status)
@@ -244,6 +245,7 @@ export default function SingingPanel({ open, onOpenSettings }) {
     <header className="singing-heading">
       <div><h2>音乐创作</h2><p>先选定作品和引擎，再写风格与歌词。</p></div>
     </header>
+    <CapabilityAtoms feature="music" />
     <section className="music-setup" aria-label="歌曲生成配置">
     <section className="music-project-toolbar" aria-label="音乐作品管理">
       <span className="music-setup-label">作品</span>

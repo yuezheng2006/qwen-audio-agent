@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './transcription-panel.css'
 import { readTranscriptionDraft, saveTranscriptionDraft, TRANSCRIPTION_DRAFT_KEY } from './transcription-draft.js'
 import DictationPanel from './DictationPanel.jsx'
+import TranscriptionComparison from './TranscriptionComparison.jsx'
 import TranscriptStudy from './TranscriptStudy.jsx'
 import { FileAudio, FileText, Upload, X } from 'lucide-react'
 import { apiUrl } from './app-paths.js'
@@ -177,6 +178,7 @@ export default function TranscriptionPanel({ open, onOpenSettings, initialScene 
   }
 
   return <div hidden={!open} className="voice-studio-body media-workspace-body lingora-transcription">
+    <TranscriptionComparison />
     <div className="transcription-source-tabs" aria-label="转录场景"><button type="button" aria-pressed={scene === 'transcribe'} className={scene === 'transcribe' ? 'active' : ''} onClick={() => setScene('transcribe')}>音视频转录</button><button type="button" aria-pressed={scene === 'dictation'} className={scene === 'dictation' ? 'active' : ''} onClick={() => setScene('dictation')}>专业语音输入</button></div>
     <DictationPanel open={open && scene === 'dictation'} />
     <div hidden={scene !== 'transcribe'}>

@@ -1,10 +1,19 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { resolve } from 'node:path'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '../', '')
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: {
+          main: resolve(import.meta.dirname, 'index.html'),
+          karaokeIntentLab: resolve(import.meta.dirname, 'karaoke-intent-lab.html'),
+        },
+      },
+    },
     envDir: '../',
     server: {
       host: env.COCKPIT_CLIENT_HOST || '127.0.0.1',

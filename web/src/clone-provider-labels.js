@@ -35,9 +35,10 @@ export function cloneProviderOptions(ids) {
 
 const MODELS = {
   dashscope: [
-    { value: 'qwen-audio-3.0-tts-flash', label: 'Flash' },
-    { value: 'qwen-audio-3.0-tts-plus', label: 'Plus' },
     { value: 'qwen-audio-3.1-tts-flash', label: '3.1 Flash' },
+    { value: 'qwen-audio-3.1-tts-plus', label: '3.1 Plus' },
+    { value: 'qwen-audio-3.0-tts-flash', label: '3.0 Flash' },
+    { value: 'qwen-audio-3.0-tts-plus', label: '3.0 Plus' },
   ],
   fish: [
     { value: 'drama-3', label: 'Drama 3' },

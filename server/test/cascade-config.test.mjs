@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { CASCADE_STABLE_STT, DICTATION_STABLE_ASR } from '../../shared/transcription-stability.mjs'
+import { OMNI_MODEL } from '../src/media/omni-asr.mjs'
 import {
   DEFAULT_CASCADE_DASHSCOPE_WS_URL,
   DEFAULT_R2T2_ASR_URL,
@@ -19,7 +21,8 @@ test('cascade TTS uses the DashScope inference WebSocket, not the S2S realtime e
 test('cascade defaults use Bailian services with the shared DashScope key', () => {
   const cascade = resolveCascadeConfig({ DASHSCOPE_API_KEY: 'shared-key' })
   assert.equal(cascade.stt.provider, 'dashscope')
-  assert.equal(cascade.stt.model, 'qwen-audio-3.0-asr-flash-streaming')
+  assert.equal(cascade.stt.model, CASCADE_STABLE_STT)
+  assert.equal(OMNI_MODEL, DICTATION_STABLE_ASR)
   assert.equal(cascade.stt.apiKey, 'shared-key')
   assert.equal(cascade.llm.baseUrl, 'https://dashscope.aliyuncs.com/compatible-mode/v1')
   assert.equal(cascade.llm.model, 'qwen-flash')

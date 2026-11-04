@@ -124,6 +124,7 @@ export function useDualConnection({ sessionId, config, image, autoMic = false })
   const toggleMic = useCallback(async () => {
     const runtime = runtimeRef.current
     if (!runtime?.gateway?.ready || runtime.closed) return
+    if (runtime.pttActive) return
     if (runtime.capture || runtime.micPending) {
       runtime.micPending = false
       stopCapture(runtime)
@@ -178,6 +179,81 @@ export function useDualConnection({ sessionId, config, image, autoMic = false })
     } finally {
       if (stillCurrent()) runtime.micPending = false
     }
+  }, [])
+
+  // PTT uses the same capture path as the persistent mic toggle, but always
+  // releases to muted. A generation token prevents a late permission prompt
+  // from opening the microphone after pointerup/blur already released it.
+  const pttEpochRef = useRef(0)
+  const pressToTalk = useCallback(async () => {
+    const epoch = ++pttEpochRef.current
+    const runtime = runtimeRef.current
+    if (!runtime?.gateway?.ready || runtime.closed) return
+    if (runtime.capture || runtime.micPending) return
+    runtime.pttActive = true
+    setError(null)
+    runtime.micPending = true
+    const micEpoch = ++runtime.micEpoch
+    let media
+    const stillCurrent = () => !runtime.closed && runtimeRef.current === runtime
+      && runtime.pttActive && pttEpochRef.current === epoch && runtime.micEpoch === micEpoch
+    try {
+      await runtime.context.resume()
+      media = await navigator.mediaDevices.getUserMedia({ audio: {
+        channelCount: 1, echoCancellation: true, noiseSuppression: true,
+      } })
+      if (!stillCurrent()) { media.getTracks().forEach(track => track.stop()); return }
+      await runtime.context.audioWorklet.addModule(new URL('./microphone-worklet.js', import.meta.url))
+      if (!stillCurrent()) { media.getTracks().forEach(track => track.stop()); return }
+      const source = runtime.context.createMediaStreamSource(media)
+      const node = new AudioWorkletNode(runtime.context, 'digital-human-microphone', { channelCount: 1 })
+      const silent = runtime.context.createGain()
+      silent.gain.value = 0
+      node.port.onmessage = event => {
+        if (!stillCurrent() || !runtime.gateway.ready) return
+        if (runtime.gateway.bufferedAmount > MAX_BUFFERED_INPUT) {
+          runtime.pttActive = false
+          pttEpochRef.current += 1
+          stopCapture(runtime)
+          runtime.gateway.send({ type: 'input.mute' })
+          setMicEnabled(false)
+          setError('麦克风网络积压，已停止采集，请重新按住说话。')
+          return
+        }
+        runtime.gateway.send({ type: 'input_audio_buffer.append', audio: base64(event.data) })
+      }
+      runtime.capture = {
+        close() {
+          media.getTracks().forEach(track => track.stop())
+          node.port.onmessage = null
+          node.port.close()
+          source.disconnect()
+          node.disconnect()
+          silent.disconnect()
+        },
+      }
+      runtime.gateway.send({ type: 'input.unmute' })
+      source.connect(node).connect(silent).connect(runtime.context.destination)
+      setMicEnabled(true)
+    } catch (cause) {
+      media?.getTracks().forEach(track => track.stop())
+      if (stillCurrent()) setError(cause?.message || '无法开启麦克风。')
+    } finally {
+      if (runtimeRef.current === runtime && runtime.micEpoch === micEpoch) runtime.micPending = false
+    }
+  }, [])
+
+  const releasePressToTalk = useCallback(() => {
+    pttEpochRef.current += 1
+    const runtime = runtimeRef.current
+    if (!runtime) return
+    runtime.pttActive = false
+    runtime.micPending = false
+    if (runtime.capture) {
+      stopCapture(runtime)
+      runtime.gateway?.send({ type: 'input.mute' })
+    }
+    setMicEnabled(false)
   }, [])
 
   const start = useCallback(async () => {
@@ -352,7 +428,7 @@ export function useDualConnection({ sessionId, config, image, autoMic = false })
 
   return {
     state, playback, avatarState, frameCount, idlePainted, messages, micEnabled, rendererAvailable, error,
-    canvasRef, videoRef, start, toggleMic, send, disconnect,
+    canvasRef, videoRef, start, toggleMic, pressToTalk, releasePressToTalk, send, disconnect,
     interrupt: () => {
       const runtime = runtimeRef.current
       runtime?.controller?.handleGateway({ type: 'playback.clear', reason: 'user_interruption' })

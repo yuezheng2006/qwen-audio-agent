@@ -116,7 +116,7 @@ export const TTS_PROVIDERS = {
     if (model === QWEN_AUDIO_31_TTS_NEXT) {
       return new QwenAudio31NextSynthesizer(cascadeConfig, handlers)
     }
-    if (model === QWEN_AUDIO_31_TTS_FLASH) {
+    if (model === QWEN_AUDIO_31_TTS_FLASH && (cascadeConfig?.workspaceId || cascadeConfig?.dashscopeWorkspaceId)) {
       return new QwenAudio31FlashSynthesizer(cascadeConfig, handlers)
     }
     return new DashScopeSynthesizer(cascadeConfig, handlers)

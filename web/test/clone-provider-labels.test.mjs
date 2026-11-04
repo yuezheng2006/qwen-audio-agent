@@ -33,15 +33,16 @@ test('clone provider labels stay short and keep detection out of the selector', 
 })
 
 test('clone models are short selectable options per service', () => {
-  assert.deepEqual(cloneModelOptions('dashscope').map(item => item.label), ['Flash', 'Plus', '3.1 Flash'])
+  assert.deepEqual(cloneModelOptions('dashscope').map(item => item.label), ['3.1 Flash', '3.1 Plus', '3.0 Flash', '3.0 Plus'])
   assert.deepEqual(cloneModelOptions('dashscope').map(item => item.value), [
+    'qwen-audio-3.1-tts-flash',
+    'qwen-audio-3.1-tts-plus',
     'qwen-audio-3.0-tts-flash',
     'qwen-audio-3.0-tts-plus',
-    'qwen-audio-3.1-tts-flash',
   ])
   assert.equal(resolveCloneModel('dashscope', ''), 'qwen-audio-3.0-tts-flash')
   assert.equal(resolveCloneModel('dashscope', 'plus'), 'qwen-audio-3.0-tts-plus')
-  assert.equal(cloneModelLabel('dashscope', 'qwen-audio-3.0-tts-plus'), 'Plus')
+  assert.equal(cloneModelLabel('dashscope', 'qwen-audio-3.0-tts-plus'), '3.0 Plus')
 
   assert.deepEqual(cloneModelOptions('fish').map(item => item.label), ['Drama 3', 'S2.1', 'S2.1 免费', 'S2', 'S1'])
   assert.equal(resolveCloneModel('fish', 'qwen-audio-3.0-tts-flash'), 'drama-3')

@@ -79,6 +79,6 @@ export function writeSurfaceEnabled(id, on, current = readSurfaceEnabled()) {
 }
 
 export function surfacePluginEnabled(id, enabled = readSurfaceEnabled()) {
-  if (id === 'overview' || id === 'home' || id === 'conversation' || id === 'settings') return true
+  if (id === 'overview' || id === 'home' || id === 'conversation' || id === 'settings' || id === 'coverage') return true
   return enabled.has(id)
 }

@@ -9,6 +9,7 @@ import { avatarSessionOpen, avatarStatusMessage, showLiveAvatarEntry } from './r
 import { captureHint, formatElapsed } from './conversation-status.js'
 import { Icon } from './ui/icons.jsx'
 import { TiltPressButton } from './ui/index.js'
+import CapabilityAtoms from './CapabilityAtoms.jsx'
 
 const CAPTION_PHASES = new Set(['error', 'occupied', 'connecting'])
 
@@ -168,6 +169,7 @@ export default function ConversationAudioPanel({
           readSamples={readSamples}
         />
       </div>
+      <CapabilityAtoms feature="conversation" />
       {avatarMessage && <p className="conversation-audio-detail" role="status">{avatarMessage}</p>}
       {status.phase === 'error' && status.detail && <p className="conversation-audio-detail" role="alert">{status.detail}</p>}
       {status.takeover && (

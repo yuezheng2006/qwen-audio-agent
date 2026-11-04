@@ -34,6 +34,7 @@ import {
   podcastHostCount,
   podcastHostsFromIds,
 } from './podcast-brief.js'
+import { parseDialogueScript } from './dialogue-script.js'
 
 async function readJson(response) {
   const payload = await response.json().catch(() => ({}))
@@ -76,6 +77,7 @@ export default function StoryEditor({ open, onOpenGallery }) {
   const [projectNotice, setProjectNotice] = useState('')
   const [topic, setTopic] = useState('')
   const [requirements, setRequirements] = useState('')
+  const [dialogueDraft, setDialogueDraft] = useState('')
   const [mode, setMode] = useState('quick')
   const [castMode, setCastMode] = useState('duo')
   const [hostIds, setHostIds] = useState(emptyHosts)
@@ -371,6 +373,23 @@ export default function StoryEditor({ open, onOpenGallery }) {
     profilesReady: Boolean(profiles.length),
   })
   const canRenderScript = !busy && !missingProfiles && canSynthesizePodcastScript(segments)
+  const applyDialogue = () => {
+    const parsed = parseDialogueScript(dialogueDraft, { maxSegments: STORY_MAX_SEGMENTS })
+    if (!parsed.length) {
+      setProjectNotice('没有认出「角色：台词」。一行一个角色，例如「安娜：我们出发吧。」')
+      return
+    }
+    setSegments(parsed.map(item => ({
+      id: crypto.randomUUID(),
+      speaker: item.speaker,
+      text: item.text,
+      profileId: hosts.find(host => host.speaker === item.speaker)?.profileId || hostIds[0] || '',
+    })))
+    setScriptOpen(true)
+    setProjectNotice(`已拆成 ${parsed.length} 段台词。`)
+    setError('')
+  }
+
   const voiceSummary = hostVoiceLabel(hostIds, profiles, hostCount)
 
   return (
@@ -405,6 +424,18 @@ export default function StoryEditor({ open, onOpenGallery }) {
             rows={2}
           />
         </label>
+        <label className="podcast-brief-field">
+          <span>对白稿</span>
+          <textarea
+            disabled={busy}
+            aria-label="对白稿"
+            value={dialogueDraft}
+            onChange={event => setDialogueDraft(event.target.value)}
+            placeholder={'旁白：天色暗下来。\n安娜：我们出发吧。'}
+            rows={4}
+          />
+        </label>
+        <button type="button" disabled={busy || !dialogueDraft.trim()} onClick={applyDialogue}>按角色拆开</button>
         <div className="podcast-host-picks" role="group" aria-label="选择主持">
           {Array.from({ length: hostCount }, (_, index) => {
             const profileId = hostIds[index] || ''

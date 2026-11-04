@@ -9,7 +9,7 @@
 | 原生实时语音对话 | 已接入的 Qwen Realtime；豆包作为对照候选 | 不能把端到端语音直接拆作独立 ASR / TTS；全双工未实测 |
 | 可替换部件的实时级联 | Qwen 流式 ASR 或有道 R2T2 → Qwen Flash → Qwen / MiniMax / Fish 云端 TTS | 已有对应接口，不代表已测延迟；需要用户的服务配置 |
 | 方言 / 噪声 / 混说识别 | Qwen3-ASR、FireRedASR2、Hojo；轻量粤语识别看 Audio8-ASR | 当前 FireRed / Hojo / faster-whisper 适配为句末转写；方言识别与方言合成分开 |
-| 语音助手 / ASR 前的降噪 | ZipEnhancer 16k、FRCRN 16k；48k 实时近场看 DFSMN ANS | 降噪是 ASR 前处理候选，不是新 ASR；未接入客户端；过强降噪可能伤音色克隆样本 |
+| 语音助手 / ASR 前的降噪 | NemotronLabs RE-USE（MLX-Audio）、ZipEnhancer 16k、FRCRN 16k；48k 实时近场看 DFSMN ANS | 降噪是 ASR 前处理候选，不是新 ASR；未接入客户端；过强降噪可能伤音色克隆样本 |
 | 实时通话 / 扬声器回声 | JAEC 16k（可解释 TDE+LP）；存量对照 DFSMN AEC 16k | macOS 对话路径默认仍走 CoreAudio AEC；JAEC 需远端参考、仅线性回声、无 NLP；未接入 |
 | 多人会议 / 访谈抢话分离 | FLASepformer（FLA-T-SepReformer / FLA-TFLocoformer）；存量对照 MossFormer2 8k | 8k 双说话人、非流式整段推理；FLA 权重 CC BY-NC；输出说话人顺序不固定；未接入 |
 | 本地轻量链路 | Audio8 ONNX / ANE、MiniCPM5-2B GGUF / MLX、Audio8 TTS INT4 | 这是组合评估方向，不是已交付的一键离线方案；iOS ANE 不等于 Mac 支持 |
@@ -37,14 +37,15 @@
 6. VibeVoice 90 分钟 / 4 人属于长音频 TTS；官方已移除该 TTS 代码。Realtime-0.5B、ASR-7B、ASR-Streaming、ASR-BitNet 是不同部署路线。
 7. Fish Speech 当前仓库使用 FISH AUDIO RESEARCH LICENSE；不能继承云端 Drama 3 的已配置状态或使用条件。
 8. Qwen Audiobook Converter 默认 English / Ryan。代码按英文标点和空格词数切分，中文长段可能无法正确拆开；缓存键未纳入语言、模型版本、指令和参考音频内容哈希。不能把缓存命中当作可靠持久化续跑。
-9. 阿里通义实验室 2026-09 补齐「降噪 / 回声 / 抢话分离」前端组合：新发 FLASepformer 与 JAEC 16k，连同既有 ZipEnhancer、DFSMN ANS 48k、FRCRN、MossFormer2、DFSMN AEC 共 7 个 ModelScope 模型。降噪 ≠ 回声消除 ≠ 说话人分离；场景组合见上表，不能把七件套当成已接入的聆界前端。
-10. FLASepformer 权重为 CC BY-NC 4.0（非商用）；JAEC / ZipEnhancer / FRCRN / MossFormer2 / DFSMN ANS 模型卡为 Apache 2.0。JAEC 仅 TDE+线性 LP，不含非线性残余抑制；原生库支持 macOS Arm64、Linux x86-64、Windows x86-64，不含 Linux Arm64 / Android / iOS。
-11. FLA-SepReformer-B（Libri2Mix-100）与 FLA-TFLocoformer-M（Libri2Mix-360）是不同检查点；`damo/` 与 `iic/` 在 ModelScope 上为同族别名，选型时按实际下载 ID 记录。当前 pipeline 整段加载，不是流式分离。
-12. 网易有道 Confucius4-R2T2（2026-09-16 开源）是基于 Qwen3-ASR 的真流式识别：160ms 出字、已提交文本只增不改。已接入独立级联 STT adapter，不替换默认百炼 ASR。自部署绑 NVIDIA + vLLM，Mac 不能跑；权重同时在 ModelScope。代码 Apache-2.0，权重走网易模型许可。
-13. inclusionAI Ming-3.0 家族（2026-10-19 开源，MIT）有 5 个权重。TTS：`Ming-3.0-tts-0.5B` 为 Qwen2.5-0.5B Dense 骨干，加 DiT patch head 与音频 tokenizer；`Ming-3.0-tts-tiny` 为 Ling V3 MoE（7.9B 总参 / 1.3B 激活），生成头相同，并支持多人对话。语言为中、英、德、西、法、韩、日，方言为川渝话与粤语；能力包括克隆、文本声音设计、情绪与节奏控制。Seed-TTS WER：0.5B 中文 0.800% / 英文 1.584%，Tiny 中文 0.820% / 英文 1.666%；Tiny 说话人相似度更高，0.5B 内容准确率略好。官方仓库写明 Tiny 输出 44.1kHz，0.5B 采样率以检查点为准。Audio：`Ming-3.0-audio-flash` 为 MoE 126B 总参 / 6.5B 激活，`Ming-3.0-audio-tiny` 为 MoE 9.3B 总参 / 2.7B 激活；结构是音频编码器 + 投影层 + MoE 语言模型，可选 Talker 做口语回答。覆盖中英口音与方言，以及语音、环境声和音乐，可用于长录音分析、问答与音频推理。非思考模式 MMAU Flash/Tiny 82.00/75.90，VoiceBench 86.74/74.29。ASR：`Ming-3.0-asr-tiny` 为 Ling-tiny-v3 + 音频编码器，8.6B 总参 / 2B 激活；中英，15 个方言测试集，支持热词与前文。官方平均错误率中文 3.55、英文 3.99，同表 Qwen3-ASR-1.7B 为 3.66 与 4.63；Ming 只在这两个均值上更低。级联已接入 `ming` STT / TTS sidecar。目录里的 integrated 只表示 sidecar，不表示这台 Mac 已安装或可以运行，也不是 ModelScope 托管推理。声音工作室的克隆服务列表不含 Ming。
-14. Fish Audio Drama 3（`fishaudio/drama-3` / `fishaudio/drama-3-int4`，35B-A3B MoE，Fish Audio 社区许可）支持最多 16 角色标签（`<|speaker:0|>`…`<|speaker:15|>`）、点级表情控制（`[sighs]`、`[laughs]`、`[whisper]`）与基于 `previous_takes` 的上下文增量修音；在 SGLang-Omni 单 H200 单流下 TTFA p50 为 88.9ms（<100ms），INT4 量化版将模型权重从 37.0GB 降至 20.8GB。已同时支持 Fish 云端 `/v1/tts` 与自托管 SGLang-Omni `/v1/audio/speech` 流式输出。
-15. Drama TensorFold（`plotarmordev/drama-tensorfold`，代码 Apache-2.0）是同一份 Drama 3 权重的 TensorFold CUDA 引擎，不是第二个模型，也不是 SGLang-Omni。可调用契约是 `POST http://127.0.0.1:18793/v1/audio/speech`，模型 ID `fishaudio/drama-3`；只接受 `input`、`voice`、`references`（转写加 `vq_codes`）、`response_format` 和 `stream`。用 `CASCADE_TTS_PROVIDER=tensorfold` 走现有 Fish 路径。运行要求 Linux、CUDA 13、GB10，这台 Apple Silicon Mac 不能跑，也不会下载权重。
-16. Qwen-Audio-3.1 里已经能调用的官方 ID：`qwen-audio-3.1-asr-flash-streaming`、`qwen-audio-3.1-asr-flash-message`、`qwen-audio-3.1-asr-flash`、`qwen-audio-3.1-asr-flash-filetrans`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.1-tts-next`、`qwen-audio-3.1-realtime-plus`。ASR-Next 只有技术报告，百炼没有模型 ID，只登记不调用。filetrans 是带时间戳和说话人的文件转写，官方表写明不支持情感识别。实时模型此前已经接入。
+9. NVIDIA NemotronLabs RE-USE（9.6M，多语言通用语音增强）已由 MLX-Audio 支持，可在 Apple Silicon 上纳入本地对照；上游基准来自 URGENT 2025，不能代替嘈杂 K 歌实测。模型说明对重叠语音的目标是保留主说话人、抑制其他说话人，需确认是否会损伤合唱 / 伴唱中的目标人声。权重为 OpenMDW-1.1，按其条款评估使用。
+10. 阿里通义实验室 2026-09 补齐「降噪 / 回声 / 抢话分离」前端组合：新发 FLASepformer 与 JAEC 16k，连同既有 ZipEnhancer、DFSMN ANS 48k、FRCRN、MossFormer2、DFSMN AEC 共 7 个 ModelScope 模型。降噪 ≠ 回声消除 ≠ 说话人分离；场景组合见上表，不能把七件套当成已接入的聆界前端。
+11. FLASepformer 权重为 CC BY-NC 4.0（非商用）；JAEC / ZipEnhancer / FRCRN / MossFormer2 / DFSMN ANS 模型卡为 Apache 2.0。JAEC 仅 TDE+线性 LP，不含非线性残余抑制；原生库支持 macOS Arm64、Linux x86-64、Windows x86-64，不含 Linux Arm64 / Android / iOS。
+12. FLA-SepReformer-B（Libri2Mix-100）与 FLA-TFLocoformer-M（Libri2Mix-360）是不同检查点；`damo/` 与 `iic/` 在 ModelScope 上为同族别名，选型时按实际下载 ID 记录。当前 pipeline 整段加载，不是流式分离。
+13. 网易有道 Confucius4-R2T2（2026-09-16 开源）是基于 Qwen3-ASR 的真流式识别：160ms 出字、已提交文本只增不改。已接入独立级联 STT adapter，不替换默认百炼 ASR。自部署绑 NVIDIA + vLLM，Mac 不能跑；权重同时在 ModelScope。代码 Apache-2.0，权重走网易模型许可。
+14. inclusionAI Ming-3.0 家族（2026-10-19 开源，MIT）有 5 个权重。TTS：`Ming-3.0-tts-0.5B` 为 Qwen2.5-0.5B Dense 骨干，加 DiT patch head 与音频 tokenizer；`Ming-3.0-tts-tiny` 为 Ling V3 MoE（7.9B 总参 / 1.3B 激活），生成头相同，并支持多人对话。语言为中、英、德、西、法、韩、日，方言为川渝话与粤语；能力包括克隆、文本声音设计、情绪与节奏控制。Seed-TTS WER：0.5B 中文 0.800% / 英文 1.584%，Tiny 中文 0.820% / 英文 1.666%；Tiny 说话人相似度更高，0.5B 内容准确率略好。官方仓库写明 Tiny 输出 44.1kHz，0.5B 采样率以检查点为准。Audio：`Ming-3.0-audio-flash` 为 MoE 126B 总参 / 6.5B 激活，`Ming-3.0-audio-tiny` 为 MoE 9.3B 总参 / 2.7B 激活；结构是音频编码器 + 投影层 + MoE 语言模型，可选 Talker 做口语回答。覆盖中英口音与方言，以及语音、环境声和音乐，可用于长录音分析、问答与音频推理。非思考模式 MMAU Flash/Tiny 82.00/75.90，VoiceBench 86.74/74.29。ASR：`Ming-3.0-asr-tiny` 为 Ling-tiny-v3 + 音频编码器，8.6B 总参 / 2B 激活；中英，15 个方言测试集，支持热词与前文。官方平均错误率中文 3.55、英文 3.99，同表 Qwen3-ASR-1.7B 为 3.66 与 4.63；Ming 只在这两个均值上更低。级联已接入 `ming` STT / TTS sidecar。目录里的 integrated 只表示 sidecar，不表示这台 Mac 已安装或可以运行，也不是 ModelScope 托管推理。声音工作室的克隆服务列表不含 Ming。
+15. Fish Audio Drama 3（`fishaudio/drama-3` / `fishaudio/drama-3-int4`，35B-A3B MoE，Fish Audio 社区许可）支持最多 16 角色标签（`<|speaker:0|>`…`<|speaker:15|>`）、点级表情控制（`[sighs]`、`[laughs]`、`[whisper]`）与基于 `previous_takes` 的上下文增量修音；在 SGLang-Omni 单 H200 单流下 TTFA p50 为 88.9ms（<100ms），INT4 量化版将模型权重从 37.0GB 降至 20.8GB。已同时支持 Fish 云端 `/v1/tts` 与自托管 SGLang-Omni `/v1/audio/speech` 流式输出。另有独立 ComfyUI CUDA 支线尝试降低显存门槛，见下文；它不属于 K 歌 ASR / 降噪流程。
+16. Drama TensorFold（`plotarmordev/drama-tensorfold`，代码 Apache-2.0）是同一份 Drama 3 权重的 TensorFold CUDA 引擎，不是第二个模型，也不是 SGLang-Omni。可调用契约是 `POST http://127.0.0.1:18793/v1/audio/speech`，模型 ID `fishaudio/drama-3`；只接受 `input`、`voice`、`references`（转写加 `vq_codes`）、`response_format` 和 `stream`。用 `CASCADE_TTS_PROVIDER=tensorfold` 走现有 Fish 路径。运行要求 Linux、CUDA 13、GB10，这台 Apple Silicon Mac 不能跑，也不会下载权重。
+17. Qwen-Audio-3.1 里已经能调用的官方 ID：`qwen-audio-3.1-asr-flash-streaming`、`qwen-audio-3.1-asr-flash-message`、`qwen-audio-3.1-asr-flash`、`qwen-audio-3.1-asr-flash-filetrans`、`qwen-audio-3.1-tts-flash`、`qwen-audio-3.1-tts-next`、`qwen-audio-3.1-realtime-plus`。ASR-Next 只有技术报告，百炼没有模型 ID，只登记不调用。filetrans 是带时间戳和说话人的文件转写，官方表写明不支持情感识别。实时模型此前已经接入。
 
 ## 尚未解决的材料
 
@@ -249,6 +250,19 @@
 - 限制：不能用云端可用状态代表本地 Fish Speech 已安装。drama-3 的行为与可用性可能变化。
 - 证据：Fish Audio OpenAPI Text to Speech 已核对 · 2026-09-24；本机性能未实测
 - 来源：[资料页面](https://docs.fish.audio/api-reference/endpoint/openapi-v1/text-to-speech)
+
+### Drama 3 · ComfyUI 本地生成（独立支线）
+
+- 类别：TTS / 参考音色克隆 / 多人对白；独立于 K 歌 ASR 与语音增强。
+- 适合评估：数字人配音、视频对白、多角色语音生成；ComfyUI 节点还带 Qwen3-ASR，用于转写克隆参考音频，不应把它当成嘈杂 K 歌 ASR 的优化结果。
+- 8GB 显存口径：项目 README 的最低配置是 NVIDIA GPU 8GB VRAM，并将专家权重放系统内存；系统 RAM 建议约 32GB（W4A8）或 48GB（FP8）。模型不是完整驻留在 8GB 显存中。
+- 实测口径：README 列出的实体测试 GPU 是 RTX 3090 / 4090；12GB 与 8GB 是在 RTX 3090 上限制可用显存模拟。X 帖所说的 16GB RTX 4080 是发帖者报告，项目 README 测试矩阵未列出，需视为社区实测而非仓库复现。
+- 速度：仓库报告的 8GB 限额 RTX 3090 情况下，INT8 专家 9 秒语音约 9.9 秒生成；FP8 约 20.7 秒。结果依赖量化、CPU、系统内存与 CUDA kernel，不代表所有 8GB 卡。
+- 硬件边界：该 ComfyUI 路线依赖 NVIDIA CUDA，不适用于 Apple Silicon Mac 本地运行。Mac 上如要测试 Drama 3，应另查 MLX 可用实现，不能沿用此 8GB CUDA 结论。
+- 许可边界：仓库代码以 GPL-3.0 为主，部分代码为 Apache-2.0 / Fish Audio 授权；Drama 3 权重与输出遵循 Fish Audio Community License，商用及托管服务须按其条款核验。
+- 证据：上游项目说明已核对 · 2026-11-03；当前项目未接入此 ComfyUI 支线，也未在本机复现
+- 来源：[ComfyUI-Drama3 项目与硬件说明](https://github.com/PedroMarinhoDev/ComfyUI-Drama3) · [项目模型文件](https://huggingface.co/PedroMarinhoDev/Drama-3-ComfyUI)
+- 流程图：[Drama 3 语音生成支线](../karaoke-voice-generation-sidecar.svg)
 
 ### MiniMax Speech
 
@@ -701,6 +715,17 @@
 - 许可：Apache License 2.0。
 - 证据：官方 ModelScope 模型卡已核对 · 2026-09-10；本机未实测
 - 来源：[资料页面](https://www.modelscope.cn/models/iic/speech_zipenhancer_ans_multiloss_16k_base)
+
+### NemotronLabs RE-USE · MLX 多语言语音增强
+
+- 类别：通用语音增强；Apple Silicon 本地评估候选，尚未接入本项目。
+- 特点：9.6M 参数；官方列出单声道 8–48 kHz 输入输出，面向噪声、混响、削波、带宽受限、编解码损伤、丢包和低质量麦克风。
+- 适合评估：嘈杂 K 歌录音的 ASR 前处理；MLX-Audio 已列出该模型，可与原始录音配对跑 ASR。
+- 多人语音：模型卡称重叠说话时倾向保留主说话人并压低其他人；这可能适合旁人噪声，也可能损伤伴唱/合唱，需加入目标歌手与背景人声对照。
+- 限制：官方结果来自 URGENT 2025，不代表中文包房、音乐伴奏或目标歌声上的识别提升；本机速度、实时性和主观音质未测。先做离线同音频 AB，再决定是否进实时链。
+- 许可：OpenMDW-1.1；使用前核对许可条款。
+- 证据：NVIDIA 模型卡及 MLX-Audio 上游 README 已核对 · 2026-11-03；本机未实测
+- 来源：[NVIDIA 模型卡](https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE) · [MLX-Audio](https://github.com/Blaizzy/mlx-audio)
 
 ### DFSMN ANS 48k · 实时近场降噪
 
