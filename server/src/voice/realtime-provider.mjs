@@ -58,18 +58,29 @@ function matchesConversationItem(expected, received) {
   if (expected.type === 'function_call_output') return expected.call_id === received.call_id
   if (expected.type !== 'message' || expected.role !== received.role) return false
   // Ignore automatically created microphone/assistant items on the same socket.
-  const text = item => (item.content || []).map(part => part.text || '').join('')
+  // StepFun acknowledges text as audio/transcript; input_audio is microphone input.
+  const text = item => (item.content || []).map(part => (
+    part.text || (part.type === 'input_audio' ? '' : part.transcript) || ''
+  )).join('')
   return text(expected) !== '' && text(expected) === text(received)
 }
 
 export function realtimeEventErrorMessage(event, fallback = '实时语音服务错误') {
+  const failed = event?.type === 'response.done' && event.response?.status === 'failed'
+  const statusDetails = failed ? event.response.status_details : null
+  const error = event?.error ?? statusDetails?.error
   const details = [
-    event?.error?.code,
-    event?.error?.type,
-    event?.error?.message,
+    error?.code,
+    error?.type,
+    error?.message,
+    statusDetails?.code,
+    statusDetails?.message,
+    statusDetails?.reason,
+    typeof statusDetails === 'string' ? statusDetails : '',
     event?.message,
   ].map(value => String(value || '').trim()).filter(Boolean)
-  return [...new Set(details)].join(': ') || fallback
+  return [...new Set(details)].join(': ')
+    || (failed ? '实时语音服务生成回复失败' : fallback)
 }
 
 // Behavioural capabilities of a provider's Realtime implementation. Defaults
@@ -81,6 +92,8 @@ const DEFAULT_CAPABILITIES = Object.freeze({
   acknowledgesSessionUpdate: true,
   // Refuses concurrent response.create requests instead of queueing them.
   singleResponseSlot: false,
+  // Require a formal start; a final transcript may still arrive after completion.
+  requiresResponseCreated: false,
   // Echoes response metadata so client-created responses can be correlated
   // without confusing them with automatic server-side responses.
   responseMetadataCorrelation: false,
@@ -112,6 +125,13 @@ const DEFAULT_CAPABILITIES = Object.freeze({
   imageRequiresAudioStart: false,
 })
 const DEFAULT_RESPONSE_CANCEL_GRACE_MS = 1_000
+const MAX_PENDING_FINAL_RESPONSES = 100
+const FINAL_TEXT_EVENTS = new Set([
+  'response.audio_transcript.done',
+  'response.output_audio_transcript.done',
+  'response.text.done',
+  'response.output_text.done',
+])
 
 export class RealtimeFrontend {
   constructor({
@@ -155,6 +175,9 @@ export class RealtimeFrontend {
     this.restoringContext = false
     this.audioInputStarted = false
     this.activeResponses = new Set()
+    // Only used by providers requiring response.created. false = awaiting final
+    // while active; true = successfully ended and awaiting one late final.
+    this.pendingFinalResponses = new Map()
     this.pendingResponses = []
     this.retryingResponses = new Set()
     this.responseWaiters = new Map()
@@ -201,7 +224,7 @@ export class RealtimeFrontend {
     if (this.modelProfile?.family === 'unknown') {
       return Promise.reject(new RealtimeConfigurationError(
         `不支持的 Realtime 模型：${this.modelProfile.id}`
-        + `（${this.provider.label}）；请先在 frontend-models.json 中登记该模型及其 API`,
+        + `（${this.provider.label}）；请选择受支持的模型，或升级框架以获取新增模型支持`,
       ))
     }
     if (!this.provider.isConfigured()) {
@@ -258,7 +281,13 @@ export class RealtimeFrontend {
         this.onError?.(error)
         finish(error)
       })
-      ws.on('close', () => {
+      ws.on('close', (code, reason) => {
+        this.diagnose({
+          event: 'realtime.transport_closed',
+          provider: this.provider.key,
+          code,
+          reason: reason?.toString().slice(0, 512) || '',
+        })
         this.ready = false
         this.sessionConfigured = false
         this.recentContextInjected = false
@@ -292,10 +321,24 @@ export class RealtimeFrontend {
   }
 
   handleProviderEvent(providerEvent, { onSessionReady, onSessionError } = {}) {
-    const events = normalizedEvents(
-      this.protocol.normalizeIncoming(providerEvent),
-    )
-    for (const event of events) {
+    const events = []
+    for (const event of normalizedEvents(this.protocol.normalizeIncoming(providerEvent))) {
+      // Some providers replay early output after their formal response start.
+      // Late final text belongs to presentation, not to a new active response.
+      if (
+        this.capabilities.requiresResponseCreated
+        && event.type !== 'response.created'
+        && isResponseActivityEvent(event)
+        && !this.activeResponses.has(realtimeResponseId(event))
+      ) {
+        const id = realtimeResponseId(event)
+        if (!FINAL_TEXT_EVENTS.has(event.type) || this.pendingFinalResponses.get(id) !== true) continue
+        this.pendingFinalResponses.delete(id)
+        event.__voiceLateFinal = true
+        this.onEvent?.(event)
+        events.push(event)
+        continue
+      }
       if (event.type === 'error' && this.restoringContext) {
         event.__voiceOrigin = 'restore'
       }
@@ -315,6 +358,7 @@ export class RealtimeFrontend {
       }
       this.handleLifecycle(event)
       this.onEvent?.(event)
+      events.push(event)
     }
     return events
   }
@@ -723,6 +767,7 @@ export class RealtimeFrontend {
   cancel() {
     this.responseQueueGeneration += 1
     const cancelledResponseIds = [...this.activeResponses]
+    for (const id of cancelledResponseIds) this.pendingFinalResponses.delete(id)
     const hasResponse = cancelledResponseIds.length
       || this.pendingResponses.some(pending => pending.responseRequested)
       || this.responseSlot.blocked
@@ -779,9 +824,10 @@ export class RealtimeFrontend {
       if (matches(pending)) this.settlePending(pending, { cancelled: true, phase: 'start' })
     }
     let cancelledActive = false
-    for (const pending of this.responseWaiters.values()) {
+    for (const [id, pending] of this.responseWaiters) {
       if (!matches(pending)) continue
       cancelledActive = true
+      this.pendingFinalResponses.delete(id)
       this.settlePending(pending, {
         cancelled: true,
         phase: 'completion',
@@ -872,6 +918,7 @@ export class RealtimeFrontend {
       && this.provider.classifyError(realtimeEventErrorMessage(event)) === 'no_active_response') {
       // This acknowledges cancellation; it must not reject an unrelated item.
       if (this.responseSlot.phase === 'cancelling') {
+        for (const id of this.activeResponses) this.pendingFinalResponses.delete(id)
         this.activeResponses.clear()
         this.responseWaiters.clear()
         this.responseSlot.release()
@@ -917,6 +964,7 @@ export class RealtimeFrontend {
     }
     if (isResponseActivityEvent(event)) {
       const responseId = realtimeResponseId(event)
+      if (FINAL_TEXT_EVENTS.has(event.type)) this.pendingFinalResponses.delete(responseId)
       if (this.responseSlot.phase === 'cancelling') {
         event.__voiceContext = { suppressed: true }
       } else if (event.type !== 'response.done') {
@@ -959,6 +1007,12 @@ export class RealtimeFrontend {
       if (pending?.isCurrent?.() === false) event.__voiceContext = { ...pending.context, suppressed: true }
       if (id) {
         this.activeResponses.add(id)
+        if (this.capabilities.requiresResponseCreated) {
+          this.pendingFinalResponses.set(id, false)
+          while (this.pendingFinalResponses.size > MAX_PENDING_FINAL_RESPONSES) {
+            this.pendingFinalResponses.delete(this.pendingFinalResponses.keys().next().value)
+          }
+        }
         if (pending) {
           this.responseWaiters.set(id, pending)
           pending.responseStartedAt = Date.now()
@@ -1014,6 +1068,11 @@ export class RealtimeFrontend {
       const status = event.response?.status
       const completed = event.type === 'response.done'
         && !['failed', 'cancelled', 'incomplete'].includes(status)
+      if (completed && this.pendingFinalResponses.has(id)) {
+        this.pendingFinalResponses.set(id, true)
+      } else {
+        this.pendingFinalResponses.delete(id)
+      }
       this.settlePending(pending, completed
         ? { completed: true, responseId: id }
         : { failed: true, responseId: id, status })
@@ -1104,6 +1163,7 @@ export class RealtimeFrontend {
       }
       if (this.capabilities.singleResponseSlot) this.responseSlot.recover()
       else this.send(this.protocol.responseCancel())
+      this.pendingFinalResponses.delete(responseId)
       this.settlePending(pending, {
         timedOut: true,
         phase: 'inactivity',
@@ -1196,6 +1256,7 @@ export class RealtimeFrontend {
   resetResponses() {
     this.responseQueueGeneration += 1
     this.activeResponses.clear()
+    this.pendingFinalResponses.clear()
     this.responseSlot.release()
     this.rejectConversationItemWaiters(new Error('Realtime 会话已重置'))
     this.pendingResponses.forEach(item => this.settlePending(item, { cancelled: true }))
@@ -1219,7 +1280,7 @@ export class RealtimeFrontend {
     if (this.ws?.readyState === WebSocket.OPEN && this.protocol.sessionClose) {
       this.send(this.protocol.sessionClose('client_closed'))
     }
-    this.ws?.close()
+    this.ws?.close(1000)
     this.ws = null
     this.ready = false
     this.sessionConfigured = false

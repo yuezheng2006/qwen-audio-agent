@@ -10,6 +10,7 @@ import { defaultRealtimeProviderRegistry } from '../src/voice/providers/registry
 import {
   DASHSCOPE_AUDIO_30_REALTIME_MODEL,
   DASHSCOPE_AUDIO_31_REALTIME_MODEL,
+  DASHSCOPE_AUDIO_31_FLASH_REALTIME_MODEL,
   DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL,
   realtimeModelCatalog,
 } from '../../shared/realtime-model-catalog.mjs'
@@ -50,6 +51,8 @@ async function service(t, key) {
           this.send({ type: 'response.text.delta', response_id: id, delta: 'reply' })
           if (key === 'dashscope') {
             this.send({ type: 'response.audio.delta', response_id: id, delta: PCM_REPLY })
+          } else if (key === 'gpt-live') {
+            this.send({ type: 'response.output_audio.delta', response_id: id, delta: PCM_REPLY })
           }
         }
         if (this.autoComplete) this.finish()
@@ -95,8 +98,16 @@ async function service(t, key) {
         if (key === 'doubao-seeduplex') {
           if (message.items?.some(item => item.role === 'tool')) peer.start()
         } else {
+          if (key === 'gpt-live' && message.item.id.length > 32) {
+            peer.send({ type: 'error', error: {
+              event_id: message.event_id,
+              code: 'string_above_max_length',
+              message: "Invalid 'item.id': maximum length is 32",
+            } })
+            return
+          }
           const item = key === 'stepfun' ? { ...message.item, id: 'server_item' } : message.item
-          peer.send({ type: 'conversation.item.created', item })
+          peer.send({ type: key === 'gpt-live' ? 'conversation.item.added' : 'conversation.item.created', item })
         }
       } else if (message.type === 'response.create') peer.start(message.response?.metadata)
       else if (message.type === 'speech_text_buffer.commit' || message.realtimeInput?.text || message.toolResponse) peer.start()
@@ -150,7 +161,8 @@ async function connect(t, key) {
 }
 
 const cases = defaultRealtimeProviderRegistry.list().flatMap(({ key }) => key === 'dashscope'
-  ? [DASHSCOPE_AUDIO_30_REALTIME_MODEL, DASHSCOPE_AUDIO_31_REALTIME_MODEL, DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL].map(model => ({ key, model }))
+  ? [DASHSCOPE_AUDIO_30_REALTIME_MODEL, DASHSCOPE_AUDIO_31_REALTIME_MODEL,
+    DASHSCOPE_AUDIO_31_FLASH_REALTIME_MODEL, DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL].map(model => ({ key, model }))
   : [{ key }])
 
 for (const { key, model } of cases) {
@@ -164,9 +176,10 @@ for (const { key, model } of cases) {
       await t.test('audio session configures PCM and streams input and spoken output', async t => {
         const { frontend, peer, events, flush } = await connect(t, key)
         const setup = peer.messages.find(message => message.type === 'session.update').session
-        assert.equal(setup.voice, model === DASHSCOPE_AUDIO_31_REALTIME_MODEL ? 'longanqian_v3.1' : 'longanqian')
+        const audio31 = [DASHSCOPE_AUDIO_31_REALTIME_MODEL, DASHSCOPE_AUDIO_31_FLASH_REALTIME_MODEL].includes(model)
+        assert.equal(setup.voice, audio31 ? 'longanqian_v3.1' : 'longanqian')
         assert.deepEqual(setup.turn_detection, {
-          type: model === DASHSCOPE_AUDIO_31_REALTIME_MODEL ? 'smart_turn_v2' : 'smart_turn',
+          type: audio31 ? 'smart_turn_v2' : 'smart_turn',
         })
         assert.deepEqual(setup.modalities, ['text', 'audio'])
         assert.equal(setup.input_audio_format, 'pcm')
@@ -221,6 +234,13 @@ for (const { key, model } of cases) {
       assert.equal(peer.replies, before + 1)
       assert.ok(peer.messages.some(message => JSON.stringify(message).includes('call_contract') && JSON.stringify(message).includes('42')))
       assert.equal(frontend.pendingResponses.length, 0)
+      if (key === 'gpt-live') {
+        assert.ok(events.some(event => event.type === 'response.output_audio.delta' && event.delta === PCM_REPLY))
+        const outputIndex = peer.messages.findIndex(message => message.item?.type === 'function_call_output')
+        const continuationIndex = peer.messages.findIndex(message => message.type === 'response.create')
+        assert.ok(outputIndex >= 0 && continuationIndex > outputIndex)
+        assert.equal(frontend.conversationItemWaiters.size, 0)
+      }
     })
 
     await t.test('permission identity reaches context before the spoken question completes', async t => {
