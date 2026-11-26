@@ -68,7 +68,7 @@ test('prefetches on partial and reuses the current-turn result without mutating 
   assert.equal(calls.final, 1)
   assert.equal(session.session.instructions, '稳定指令')
   assert.match(calls.messages.at(-1).content, /用户喜欢茶/)
-  assert.equal(calls.messages[0].content, '稳定指令')
+  assert.match(calls.messages[0].content, /^稳定指令\n\n当前处境是办事/u)
 })
 
 test('a provider failure does not break the spoken turn', async () => {

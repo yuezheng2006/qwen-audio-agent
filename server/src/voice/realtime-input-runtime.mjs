@@ -14,6 +14,7 @@ const PROVIDER_INPUT_EVENTS = new Set([
   'input_audio_buffer.speech_stopped',
   'input_audio_buffer.committed',
   'conversation.item.ambient_audio_transcription.completed',
+  'conversation.item.input_audio_transcription.started',
   'conversation.item.input_audio_transcription.delta',
   'conversation.item.input_audio_transcription.text',
   'conversation.item.input_audio_transcription.completed',
@@ -85,6 +86,8 @@ export class RealtimeInputRuntime {
       this.#commitAudio(event)
     } else if (event.type === 'conversation.item.ambient_audio_transcription.completed') {
       this.turns.completeInput(event.item_id)
+    } else if (event.type === 'conversation.item.input_audio_transcription.started') {
+      this.#startTranscript(event)
     } else if (
       event.type === 'conversation.item.input_audio_transcription.delta'
       || event.type === 'conversation.item.input_audio_transcription.text'
@@ -114,10 +117,7 @@ export class RealtimeInputRuntime {
     })
     this.announcementWindow.beginTurn(started.context.turnId)
     this.announcements.dismissActive()
-    this.send({
-      type: GatewayServerEvent.PLAYBACK_CLEAR,
-      reason: 'user_interruption',
-    })
+    this.#clearPlaybackForInterruption()
     this.send({
       type: GatewayServerEvent.TURN_STARTED,
       turnId: started.context.turnId,
@@ -127,7 +127,29 @@ export class RealtimeInputRuntime {
       state: 'listening',
       turnId: started.context.turnId,
     })
-    this.getFrontend()?.cancel()
+    if (!event.providerHandlesInterruption) {
+      this.getFrontend()?.cancel({ reason: 'user_interruption', speech: true })
+    }
+  }
+
+  // A frontend whose model finishes the speech it already generated keeps playing.
+  #clearPlaybackForInterruption() {
+    if (this.getFrontend()?.capabilities?.interruptionPlaysOut) return
+    this.send({
+      type: GatewayServerEvent.PLAYBACK_CLEAR,
+      reason: 'user_interruption',
+    })
+  }
+
+  #startTranscript(event) {
+    const started = this.turns.beginVoice(event.item_id)
+    if (!started.accepted) return
+    // Some providers deliver transcription without a VAD start. Associate
+    // the text with a voice turn without interrupting ongoing playback.
+    this.turns.endSpeech()
+    this.turns.commit(started.context)
+    this.clearResponseCandidate()
+    this.send({ type: GatewayServerEvent.TURN_STARTED, turnId: started.context.turnId })
   }
 
   #stopSpeech(event) {
@@ -277,10 +299,7 @@ export class RealtimeInputRuntime {
     this.announcementWindow.beginTurn(inputTurnId)
     this.announcementWindow.endSpeech()
     this.announcements.dismissActive()
-    this.send({
-      type: GatewayServerEvent.PLAYBACK_CLEAR,
-      reason: 'user_interruption',
-    })
+    this.#clearPlaybackForInterruption()
     if (supersededVoiceTurn?.turnId) {
       this.send({
         type: GatewayServerEvent.TRANSCRIPT_DISCARD,
@@ -296,7 +315,7 @@ export class RealtimeInputRuntime {
       turnId: inputTurnId,
       origin: 'model',
     })
-    this.getFrontend()?.cancel()
+    this.getFrontend()?.cancel({ reason: 'user_interruption' })
     this.transcripts.record(inputTurnId, text || display)
     this.transcripts.recordParts(inputTurnId, inputFileParts(parts))
     this.conversationSync.record({

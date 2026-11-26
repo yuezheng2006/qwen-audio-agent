@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import {
   numberSetting,
   resolveDisabledFrontendTools,
+  resolveGptLive1Timing,
   resolveBackendModels,
   resolveBackendWorkspace,
   resolveOpenCodeCoordinatorAgent,
@@ -57,6 +58,17 @@ test('treats missing and blank numeric settings as unset', () => {
 test('preserves explicit zero numeric settings', () => {
   assert.equal(numberSetting('0', 120, { min: 0, max: 1000 }), 0)
   assert.equal(numberSetting(0, 120, { min: 0, max: 1000 }), 0)
+})
+
+test('reads GPT-Live 1 timing overrides, leaving unset and invalid ones to the adapter', () => {
+  assert.deepEqual(resolveGptLive1Timing({}), {})
+  assert.deepEqual(resolveGptLive1Timing({
+    GPT_LIVE_1_INPUT_IDLE_MS: '2500', GPT_LIVE_1_WORD_GAP_MS: 'soon', GPT_LIVE_1_INPUT_SEGMENT_GAP_MS: ' ',
+  }), { inputIdleMs: 2500 })
+  // Each keeps a floor, so an idle timer still ends a turn, and a ceiling.
+  assert.deepEqual(resolveGptLive1Timing({
+    GPT_LIVE_1_OUTPUT_IDLE_MS: '0', GPT_LIVE_1_WORD_GAP_MS: '60000',
+  }), { outputIdleMs: 100, wordGapMs: 10000 })
 })
 
 test('keeps optional frontend tools enabled unless explicitly disabled', () => {
@@ -118,6 +130,17 @@ test('uses a key-free fallback until the user configures a search provider', () 
     KEENABLE_API_KEY: 'keenable-key',
     QWEN_AUDIO_WEB_SEARCH_PROVIDER: 'keenable',
   }).mcpToken, 'keenable-key')
+  assert.deepEqual(resolveWebSearchConfiguration({
+    QWEN_AUDIO_WEB_SEARCH_PROVIDER: 'parallel',
+    QWEN_AUDIO_WEB_SEARCH_MCP_URL: 'https://search.example/mcp',
+    QWEN_AUDIO_WEB_SEARCH_MCP_TOKEN: 'search-key',
+    QWEN_AUDIO_WEB_SEARCH_MCP_TOOL: 'search_web',
+  }), {
+    provider: 'parallel',
+    mcpUrl: 'https://mcp.parallel.ai/mcp?tools=web_search',
+    mcpToken: '',
+    mcpTool: 'web_search',
+  })
   assert.equal(resolveWebSearchConfiguration({
     KEENABLE_API_KEY: 'keenable-key',
   }).provider, 'so360')

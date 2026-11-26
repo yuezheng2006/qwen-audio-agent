@@ -12,8 +12,10 @@ import { TaskManager } from '../src/task/task-manager.mjs'
 import { TaskOperations } from '../src/orchestration/task-operations.mjs'
 import { clientActionCapabilities, ClientActionName } from '../src/client/client-action-port.mjs'
 import { GatewayClientEvent as Input } from '../../shared/protocol/realtime-events.mjs'
+import { GatewayClientCapability } from '../../shared/protocol/gateway-client-protocol.mjs'
 import { GatewayEventRouter } from '../src/client/client-event-router.mjs'
 import { desktopClientTools } from '../../web/src/desktop/client-tools.js'
+import { createPcmPlaybackQueue, decodePcm } from '../../web/src/realtime/audio.js'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 async function until(predicate) {
@@ -26,7 +28,7 @@ async function until(predicate) {
 
 function harness(t, {
   backend = true, ownerId = 'runtime-owner', sessionId = 'conversation',
-  taskManager = new TaskManager(), ...overrides
+  taskManager = new TaskManager(), respondAuthorization, respondInput, ...overrides
 } = {}) {
   const events = [], frontends = [], tasks = [], observations = [], done = [], logs = []
   const runs = new Map(), memoryListeners = new Set()
@@ -48,7 +50,7 @@ function harness(t, {
     }),
     cancel: async () => ({ layer: 'backend', state: 'cancelled' }),
   }
-  const operations = new TaskOperations({ taskManager: manager, backendRuntime })
+  const operations = new TaskOperations({ taskManager: manager, backendRuntime, respondAuthorization, respondInput })
   let active = false
   const runtime = createRealtimeSessionRuntime({
     ownerId, sessionId, logger, taskManager: manager, taskOperations: operations,
@@ -77,7 +79,8 @@ function harness(t, {
     taskAnnouncementFactory: createTaskAnnouncementRuntime,
     realtimeFrontendFactory: options => {
       const f = {
-        provider, ready: false, inputs: [], audio: [], images: [], outputs: [], deliveries: [], updates: [], cancels: 0,
+        provider, capabilities: provider.capabilities,
+        ready: false, inputs: [], audio: [], images: [], outputs: [], deliveries: [], updates: [], cancels: 0,
         initialContext: options.agentContext, sessionOptions: options.sessionOptions,
         async connect() { this.ready = true },
         close() { this.ready = false },
@@ -121,6 +124,128 @@ function harness(t, {
   return { runtime, send, connect, request, manager, operations, events, frontends, runs, tasks, observations,
     done, logs, memoryListeners, provider, conversationSync, ownerId, sessionId }
 }
+
+test('external input collection blocks raw audio and manual text, cancels stale work, and submits one ordinary user turn', async t => {
+  const h = harness(t)
+  const f = await h.connect()
+  h.runtime.setExternalInput(true)
+  assert.equal(h.frontends.length, 1, 'input policy must preserve the native provider connection')
+  const cancels = f.cancels
+  h.runtime.setInputCollecting(true)
+  assert.ok(f.cancels > cancels)
+  h.send({ type: Input.AUDIO_APPEND, audio: 'AAAA' })
+  h.send({ type: Input.TEXT_MESSAGE, text: 'premature' })
+  assert.throws(() => h.runtime.submitExternalInput([{ type: 'text', text: 'premature' }]), /not ready/u)
+  await tick()
+  assert.deepEqual(f.audio, [])
+  assert.deepEqual(f.inputs, [])
+  f.emit({ type: 'input_audio_buffer.speech_started', item_id: 'late-raw' })
+  f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'late-raw', transcript: 'late raw audio' })
+  f.emit({ type: 'response.created', response: { id: 'premature-response' } })
+  f.emit({ type: 'response.audio.delta', response_id: 'premature-response', delta: 'AAAA' })
+  assert.equal(h.events.filter(event => event.type === 'transcript.final' || event.type === 'audio.delta').length, 0)
+  h.runtime.setInputCollecting(false)
+  h.runtime.submitExternalInput([{ type: 'text', text: '【主驾】打开车窗\n【副驾】我也要' }])
+  await until(() => f.inputs.length === 1)
+  assert.equal(f.inputs[0].parts[0].text, '【主驾】打开车窗\n【副驾】我也要')
+  assert.equal(h.events.filter(e => e.type === 'transcript.final' && e.role === 'user').length, 1)
+  h.runtime.setExternalInput(false)
+  h.send({ type: Input.AUDIO_APPEND, audio: 'BBBB' })
+  assert.deepEqual(f.audio, ['BBBB'])
+})
+
+test('trusted collection observes native Smart Turn, keeps raw audio flowing and cancels automatic responses before tools', async t => {
+  const h = harness(t)
+  const f = await h.connect()
+  f.emit({ type: 'input_audio_buffer.speech_started', item_id: 'driver-turn' })
+  const observed = []
+  const unsubscribe = h.runtime.onRealtimeEvent(event => observed.push(event))
+  assert.equal(observed[0].item_id, 'driver-turn', 'enabling while speaking replays the active input')
+  h.runtime.setExternalInput(true, { audioInput: true })
+  h.runtime.setInputCollecting(true)
+  h.send({ type: Input.AUDIO_APPEND, audio: 'continuing-driver-audio' })
+  assert.deepEqual(f.audio, ['continuing-driver-audio'])
+  f.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'driver-turn' })
+  f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'driver-turn', transcript: '打开车窗' })
+  const cancelled = f.cancels
+  f.emit({ type: 'response.created', response: { id: 'automatic-driver-response' } })
+  assert.ok(f.cancels > cancelled, 'cancel only once the native automatic response exists')
+  f.emit({ type: 'response.audio.delta', response_id: 'automatic-driver-response', delta: 'AAAA' })
+  assert.equal(h.events.some(event => event.type === 'audio.delta'), false)
+  f.emit({ type: 'response.done', response: { id: 'automatic-driver-response', status: 'cancelled' } })
+  assert.ok(observed.some(event => event.type === 'response.done'))
+  h.runtime.setInputCollecting(false)
+  h.runtime.setExternalInput(false)
+  h.runtime.submitExternalInput([{ type: 'text', text: '【主驾】打开车窗\n【副驾】我也要' }])
+  await until(() => f.inputs.length === 1)
+  assert.equal(h.frontends.length, 1)
+  assert.equal(f.sessionOptions.externalInput, undefined)
+  unsubscribe()
+})
+
+test('collection blocks vehicle side effects and late calls while the merged response can execute once', async t => {
+  const executions = []
+  const name = 'vehicle_window_control'
+  const h = harness(t, { frontendToolSources: [{
+    describe: () => ({ key: 'audit-car', label: 'Audit car' }),
+    initialize: async () => {}, health: async () => ({ ok: true }), close: async () => {},
+    tools: () => [{ name, definition: {
+      type: 'function', function: { name, description: 'Open a window', parameters: { type: 'object' } },
+    } }],
+    execute: async (tool, args) => {
+      executions.push({ tool, args })
+      return { status: 'completed', user_message: '车窗已打开' }
+    },
+  }] })
+  const f = await h.connect()
+  f.emit({ type: 'input_audio_buffer.speech_started', item_id: 'driver-overlap' })
+  h.runtime.setExternalInput(true, { audioInput: true })
+  h.runtime.setInputCollecting(true)
+  f.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'driver-overlap' })
+  f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'driver-overlap', transcript: '打开车窗' })
+  f.emit({ type: 'response.created', response: { id: 'single-zone' } })
+  const call = (responseId, callId, window) => ({
+    type: 'response.function_call_arguments.done', response_id: responseId,
+    call_id: callId, name, arguments: JSON.stringify({ action: 'open', window }),
+  })
+  f.emit(call('single-zone', 'premature-call', 'windowFL'))
+  await tick()
+  assert.deepEqual(executions, [], 'cancelling speech alone must not be the tool execution barrier')
+  // Failure or exiting the simulator can release collection before the
+  // provider's cancellation receipt; suppression must survive that release.
+  h.runtime.setInputCollecting(false)
+  h.runtime.setExternalInput(false)
+  f.emit(call('single-zone', 'late-call', 'windowFL'))
+  await tick()
+  assert.deepEqual(executions, [], 'late old calls remain blocked after the collection gate opens')
+  f.emit({ type: 'response.done', response: { id: 'single-zone', status: 'cancelled' } })
+  h.runtime.submitExternalInput([{ type: 'text', text: '【主驾】打开车窗\n【副驾】我也要' }])
+  await until(() => f.inputs.length === 1)
+  f.emit({ type: 'response.created', response: { id: 'merged' } })
+  const mergedCall = call('merged', 'merged-call', 'front')
+  f.emit(mergedCall)
+  await until(() => executions.length === 1)
+  f.emit(mergedCall)
+  await tick()
+  assert.deepEqual(executions, [{ tool: name, args: { action: 'open', window: 'front' } }])
+  assert.equal(h.frontends.length, 1, 'collection uses the same central connection')
+})
+
+test('muted clients receive assistant text without waiting for an impossible playback receipt', async t => {
+  const h = harness(t)
+  h.runtime.start()
+  h.send({ type: Input.CONNECT, inputEnabled: false, outputEnabled: false }, {
+    capabilitiesNegotiated: true, capabilities: ['input.text', GatewayClientCapability.PLAYBACK_RECEIPTS],
+  })
+  h.send({ type: Input.TEXT_MESSAGE, text: '【副驾】打开我的车窗' })
+  await until(() => h.frontends[0]?.inputs.length === 1)
+  const f = h.frontends[0]
+  f.emit({ type: 'response.created', response: { id: 'muted-text' } })
+  f.emit({ type: 'response.audio.delta', response_id: 'muted-text', delta: 'AAAA' })
+  f.emit({ type: 'response.audio_transcript.done', response_id: 'muted-text', transcript: '副驾车窗已打开。' })
+  f.emit({ type: 'response.done', response: { id: 'muted-text', status: 'completed' } })
+  assert.equal(h.events.find(event => event.type === 'transcript.final' && event.role === 'assistant')?.content, '副驾车窗已打开。')
+})
 
 test('negotiated receipt-less audio keeps result notifications pending while tasks and conversation work', async t => {
   const h = harness(t)
@@ -190,6 +315,31 @@ test('a turn the reply watchdog gives up on no longer holds Gateway requests', a
   await until(() => h.frontends[1].deliveries.some(d => d.origin === 'announcement'))
 })
 
+// A user turn on the frontend: speech, then its transcript when given.
+function speak(f, item, transcript) {
+  f.emit({ type: 'input_audio_buffer.speech_started', item_id: item })
+  f.emit({ type: 'input_audio_buffer.speech_stopped', item_id: item })
+  if (transcript) f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript })
+}
+
+test('a turn left unanswered on a full-duplex frontend is released, not treated as a stall', async t => {
+  const h = harness(t)
+  h.provider.responseStartTimeoutMs = 20
+  const f = await h.connect()
+  f.capabilities = { concurrentVoicePlayback: true }
+  const task = h.request('diagnostic work')
+  await until(() => h.runs.has(task.id))
+  speak(f, 'unanswered')
+  // The model may leave a turn unanswered: once the watchdog fires, the turn
+  // stops holding Gateway work and goes idle, with no error and no reconnect.
+  await until(() => h.events.some(event => event.type === 'voice.state' && event.state === 'idle'))
+  h.runs.get(task.id).resolve({ content: 'diagnostic result' })
+  await h.manager.wait(task.id)
+  await until(() => f.deliveries.some(delivery => delivery.origin === 'announcement'))
+  assert.equal(h.events.some(event => event.message?.includes('没有开始回复')), false)
+  assert.equal(h.frontends.length, 1, 'no reconnect')
+})
+
 test('interruption clears old audio without requiring a client cancellation receipt', async t => {
   const h = harness(t)
   const f = await h.connect()
@@ -209,6 +359,27 @@ test('interruption clears old audio without requiring a client cancellation rece
   h.send({ type: Input.INTERRUPT })
   assert.equal(h.events.at(-1).type, 'playback.clear')
   await until(() => f.deliveries.some(d => d.origin === 'announcement'))
+})
+
+test('a frontend whose model plays out interrupted speech is announced, and the stop button clears no playback', async t => {
+  for (const playsOut of [false, true]) {
+    const h = harness(t)
+    if (playsOut) h.provider.capabilities.interruptionPlaysOut = true
+    const f = await h.connect()
+    assert.equal(h.events.find(event => event.type === 'voice.ready')?.interruptionPlaysOut, playsOut ? true : undefined)
+    h.send({ type: Input.INTERRUPT })
+    assert.equal(f.cancels, 1, 'the frontend is told either way')
+    assert.equal(h.events.some(event => event.type === 'playback.clear'), !playsOut)
+  }
+})
+
+test('a frontend whose speech arrives at playback speed is announced, so clients play it from a reserve', async t => {
+  for (const paced of [false, true]) {
+    const h = harness(t)
+    if (paced) h.provider.capabilities.pacedOutputAudio = true
+    await h.connect()
+    assert.equal(h.events.find(event => event.type === 'voice.ready')?.pacedOutputAudio, paced ? true : undefined)
+  }
 })
 
 for (const sourceDoneFirst of [false, true]) {
@@ -235,6 +406,26 @@ for (const sourceDoneFirst of [false, true]) {
     await until(() => f.deliveries.some(d => d.origin === 'announcement'))
   })
 }
+
+test('a tool call that fails without an output is answered as failed on the frontend', async t => {
+  const h = harness(t)
+  const f = await h.connect()
+  const released = []
+  f.failCall = async (callId, output) => released.push([callId, output.error_code])
+  f.sendFunctionOutput = async () => { throw new Error('tool output transport failure') }
+  h.send({ type: Input.TEXT_MESSAGE, text: 'run a background task' })
+  await until(() => f.inputs.length === 1)
+  f.emit({ type: 'response.created', response: { id: 'failed-call' } })
+  f.emit({ type: 'response.function_call_arguments.done', response_id: 'failed-call',
+    call_id: 'failed-spawn', name: 'spawn_thinking', arguments: '{"objective":"task"}' })
+  await until(() => released.length === 1)
+  assert.deepEqual(released, [['failed-spawn', 'tool_failed']])
+  f.emit({ type: 'response.done', response: { id: 'failed-call', status: 'completed' } })
+  const task = h.manager.list({ active: true })[0]
+  await until(() => h.runs.has(task.id))
+  h.runs.get(task.id).resolve({ content: 'completed result' })
+  await h.manager.wait(task.id)
+})
 
 test('failure to request a tool continuation releases task delivery', async t => {
   const h = harness(t)
@@ -314,6 +505,144 @@ test('frontend runtime chats without backend, socket, handshake or provider netw
   assert.deepEqual(h.done, [{ id: 'reply', status: 'completed' }])
   assert.equal(h.manager.list({}).length, 0)
 })
+
+for (const [alreadyPlaying, samePacket] of [[false, false], [true, true]]) {
+  test(`Google Live interruption clears ${alreadyPlaying ? 'scheduled' : 'buffered'} audio`, async t => {
+    const h = harness(t, { backend: false })
+    const session = await h.connect()
+    const scheduled = []
+    const stopped = []
+    const queue = createPcmPlaybackQueue({ remote: true, onFlush: items => scheduled.push(...items) })
+    const frontend = new RealtimeFrontend({
+      provider: REALTIME_PROVIDERS['google-live'],
+      onEvent: event => session.emit(event),
+    })
+    t.after(() => frontend.close())
+    let cursor = h.events.length
+    const receive = content => {
+      frontend.handleProviderEvent({ serverContent: content })
+      for (const event of h.events.slice(cursor)) {
+        if (event.type === 'audio.delta') {
+          const samples = decodePcm(event.audio)
+          queue.push({
+            responseId: event.responseId,
+            samples,
+            sampleRate: event.sampleRate,
+            duration: samples.length / event.sampleRate,
+          })
+        } else if (event.type === 'audio.done') {
+          queue.finish()
+        } else if (event.type === 'playback.clear') {
+          queue.reset()
+          stopped.push(...scheduled.splice(0))
+        }
+      }
+      cursor = h.events.length
+    }
+    const data = Buffer.alloc(alreadyPlaying ? 24000 : 9600).toString('base64')
+    const audio = { modelTurn: { parts: [{ inlineData: { data } }] } }
+    receive(audio)
+    const oldId = h.events.findLast(e => e.type === 'audio.delta').responseId
+    assert.equal(scheduled.length, alreadyPlaying ? 1 : 0)
+    if (alreadyPlaying) h.send({ type: Input.PLAYBACK_STARTED, responseId: oldId })
+    const beforeInterrupt = h.events.length
+    receive(samePacket ? { ...audio, interrupted: true, turnComplete: true } : { interrupted: true })
+    assert.deepEqual(queue.responseIds(), [])
+    assert.equal(scheduled.length, 0)
+    assert.equal(stopped.length, alreadyPlaying ? 1 : 0)
+    if (!samePacket) {
+      assert.ok(frontend.activeResponses.has(oldId))
+      receive({ interrupted: true, ...audio })
+      receive({ turnComplete: true })
+    }
+    assert.deepEqual(h.done, [{ id: oldId, status: 'cancelled' }])
+    assert.equal(frontend.activeResponses.size, 0)
+    const interruptionEvents = h.events.slice(beforeInterrupt)
+    assert.equal(interruptionEvents.filter(e => e.type === 'playback.clear').length, 1)
+    assert.equal(interruptionEvents.some(e => ['audio.delta', 'audio.done'].includes(e.type)), false)
+    assert.equal(session.cancels, 0)
+    receive({ ...audio, turnComplete: true })
+    assert.equal(scheduled.length, 1)
+    assert.notEqual(scheduled[0].responseId, oldId)
+  })
+}
+
+test('Google Live records split audio transcripts across interruption and consecutive turns', async t => {
+  const h = harness(t, { backend: false })
+  const session = await h.connect({}, {
+    capabilitiesNegotiated: true, capabilities: ['input.audio', 'input.text'],
+  })
+  const frontend = new RealtimeFrontend({
+    provider: REALTIME_PROVIDERS['google-live'],
+    onEvent: event => session.emit(event),
+  })
+  t.after(() => frontend.close())
+  const activity = type => frontend.handleProviderEvent({ voiceActivity: { type } })
+  const receive = content => frontend.handleProviderEvent({ serverContent: content })
+  activity('ACTIVITY_START')
+  const first = receive({ inputTranscription: { text: '帮我' } })
+  const second = receive({ inputTranscription: { text: '播放音乐' } })
+  assert.equal(first.at(-1).item_id, second.at(-1).item_id)
+  activity('ACTIVITY_END')
+  receive({ outputTranscription: { text: '好的' } })
+  activity('ACTIVITY_START')
+  receive({ inputTranscription: { text: '换一首' } })
+  receive({ interrupted: true })
+  receive({ turnComplete: true })
+  assert.deepEqual(h.events.filter(e => e.type === 'transcript.final').map(e => e.content), ['帮我播放音乐'])
+
+  activity('ACTIVITY_END')
+  receive({ outputTranscription: { text: '你好' } })
+  receive({ outputTranscription: { text: '，世界', finished: true } })
+  receive({ outputTranscription: { text: '，世界', finished: true } })
+  receive({ turnComplete: true })
+  const userTurns = h.events.filter(e => e.type === 'turn.started').map(e => e.turnId)
+  assert.equal(userTurns.length, 2)
+  assert.notEqual(userTurns[0], userTurns[1])
+  assert.deepEqual(h.events.filter(e => e.type === 'transcript.delta' && e.role === 'user')
+    .map(e => [e.content, e.turnId, e.replace]), [
+    ['帮我', userTurns[0], true],
+    ['帮我播放音乐', userTurns[0], true],
+    ['换一首', userTurns[1], true],
+  ])
+  assert.deepEqual(h.events.filter(e => e.type === 'transcript.final')
+    .map(e => [e.role, e.content, e.turnId]), [
+    ['user', '帮我播放音乐', userTurns[0]],
+    ['user', '换一首', userTurns[1]],
+    ['assistant', '你好，世界', userTurns[1]],
+  ])
+  assert.equal(session.cancels, 0)
+  const history = h.conversationSync.frontendContext(h)
+  assert.equal(history.filter(e => e.content === '换一首').length, 1)
+  assert.equal(history.filter(e => e.content === '你好，世界').length, 1)
+})
+
+for (const withVoiceActivity of [false, true]) {
+  test(`Google Live retains late input transcription (voice activity: ${withVoiceActivity})`, async t => {
+    const h = harness(t, { backend: false })
+    const session = await h.connect()
+    const frontend = new RealtimeFrontend({
+      provider: REALTIME_PROVIDERS['google-live'],
+      onEvent: event => session.emit(event),
+    })
+    t.after(() => frontend.close())
+    const activity = type => frontend.handleProviderEvent({ voiceActivity: { type } })
+    const receive = content => frontend.handleProviderEvent({ serverContent: content })
+    if (withVoiceActivity) activity('ACTIVITY_START')
+    receive({ inputTranscription: { text: 'hello', finished: false } })
+    if (withVoiceActivity) activity('ACTIVITY_END')
+    receive({ outputTranscription: { text: 'hi' }, turnComplete: true })
+    const turnId = h.events.find(e => e.type === 'turn.started').turnId
+    assert.equal(h.events.find(e => e.type === 'response.started').turnId, turnId)
+    assert.equal(h.events.some(e => e.type === 'transcript.final' && e.role === 'user'), false)
+    receive({ inputTranscription: { text: ' again', finished: true } })
+    receive({ inputTranscription: { text: ' again', finished: true } })
+    assert.deepEqual(h.events.filter(e => e.type === 'transcript.final' && e.role === 'user')
+      .map(e => [e.content, e.turnId]), [['hello again', turnId]])
+    assert.equal(h.conversationSync.frontendContext(h)
+      .filter(e => e.role === 'user' && e.content === 'hello again').length, 1)
+  })
+}
 
 test('DashScope early transcript cannot bind the next voice response to the previous turn', async t => {
   const h = harness(t, { backend: false })
@@ -670,6 +999,146 @@ test('the pending-permission gate decides once and skips a stale or refused requ
   const outcome = await Promise.race([retried, new Promise(resolve => setTimeout(resolve, 500, 'resent'))])
   assert.equal(outcome.skipped, true)
   assert.equal(c.creates(), 1)
+})
+
+// A task whose backend accepts decisions, with helpers for its requests and the model's calls.
+async function answerableTask(t, { fullDuplex = true } = {}) {
+  const h = harness(t, { respondAuthorization: async () => {}, respondInput: async () => {} })
+  const f = await h.connect()
+  if (fullDuplex) f.capabilities = { concurrentVoicePlayback: true }
+  const requested = []
+  f.ensureResponse = async (...args) => { requested.push(args) }
+  const task = h.request('write a file')
+  await until(() => h.runs.has(task.id))
+  const backend = h.runs.get(task.id)
+  const call = async (response, name, args) => {
+    f.emit({ type: 'response.created', response: { id: response } })
+    f.emit({ type: 'response.function_call_arguments.done', response_id: response,
+      call_id: `call-${response}`, name, arguments: JSON.stringify(args) })
+    await until(() => f.outputs.some(output => output.callId === `call-${response}`))
+    return f.outputs.find(output => output.callId === `call-${response}`).result
+  }
+  const asked = origin => until(() => f.deliveries.some(delivery => delivery.origin === origin))
+  // Each request kind: raise it, or let the model answer it with the user's answer, if any.
+  const permission = {
+    raise: () => backend.onEvent({ type: 'backend.permission.requested',
+      permission: { id: 'auth_late', status: 'pending', summary: 'write a file' } }),
+    ask: () => { permission.raise(); return asked('permission') },
+    answer: (response, userAnswer) => call(response, 'respond_permission', { decision: userAnswer ? 'task' : 'reject' }),
+    userAnswer: '同意', refused: 'permission_not_answered', accepted: 'submitted',
+  }
+  const input = {
+    raise: () => backend.onEvent({ type: 'backend.input.requested', input: { id: 'ask-file', prompt: '写到哪个文件？' } }),
+    ask: () => { input.raise(); return asked('backend-input') },
+    answer: (response, userAnswer = '说说今天几号') => call(response, 'update_agent_task', { task_id: task.id, instruction: userAnswer }),
+    userAnswer: '写到 a.txt', refused: 'input_not_answered', accepted: 'accepted',
+  }
+  const reply = id => {
+    f.emit({ type: 'response.created', response: { id } })
+    f.emit({ type: 'response.done', response: { id, status: 'completed' } })
+  }
+  return { h, f, task, requested, asked, permission, input, reply }
+}
+
+for (const [kind, request] of [['permission', 'a permission request'], ['input', 'a backend question']]) {
+  for (const fullDuplex of [true, false]) {
+    test(`a turn that began before ${request} ${fullDuplex ? 'cannot answer it on a full-duplex frontend, even after a stop' : 'is not refused by the full-duplex rule on other frontends'}`, async t => {
+      const { h, f, task, reply, [kind]: pending } = await answerableTask(t, { fullDuplex })
+      // The user talks on about something else; the backend asks afterwards.
+      speak(f, 'talk-on', '顺便说说今天几号')
+      reply('reply')
+      await pending.ask()
+      const early = await pending.answer('early')
+      if (!fullDuplex) {
+        assert.equal(early.status, pending.accepted)
+        return
+      }
+      assert.equal(early.error_code, pending.refused)
+      if (kind === 'permission') assert.equal(h.manager.get(task.id).authorization.status, 'pending')
+      // After a stop the model's next response still carries the earlier turn.
+      h.send({ type: Input.INTERRUPT })
+      assert.equal((await pending.answer('after-stop')).error_code, pending.refused)
+      speak(f, 'answer', pending.userAnswer)
+      assert.equal((await pending.answer('later', pending.userAnswer)).status, pending.accepted)
+    })
+  }
+}
+
+test('no turn begun before the Gateway asks can answer a request', async t => {
+  const { f, reply, asked, permission, input } = await answerableTask(t)
+  // The requests arrive while a user turn awaits its reply; the user speaks again before the Gateway asks.
+  speak(f, 'question', '帮我写个文件')
+  permission.raise()
+  input.raise()
+  speak(f, 'meanwhile', '顺便说说今天几号')
+  assert.equal((await permission.answer('permission', '同意')).error_code, 'permission_not_answered')
+  assert.equal((await input.answer('input')).error_code, 'input_not_answered')
+  assert.equal(f.deliveries.length, 0, 'the Gateway has not asked yet')
+  reply('reply')
+  await asked('permission')
+  assert.equal((await permission.answer('early')).error_code, 'permission_not_answered')
+  speak(f, 'answer', '同意')
+  assert.equal((await permission.answer('later', '同意')).status, 'submitted')
+})
+
+test('a turn begun while the question waits to be sent cannot answer it', async t => {
+  const { f, asked, permission } = await answerableTask(t)
+  // The question is queued behind earlier output; the user talks on meanwhile.
+  const inject = f.injectDelivery.bind(f)
+  let send
+  f.injectDelivery = (...args) => new Promise(resolve => { send = () => resolve(inject(...args)) })
+  permission.raise()
+  await until(() => send)
+  speak(f, 'meanwhile', '顺便说说今天几号')
+  send()
+  await asked('permission')
+  assert.equal((await permission.answer('early')).error_code, 'permission_not_answered')
+  speak(f, 'answer', '同意')
+  assert.equal((await permission.answer('later', '同意')).status, 'submitted')
+})
+
+test('a question that did not go out leaves no turn able to answer it', async t => {
+  const { f, permission } = await answerableTask(t)
+  let attempts = 0
+  f.injectDelivery = async () => { attempts += 1; return { completed: false } }
+  permission.raise()
+  await until(() => attempts)
+  speak(f, 'unasked', '同意')
+  assert.equal((await permission.answer('early', '同意')).error_code, 'permission_not_answered')
+})
+
+test('a spoken answer to a permission raised mid-utterance still gets the fallback response request on other frontends', async t => {
+  const { h, f, task, requested, permission } = await answerableTask(t, { fullDuplex: false })
+  f.emit({ type: 'input_audio_buffer.speech_started', item_id: 'answer' })
+  permission.raise()
+  await until(() => h.manager.get(task.id).authorization?.status === 'pending')
+  f.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'answer' })
+  f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'answer', transcript: '同意' })
+  await until(() => requested.length === 1)
+})
+
+test('on a full-duplex frontend only an answer begun after a permission request gets the fallback response request', async t => {
+  const { f, requested, asked, permission } = await answerableTask(t)
+  // The backend asks while the user is still speaking about something else.
+  f.emit({ type: 'input_audio_buffer.speech_started', item_id: 'talk-on' })
+  permission.raise()
+  f.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'talk-on' })
+  f.emit({ type: 'response.created', response: { id: 'say-0' }, __voicePlayback: true })
+  f.emit({ type: 'response.done', response: { id: 'say-0', status: 'completed' }, __voicePlayback: true })
+  await asked('permission')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'talk-on', transcript: '顺便说说今天几号' })
+  t.mock.timers.tick(5_000)
+  assert.equal(requested.length, 0)
+  t.mock.timers.reset()
+  // The user answers; the voice layer acknowledges on its own stream and never delegates.
+  speak(f, 'answer')
+  f.emit({ type: 'response.created', response: { id: 'say-1' }, __voicePlayback: true })
+  f.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'answer', transcript: '同意' })
+  await until(() => requested.length === 1)
+  const { shouldCreate } = requested[0][1]
+  assert.equal(shouldCreate(), true, 'claims the turn')
+  assert.equal(shouldCreate(), true, 'still wanted when the frontend re-checks before sending')
 })
 
 test('a transport reconnect restores an unresolved permission without restarting backend work', async t => {

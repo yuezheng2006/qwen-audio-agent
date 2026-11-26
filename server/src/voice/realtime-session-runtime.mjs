@@ -133,6 +133,11 @@ export function createRealtimeSessionRuntime({
     send(event)
   }
   let inputEnabled = false
+  let externalInput = false
+  let externalAudioInput = false
+  let inputCollecting = false
+  const realtimeEventListeners = new Set()
+  const pendingProviderInputs = new Map()
   let outputEnabled = false
   // Set only by host arbitration. Unlike inputEnabled (which the client
   // declares about itself) this means the client has been ordered to stop
@@ -193,6 +198,7 @@ export function createRealtimeSessionRuntime({
     getFrontend: () => realtimeSession?.frontend,
     isDeliveryBlocked: delivery => (
       closed
+      || inputCollecting
       || !realtimeSession?.ready
       || (delivery.mode !== 'context' && (sleeping || waking || !outputEnabled))
     ),
@@ -289,6 +295,9 @@ export function createRealtimeSessionRuntime({
       onProgressError: error => connectionLogger.warn('progress.injection_failed', {
         error: error.message,
       }),
+      onPresentRequest: requestId => {
+        if (realtimeSession.frontend?.capabilities?.concurrentVoicePlayback) turns.noteRequest(requestId)
+      },
     }),
     onTaskEvent,
     onResult: task => recordTaskResult({ conversationSync, ownerId, sessionId, task }),
@@ -338,6 +347,8 @@ export function createRealtimeSessionRuntime({
         inputSampleRate: createdFrontend.provider.inputSampleRate,
         provider: createdFrontend.provider.key,
         providerLabel: createdFrontend.provider.label,
+        ...(createdFrontend.capabilities?.interruptionPlaysOut ? { interruptionPlaysOut: true } : {}),
+        ...(createdFrontend.capabilities?.pacedOutputAudio ? { pacedOutputAudio: true } : {}),
       })
       sleepController.recordActivity()
       progressAnnouncements.flush()
@@ -353,6 +364,8 @@ export function createRealtimeSessionRuntime({
       }
     },
     onDisconnected: () => {
+      pendingProviderInputs.clear()
+      for (const listener of realtimeEventListeners) listener({ type: 'session.disconnected' })
       taskCoordinator.resetPresentation()
       clearVisualInput()
       clearResponseCandidate()
@@ -471,6 +484,11 @@ export function createRealtimeSessionRuntime({
         })
       })
     : () => {}
+  // Full duplex: only a turn that began after the Gateway asked answers a request.
+  const answersRequest = (turnId, requestId) => (
+    !realtimeSession.frontend?.capabilities?.concurrentVoicePlayback
+    || turns.beganAfterRequest(turnId, requestId)
+  )
   const toolCalls = new ToolCallHandler({
     taskManager,
     taskOperations,
@@ -480,6 +498,9 @@ export function createRealtimeSessionRuntime({
     getFrontend: () => realtimeSession.frontend,
     getTurnId: () => turns.committedTurnId,
     getTurnGeneration: () => turns.committedTurnGeneration,
+    isUserTurnSinceBoundary: context => turns.isUserTurnSinceBoundary(context),
+    userTurnBeganAfter: (laterId, turnId) => turns.beganAfterTurn(laterId, turnId),
+    answersRequest,
     memoryService,
     notesStore,
     getClientContext: () => clientContext,
@@ -563,17 +584,24 @@ export function createRealtimeSessionRuntime({
     turnCitations,
     sessionDigests,
   })
-  const clearResponseCandidate = () => {
+  const clearResponseWatchdog = () => {
     clearTimeout(responseStartWatchdog)
-    clearTimeout(permissionResponseTimer)
     responseStartWatchdog = null
+  }
+  const clearResponseCandidate = () => {
+    clearResponseWatchdog()
+    clearTimeout(permissionResponseTimer)
     permissionResponseTimer = null
     responseTurnCandidate = null
   }
 
   const ensurePermissionResponseFor = context => {
     clearTimeout(permissionResponseTimer)
-    const hasPendingPermission = () => taskCoordinator.hasPendingPermission()
+    const hasPendingPermission = () => (realtimeSession.frontend?.capabilities?.concurrentVoicePlayback
+      ? taskCoordinator.activeTasks().some(({ authorization }) => (
+        authorization?.status === 'pending' && turns.beganAfterRequest(context.turnId, authorization.id)
+      ))
+      : taskCoordinator.hasPendingPermission())
     if (!hasPendingPermission()) return
     permissionResponseTimer = setTimeout(() => {
       permissionResponseTimer = null
@@ -601,6 +629,11 @@ export function createRealtimeSessionRuntime({
       clearResponseCandidate()
       // The turn is given up: Gateway requests no longer wait for its reply.
       announcementWindow.responseDone({ turnId: context.turnId, failed: true })
+      // A full-duplex model may leave a turn unanswered: not a stall.
+      if (realtimeSession.frontend?.capabilities?.concurrentVoicePlayback) {
+        if (!turns.userSpeaking) emit({ type: 'voice.state', state: 'idle', turnId: context.turnId, origin: 'model' })
+        return
+      }
       emit({
         type: 'error',
         message: '实时模型没有开始回复，语音连接已自动恢复，请再说一次。',
@@ -659,9 +692,10 @@ export function createRealtimeSessionRuntime({
     getFrontend: () => realtimeSession.frontend,
     getOutputEnabled: () => outputEnabled,
     getNonVoiceClient: () => nonVoiceClient,
-    getPlaybackReceipts: () => playbackReceipts,
+    getPlaybackReceipts: () => playbackReceipts && outputEnabled,
     getResponseTurnCandidate: () => responseTurnCandidate,
     clearResponseCandidate,
+    clearResponseWatchdog,
     announcementQuietMs: config.announcementQuietMs,
     responseContextCleanupMs: RESPONSE_CONTEXT_CLEANUP_MS,
     turnCitations,
@@ -690,6 +724,35 @@ export function createRealtimeSessionRuntime({
 
   const handleEvent = event => {
     if (closed) return
+    if (event.type === 'input_audio_buffer.speech_started') {
+      pendingProviderInputs.set(event.item_id, { events: [event], suppressed: externalInput, ended: false })
+    } else if (inputs.handles(event)) {
+      const pending = pendingProviderInputs.get(event.item_id)
+      if (pending) {
+        pending.events = pending.events.filter(previous => previous.type !== event.type)
+        pending.events.push(event)
+        if (event.type === 'input_audio_buffer.speech_stopped') {
+          pending.ended = true
+          if (event.reason === 'turn_invalid') pendingProviderInputs.delete(event.item_id)
+        }
+      }
+    }
+    let cancelAutomaticResponse = false
+    if (event.type === 'response.created' && !event.__voiceContext?.turnId) {
+      for (const [id, pending] of pendingProviderInputs) {
+        if (!pending.ended) continue
+        cancelAutomaticResponse ||= pending.suppressed
+        pendingProviderInputs.delete(id)
+      }
+      cancelAutomaticResponse ||= externalInput
+      if (cancelAutomaticResponse) event.__voiceContext = { ...event.__voiceContext, suppressed: true }
+    }
+    for (const listener of realtimeEventListeners) listener(event)
+    if (externalInput && inputs.handles(event)) return
+    if ((inputCollecting && isResponseActivityEvent(event))
+      || (externalInput && event.type === 'response.created' && !event.__voiceContext?.turnId)) {
+      event.__voiceContext = { ...event.__voiceContext, suppressed: true }
+    }
     // A late final may finish an existing presentation, never create a new turn
     // after its original response context has already expired or been removed.
     if (event.__voiceLateFinal && !presentationRuntime.has(realtimeResponseId(event))) return
@@ -718,6 +781,7 @@ export function createRealtimeSessionRuntime({
     }
     if (isSleepActivityEvent(event)) sleepController?.recordActivity()
     if (isResponseActivityEvent(event)) presentationRuntime.begin(event)
+    if (cancelAutomaticResponse) realtimeSession.cancelResponse()
     if (inputs.handleProviderEvent(event)) return
     const responseFailed = event.type === 'response.done' && event.response?.status === 'failed'
     // Terminal handling may remove or suppress the context; retain its original
@@ -765,7 +829,10 @@ export function createRealtimeSessionRuntime({
         startedAt,
         resultReady: false,
       })
-      toolCalls.handle(event, { ...callContext, responseId: id })
+      toolCalls.handle(event, {
+        ...callContext, responseId: id,
+        ...(inputCollecting || callContext.suppressed ? { turnGeneration: -1 } : {}),
+      })
         .catch(error => {
           connectionLogger.warn('realtime.tool_call.failed', {
             ...callFields,
@@ -1225,6 +1292,7 @@ export function createRealtimeSessionRuntime({
         // Defence in depth: a client that has not yet acted on the suspension
         // must not be able to feed audio through it.
         || inputSuspended
+        || (externalInput && !externalAudioInput)
         || !voiceAccess.isActive()
       ) {
         return
@@ -1261,6 +1329,7 @@ export function createRealtimeSessionRuntime({
       event.type === GatewayClientEvent.TEXT_MESSAGE
       || event.type === GatewayClientEvent.INPUT_MESSAGE
     ) {
+      if (externalInput) return
       if (sleeping || waking) {
         emit({
           type: 'error',
@@ -1276,7 +1345,10 @@ export function createRealtimeSessionRuntime({
       announcementWindow.interrupt()
       announcements.dismissActive()
       realtimeSession.cancelResponse()
-      emit({ type: GatewayServerEvent.PLAYBACK_CLEAR, reason: 'user_interruption' })
+      // A frontend whose model finishes the speech it already generated plays it out, then stops.
+      if (!realtimeSession.frontend?.capabilities?.interruptionPlaysOut) {
+        emit({ type: GatewayServerEvent.PLAYBACK_CLEAR, reason: 'user_interruption' })
+      }
     } else if (event.type === GatewayClientEvent.PLAYBACK_STARTED) {
       const id = String(event.responseId || '')
       const playbackContext = presentationRuntime.get(id)
@@ -1374,6 +1446,48 @@ export function createRealtimeSessionRuntime({
       inputActive: inputEnabled && !inputSuspended && !sleeping && !closed && voiceAccess.isActive(),
     }),
     updateOutputVoice: updateSessionOutputVoice,
+    // Trusted extensions observe native input or collect external turns.
+    // Business batching stays outside the framework; submission reuses the
+    // ordinary user-turn lifecycle without replacing provider turn detection.
+    setExternalInput(enabled, { audioInput = false } = {}) {
+      const next = enabled === true
+      if (closed) return
+      externalAudioInput = next && audioInput === true
+      if (next === externalInput) return
+      externalInput = next
+      if (!externalAudioInput) realtimeSession.clearPendingAudio()
+      if (externalInput) {
+        for (const pending of pendingProviderInputs.values()) pending.suppressed = true
+        handleClientEvent({ type: GatewayClientEvent.INTERRUPT })
+      }
+      connectionLogger.info('realtime.input_mode.changed', {
+        externalInput, audioInput: externalAudioInput, rebuild: false, provider: realtimeSession.providerKey,
+      })
+    },
+    onRealtimeEvent(listener) {
+      realtimeEventListeners.add(listener)
+      for (const pending of pendingProviderInputs.values()) {
+        for (const event of pending.events) listener(event)
+      }
+      return () => realtimeEventListeners.delete(listener)
+    },
+    setInputCollecting(active) {
+      if (closed || inputCollecting === (active === true)) return
+      inputCollecting = active === true
+      if (inputCollecting) {
+        if (sleeping) wakeFromSleep()
+        handleClientEvent({ type: GatewayClientEvent.INTERRUPT })
+        announcementWindow.beginTurn(gatewayTurnId())
+      } else {
+        announcementWindow.reset()
+      }
+    },
+    submitExternalInput(parts) {
+      if (closed || sleeping || waking) throw new Error('Frontend session is unavailable')
+      if (inputCollecting) throw new Error('External input is not ready')
+      sleepController.recordActivity()
+      inputs.submit({ parts })
+    },
     setAssistantProfile(profile) {
       if (closed) return
       sessionAssistantProfile = String(profile || '').trim()
@@ -1393,6 +1507,8 @@ export function createRealtimeSessionRuntime({
     close() {
       if (closed) return
       closed = true
+      realtimeEventListeners.clear()
+      pendingProviderInputs.clear()
       toolScope.abort(new Error('Client disconnected'))
       releaseVoiceClient()
       taskCoordinator.close()
