@@ -12,6 +12,8 @@ export function studioTtsConfig(config = {}) {
   return {
     provider: 'dashscope',
     apiKey: dashscope.apiKey || config.dashscopeApiKey || '',
+    dashscopeWorkspaceId: config.dashscopeWorkspaceId || '',
+    dashscopeRegion: config.dashscopeRegion || 'cn-beijing',
     model: dashscope.model || 'qwen-audio-3.0-tts-flash',
     voice: dashscope.voice || '',
     sampleRate: dashscope.sampleRate || 24000,
@@ -156,5 +158,7 @@ export function studioEngineFor(profile, tts = {}) {
     model: profile.target_model || profile.targetModel || tts.model,
     sampleRate: tts.sampleRate || 24000,
     dashscopeWsUrl: tts.dashscopeWsUrl,
+    dashscopeWorkspaceId: tts.dashscopeWorkspaceId || '',
+    dashscopeRegion: tts.dashscopeRegion || 'cn-beijing',
   }
 }

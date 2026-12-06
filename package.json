@@ -324,6 +324,7 @@
     "test:desktop-smoke": "node scripts/electron-smoke.mjs",
     "test:desktop-package": "npm run build && node scripts/test/desktop-package-smoke.mjs",
     "test:web-browser": "node scripts/test/browser-webui-smoke.mjs",
+    "test:seed-audio-benchmark": "node scripts/test/seed-audio-benchmark.mjs",
     "test:web-upstream": "node scripts/test/browser-webui-smoke.mjs --upstream",
     "test:mobile-layout": "node scripts/test/mobile-layout-smoke.mjs",
     "desktop:build": "node scripts/check-desktop-release-env.mjs && npm run build && electron-builder --config desktop/electron-builder.yml --mac dmg zip",

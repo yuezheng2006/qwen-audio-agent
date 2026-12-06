@@ -1,0 +1,23 @@
+#root .seed-audio-panel { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; min-width: 0; padding: var(--space-4); overflow: auto; color: var(--color-text-primary); }
+#root .seed-audio-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+#root .seed-audio-heading h2 { margin: 0; font-size: 1.55rem; }
+#root .seed-audio-heading p { max-width: 680px; margin: var(--space-2) 0 0; color: var(--color-text-secondary); }
+#root .seed-audio-kicker { color: var(--color-accent); font-size: .72rem; letter-spacing: .12em; font-weight: 700; }
+#root .seed-audio-cost-note { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-surface)); }
+#root .seed-audio-cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; gap: var(--space-3); }
+#root .seed-audio-case { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-surface); }
+#root .seed-audio-case > header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2); }
+#root .seed-audio-case h3 { margin: var(--space-1) 0 0; font-size: 1.05rem; }
+#root .seed-audio-dimension { color: var(--color-text-secondary); font-size: .78rem; }
+#root .seed-audio-expected, #root .seed-audio-case details p { margin: 0; line-height: 1.55; color: var(--color-text-secondary); }
+#root .seed-audio-baseline { margin: 0; padding: var(--space-2); border-radius: var(--radius-sm); color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-status-success, #2b8a5a) 10%, var(--color-bg-surface)); font-size: .78rem; }
+#root .seed-audio-case details summary { cursor: pointer; color: var(--color-text-secondary); }
+#root .seed-audio-case details p { margin-top: var(--space-2); white-space: pre-wrap; }
+#root .seed-audio-result { display: flex; flex-direction: column; gap: var(--space-2); }
+#root .seed-audio-result > div:first-child { display: flex; flex-wrap: wrap; gap: var(--space-2); color: var(--color-text-secondary); font-size: .82rem; }
+#root .seed-audio-pass { color: var(--color-status-success, #2b8a5a); font-weight: 700; }
+#root .seed-audio-result section { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2); }
+#root .seed-audio-result section p { grid-column: 1 / -1; margin: 0; }
+#root .seed-audio-result audio { width: 100%; min-width: 0; }
+#root .seed-audio-subjective { margin: 0; color: var(--color-text-secondary); font-size: .78rem; line-height: 1.45; }
+@media (max-width: 760px) { #root .seed-audio-heading { align-items: stretch; flex-direction: column; } #root .seed-audio-heading > button { align-self: flex-start; } }

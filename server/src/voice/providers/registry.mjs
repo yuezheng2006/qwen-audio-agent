@@ -8,6 +8,7 @@ import { gptLiveProvider } from './gpt-live.mjs'
 import { gptLive1Provider } from './gpt-live-1.mjs'
 import { googleLiveProvider } from './google-live.mjs'
 import { doubaoSeeduplexProvider } from './doubao-seeduplex.mjs'
+import { qwenAudioLiveProvider } from './qwen-audio-live.mjs'
 import { s2sProvider } from './s2s.mjs'
 import { miniCpmOProvider } from './minicpm-o.mjs'
 import { stepfunProvider } from './stepfun.mjs'
@@ -23,6 +24,7 @@ export {
 export const defaultRealtimeProviderRegistry = createRealtimeProviderRegistry({
   providers: [
     dashscopeProvider,
+    qwenAudioLiveProvider,
     cascadeProvider,
     stepfunProvider,
     gptLiveProvider,
@@ -92,6 +94,9 @@ export function describeActiveRealtime(requested, {
  */
 export const REALTIME_PROVIDERS = Object.freeze({
   dashscope: dashscopeProvider,
+  'qwen-audio-live': qwenAudioLiveProvider,
+  'qwen-live': qwenAudioLiveProvider,
+  'qwen-audio-3.1-live': qwenAudioLiveProvider,
   cascade: cascadeProvider,
   stepfun: stepfunProvider,
   'gpt-live': gptLiveProvider,

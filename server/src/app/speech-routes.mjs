@@ -123,6 +123,8 @@ export function registerSpeechRoutes(app, {
       sampleRate: engine.sampleRate || 24000,
       provider: engine.provider,
       dashscopeWsUrl: engine.dashscopeWsUrl,
+      dashscopeWorkspaceId: engine.dashscopeWorkspaceId,
+      dashscopeRegion: engine.dashscopeRegion,
       listenhubBaseUrl: engine.listenhubBaseUrl,
       fishBaseUrl: engine.fishBaseUrl,
       minimaxBaseUrl: engine.minimaxBaseUrl,

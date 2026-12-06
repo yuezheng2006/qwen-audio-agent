@@ -182,6 +182,9 @@ async function startGateway(modeArg) {
   for (const key of [
     'WEREAD_API_KEY',
     'DASHSCOPE_API_KEY',
+    'DASHSCOPE_WORKSPACE_ID',
+    'SFM_WORKSPACE_ID',
+    'DASHSCOPE_REGION',
     'QWEN_AUDIO_REALTIME_API_KEY',
     'MINERU_API_URL',
     'CONTENT_DIR',

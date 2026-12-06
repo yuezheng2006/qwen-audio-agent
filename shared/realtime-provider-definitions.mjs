@@ -5,6 +5,7 @@ import { legacyOmniVoiceFromEnvironment, legacyRealtimeEnvironment } from './rea
 
 export const DEFAULT_REALTIME_PROVIDER = 'dashscope'
 export const DEFAULT_DASHSCOPE_REALTIME_URL = 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime'
+export const DEFAULT_QWEN_AUDIO_LIVE_REALTIME_URL = ''
 export const DEFAULT_STEPFUN_REALTIME_URL = 'wss://api.stepfun.com/v1/realtime'
 export const DEFAULT_SPEECH_TO_SPEECH_REALTIME_URL = 'ws://127.0.0.1:8765/v1/realtime'
 export const DEFAULT_MINICPM_O_REALTIME_URL = 'ws://127.0.0.1:8006/v1/realtime?mode=audio'
@@ -20,7 +21,7 @@ export const REALTIME_SETTING_SLOTS = Object.freeze([
   { slot: 'voice', key: 'realtimeVoice', label: '音色', type: 'text', environment: ['QWEN_AUDIO_REALTIME_VOICE'] },
 ].map(field => Object.freeze({ ...field, environment: Object.freeze(field.environment) })))
 
-function defineProvider({ endpoint, helpUrl, ...definition }) {
+function defineProvider({ endpoint, endpointPlaceholder, credentialPlaceholder, helpUrl, ...definition }) {
   const catalog = realtimeModelCatalog(definition.key)
   const required = REALTIME_SETTING_SLOTS.find(field => field.slot === (catalog ? 'credential' : 'endpoint'))
   return Object.freeze({
@@ -32,7 +33,8 @@ function defineProvider({ endpoint, helpUrl, ...definition }) {
       .map(field => Object.freeze({
         ...field,
         default: field.slot === 'model' ? catalog.defaultModel : field.slot === 'endpoint' ? endpoint : '',
-        ...(field.slot === 'credential' ? { helpUrl, placeholder: catalog ? 'API Key' : '可选，用于 Bearer 认证' } : {}),
+        ...(field.slot === 'endpoint' && endpointPlaceholder ? { placeholder: endpointPlaceholder } : {}),
+        ...(field.slot === 'credential' ? { helpUrl, placeholder: credentialPlaceholder || (catalog ? 'API Key' : '可选，用于 Bearer 认证') } : {}),
       }))),
   })
 }
@@ -42,6 +44,14 @@ export const REALTIME_PROVIDERS = Object.freeze([
     key: 'dashscope', label: 'DashScope', aliases: ['qwen'],
     description: 'Qwen Realtime · DashScope 兼容协议',
     endpoint: DEFAULT_DASHSCOPE_REALTIME_URL,
+    helpUrl: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
+  }),
+  defineProvider({
+    key: 'qwen-audio-live', label: 'Qwen Audio Live', aliases: ['qwen-live', 'qwen-audio-3.1-live'],
+    description: 'Qwen Audio Live · 北京 ¥0.003330/秒，最低 3 秒，静音计费',
+    endpoint: DEFAULT_QWEN_AUDIO_LIVE_REALTIME_URL,
+    endpointPlaceholder: 'wss://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api-ws/v1/live',
+    credentialPlaceholder: '留空复用现有 DASHSCOPE_API_KEY',
     helpUrl: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
   }),
   defineProvider({

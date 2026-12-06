@@ -28,6 +28,7 @@ test('browser credentials store keys locally and never echo empty placeholders',
   assert.equal(readBrowserCredentials().DASHSCOPE_API_KEY, 'sk-test')
   assert.deepEqual(browserServiceFlags(), {
     DASHSCOPE_API_KEY: true,
+    ARK_API_KEY: false,
     FISH_API_KEY: false,
     MINIMAX_API_KEY: false,
     LISTENHUB_API_KEY: false,
@@ -50,6 +51,7 @@ test('credential catalog is the only settings secret list and flags never echo s
   assert.deepEqual(SERVICE_CREDENTIALS.map(item => item.key), [...SERVICE_CREDENTIAL_KEYS])
   assert.equal(new Set(SERVICE_CREDENTIAL_KEYS).size, SERVICE_CREDENTIAL_KEYS.length)
   assert.equal(SERVICE_CREDENTIAL_KEYS.includes('LIVEAVATAR_API_KEY'), true)
+  assert.equal(SERVICE_CREDENTIAL_KEYS.includes('ARK_API_KEY'), true)
   assert.equal(SERVICE_CREDENTIAL_KEYS.includes('OPENAI_API_KEY'), true)
   assert.equal(SERVICE_CREDENTIAL_KEYS.includes('STEPFUN_API_KEY'), true)
   assert.equal(SERVICE_CREDENTIAL_KEYS.includes('GOOGLE_API_KEY'), true)

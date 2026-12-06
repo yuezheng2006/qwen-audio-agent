@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { inspectTranscriptionReadiness } from '../media/transcription-readiness.mjs'
 import { createMediaJobStore } from '../media/media-job-store.mjs'
 import { inspectAutoSubs } from '../media/autosubs-transcription.mjs'
+import { createSeedAudioProvider } from '../media/seed-audio-provider.mjs'
 
 const ALLOWED_EXTENSIONS = new Set([
   '.mp4', '.mov', '.mkv', '.webm', '.avi', '.mp3', '.wav', '.m4a', '.ogg',
@@ -31,6 +32,7 @@ export function registerMediaRoutes(app, {
   outputDirectory,
   jobDirectory,
   inspectTranscriptionProvider = inspectAutoSubs,
+  seedAudioProvider = createSeedAudioProvider(),
   maxUploadBytes = 256 * 1024 * 1024,
   ytDlpPath = process.env.YTDLP_BIN || 'yt-dlp',
   ytDlpBrowser = process.env.YTDLP_COOKIES_BROWSER || 'chrome',
@@ -42,6 +44,8 @@ export function registerMediaRoutes(app, {
   const store = createMediaJobStore({ directory: resolve(jobDirectory || join(root, '.jobs')) })
   const { jobs, outputs, owners } = store
   const controllers = new Map()
+  const seedAudioOutputs = new Map()
+  const seedAudioOwners = new Map()
   let closing = false
   const storageAvailable = async res => {
     try { await store.flush(); return true }
@@ -88,6 +92,62 @@ export function registerMediaRoutes(app, {
       bytes: req.body.length,
       source_ref: filePath,
     })
+  })
+
+  app.post('/api/media/seed-audio', async (req, res) => {
+    if (closing) return res.status(503).json({ error: '媒体服务正在停止，请稍后重试。', error_code: 'media_service_closing' })
+    const prompt = clean(req.body?.prompt)
+    if (!prompt || prompt.length > 20_000) return res.status(400).json({ error: '请填写不超过 20000 字的 Seed Audio 提示词。', error_code: 'seed_audio_prompt_invalid' })
+    const outputFormat = clean(req.body?.output_format) || 'wav'
+    if (!['wav', 'mp3', 'pcm', 'ogg_opus'].includes(outputFormat)) return res.status(400).json({ error: '不支持的音频格式。', error_code: 'seed_audio_format_invalid' })
+    const startedAt = Date.now()
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(new Error('Seed Audio 请求超时')), 10 * 60 * 1000)
+    try {
+      const result = await seedAudioProvider.generate({
+        prompt,
+        outputFormat,
+        audioConfig: req.body?.audio_config && typeof req.body.audio_config === 'object' ? req.body.audio_config : { sample_rate: 44100 },
+        include: Array.isArray(req.body?.include) ? req.body.include.filter(item => ['subtitles.srt', 'subtitles.jsonl'].includes(item)) : [],
+        watermark: req.body?.watermark !== false,
+        signal: controller.signal,
+      })
+      if (!result.outputs?.length) throw Object.assign(new Error('Seed Audio 没有返回音频文件'), { code: 'seed_audio_output_missing' })
+      const id = `seed_${randomUUID().replaceAll('-', '')}`
+      const targetDir = join(outputRoot, 'seed-audio', id)
+      await mkdir(targetDir, { recursive: true })
+      const files = []
+      for (const [index, output] of result.outputs.entries()) {
+        const extension = outputFormat === 'ogg_opus' ? 'ogg' : outputFormat
+        const filePath = join(targetDir, `track-${index + 1}.${extension}`)
+        await writeFile(filePath, output.bytes)
+        files.push({ type: output.type, description: output.description, name: `track-${index + 1}.${extension}`, bytes: output.bytes.length, url: `/api/media/seed-audio/${id}/output/${index}` })
+        seedAudioOutputs.set(`${id}:${index}`, filePath)
+      }
+      seedAudioOwners.set(id, owner(req))
+      return res.status(201).json({
+        status: 'completed', id, model: result.model, provider: 'seed-audio', request_id: result.id,
+        output_format: result.outputFormat, audio_config: result.audioConfig, usage: result.usage,
+        elapsed_ms: Date.now() - startedAt, files, subtitles: result.subtitles,
+      })
+    } catch (error) {
+      const status = error instanceof TypeError ? 400 : (error.status === 401 || error.status === 403 ? 502 : error.status || (error.code === 'ark_api_key_missing' ? 503 : 502))
+      return res.status(status).json({ error: error.message || 'Seed Audio 生成失败，请检查配置后重试。', error_code: error.code || 'seed_audio_generation_failed' })
+    } finally {
+      clearTimeout(timeout)
+    }
+  })
+
+  app.get('/api/media/seed-audio/:id/output/:index', async (req, res) => {
+    const id = clean(req.params.id)
+    const index = Number(req.params.index)
+    const outputRef = Number.isInteger(index) && index >= 0 ? seedAudioOutputs.get(`${id}:${index}`) : null
+    if (!outputRef || seedAudioOwners.get(id) !== owner(req)) return res.status(404).json({ error: 'Seed Audio 输出不存在。', error_code: 'seed_audio_output_not_found' })
+    try {
+      const details = await stat(outputRef)
+      if (!details.isFile()) throw new Error('not a file')
+      return res.sendFile(outputRef)
+    } catch { return res.status(404).json({ error: 'Seed Audio 文件不可用。', error_code: 'seed_audio_output_unavailable' }) }
   })
 
   app.post('/api/media/assets/from-url', async (req, res) => {

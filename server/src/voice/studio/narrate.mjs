@@ -136,6 +136,8 @@ async function synthesizeUnitPcm({
   sampleRate,
   provider = 'dashscope',
   dashscopeWsUrl,
+  dashscopeWorkspaceId,
+  dashscopeRegion,
   listenhubBaseUrl,
   fishBaseUrl,
   minimaxBaseUrl,
@@ -152,6 +154,8 @@ async function synthesizeUnitPcm({
   const engine = String(provider || 'dashscope').trim() || 'dashscope'
   const synthesizer = createSynthesizer({
     dashscopeWsUrl,
+    dashscopeWorkspaceId,
+    dashscopeRegion,
     localModelRuntime,
     tts: {
       provider: engine,
@@ -227,6 +231,8 @@ export async function synthesizeNarration({
   joinPauseMs = DEFAULT_JOIN_PAUSE_MS,
   maxChunkBytes = DEFAULT_MAX_CHUNK_BYTES,
   dashscopeWsUrl = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference',
+  dashscopeWorkspaceId = '',
+  dashscopeRegion = 'cn-beijing',
   listenhubBaseUrl,
   fishBaseUrl,
   minimaxBaseUrl,
@@ -280,6 +286,8 @@ export async function synthesizeNarration({
       sampleRate: rate,
       provider: engine,
       dashscopeWsUrl,
+      dashscopeWorkspaceId,
+      dashscopeRegion,
       listenhubBaseUrl,
       fishBaseUrl,
       minimaxBaseUrl,

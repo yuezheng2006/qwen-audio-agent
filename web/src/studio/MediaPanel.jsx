@@ -1,11 +1,13 @@
 import { ToggleGroupItem, ToggleGroupRoot } from '../ui/index.js'
 import TranscriptionPanel from '../TranscriptionPanel.jsx'
 import MediaWorkspacePanel from '../MediaWorkspacePanel.jsx'
+import SeedAudioPanel from '../SeedAudioPanel.jsx'
 import './media-panel.css'
 
 const FORMS = [
   ['transcribe', '字幕'],
   ['dub', '配音'],
+  ['seed-audio', 'Seed Audio 评测'],
 ]
 
 export default function MediaPanel({
@@ -48,6 +50,9 @@ export default function MediaPanel({
           ) : (
             <MediaWorkspacePanel open={open && form === 'dub'} />
           )}
+        </div>
+        <div hidden={form !== 'seed-audio'}>
+          <SeedAudioPanel open={open && form === 'seed-audio'} />
         </div>
       </div>
     </div>

@@ -6,6 +6,9 @@ const LEGACY_FIELDS = {
   dashscope: {
     API_KEY: ['DASHSCOPE_API_KEY'], URL: ['QWEN_AUDIO_REALTIME_BASE_URL', 'QWEN_AUDIO_REALTIME_ENDPOINT'],
   },
+  'qwen-audio-live': {
+    API_KEY: ['DASHSCOPE_API_KEY'],
+  },
   stepfun: {
     API_KEY: ['STEPFUN_API_KEY'], URL: ['STEPFUN_REALTIME_URL'],
     MODEL: ['STEPFUN_REALTIME_MODEL'], VOICE: ['STEPFUN_REALTIME_VOICE'],
@@ -35,8 +38,16 @@ export function legacyRealtimeEnvironment(env, provider, { deferModelVoice = fal
   const result = {}
   for (const suffix of ['MODEL', 'API_KEY', 'URL', 'VOICE']) {
     const key = 'QWEN_AUDIO_REALTIME_' + suffix
-    const source = [key, ...(LEGACY_FIELDS[provider]?.[suffix] || [])].find(name => env[name] !== undefined)
+    const source = [key, ...(LEGACY_FIELDS[provider]?.[suffix] || [])].find(name => (
+      env[name] !== undefined
+      && (provider !== 'qwen-audio-live' || suffix !== 'API_KEY' || name !== key || String(env[name] || '').trim())
+    ))
     if (source) result[key] = env[source]
+  }
+  if (provider === 'qwen-audio-live' && !String(result.QWEN_AUDIO_REALTIME_URL || '').trim()
+    && String(env.DASHSCOPE_WORKSPACE_ID || '').trim()) {
+    result.QWEN_AUDIO_REALTIME_URL = 'wss://' + String(env.DASHSCOPE_WORKSPACE_ID).trim()
+      + '.cn-beijing.maas.aliyuncs.com/api-ws/v1/live'
   }
   if (provider === 'dashscope') {
     if (result.QWEN_AUDIO_REALTIME_URL === undefined && String(env.DASHSCOPE_WORKSPACE_ID || '').trim()) {

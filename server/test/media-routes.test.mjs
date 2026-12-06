@@ -41,6 +41,49 @@ test('media routes upload a local asset and reject jobs without an orchestrator'
   assert.equal(jobResponse.payload.error_code, 'media_orchestrator_unavailable')
 })
 
+test('Seed Audio route saves owner-scoped outputs and exposes only generated metadata', async t => {
+  const app = fakeApp()
+  const directory = await mkdtemp(join(tmpdir(), 'qwaudio-seed-route-'))
+  t.after(() => import('node:fs/promises').then(fs => fs.rm(directory, { recursive: true, force: true })))
+  let request
+  registerMediaRoutes(app, {
+    outputDirectory: directory,
+    seedAudioProvider: { generate: async input => {
+      request = input
+      return { id: 'request-1', model: 'doubao-seed-audio-1-5-261128', outputFormat: 'wav', audioConfig: { sample_rate: 44100 }, usage: { output_audio_duration: 4 }, outputs: [{ type: 'speaker', description: '主音轨', bytes: Buffer.from('RIFF-wav') }] }
+    } },
+  })
+  const result = response()
+  await app.routes.get('POST /api/media/seed-audio')({ identity: { ownerId: 'user-1' }, body: { prompt: '请说：你好', include: ['subtitles.srt', 'invalid'], output_format: 'wav' } }, result)
+  assert.equal(result.statusCode, 201)
+  assert.equal(result.payload.status, 'completed')
+  assert.equal(result.payload.files.length, 1)
+  assert.equal(request.prompt, '请说：你好')
+  assert.deepEqual(request.include, ['subtitles.srt'])
+  assert.equal(JSON.stringify(result.payload).includes('private-key'), false)
+
+  const output = response()
+  output.sendFile = path => { output.file = path; return output }
+  await app.routes.get('GET /api/media/seed-audio/:id/output/:index')({ params: { id: result.payload.id, index: '0' }, identity: { ownerId: 'user-1' } }, output)
+  assert.equal(output.statusCode, 200)
+  assert.equal(await readFile(output.file, 'utf8'), 'RIFF-wav')
+  const forbidden = response()
+  await app.routes.get('GET /api/media/seed-audio/:id/output/:index')({ params: { id: result.payload.id, index: '0' }, identity: { ownerId: 'other-user' } }, forbidden)
+  assert.equal(forbidden.statusCode, 404)
+})
+
+test('Seed Audio route validates prompts and reports missing model credentials', async () => {
+  const app = fakeApp()
+  registerMediaRoutes(app, { seedAudioProvider: { generate: async () => { throw Object.assign(new Error('missing'), { code: 'ark_api_key_missing' }) } } })
+  const invalid = response()
+  await app.routes.get('POST /api/media/seed-audio')({ body: { prompt: ' ' } }, invalid)
+  assert.equal(invalid.statusCode, 400)
+  const unavailableResponse = response()
+  await app.routes.get('POST /api/media/seed-audio')({ body: { prompt: '你好' } }, unavailableResponse)
+  assert.equal(unavailableResponse.statusCode, 503)
+  assert.equal(unavailableResponse.payload.error_code, 'ark_api_key_missing')
+})
+
 test('media routes create and expose asynchronous job snapshots', async () => {
   const app = fakeApp()
   let resolveJob

@@ -81,6 +81,28 @@ test('synthesizeNarration builds monotonic alignment with join pauses', async ()
   assert.equal(report.match_type, 'author')
 })
 
+test('synthesizeNarration forwards the DashScope workspace to the provider', async () => {
+  let providerConfig
+  await synthesizeNarration({
+    text: '北京业务空间测试。',
+    apiKey: 'k',
+    voice: 'longanhuan_v3.1',
+    model: 'qwen-audio-3.1-tts-flash',
+    dashscopeWorkspaceId: 'ws_demo',
+    dashscopeRegion: 'cn-beijing',
+    createSynthesizer: (config, { onAudio }) => {
+      providerConfig = config
+      return {
+        async start() {},
+        sendText() { onAudio(Buffer.alloc(4800, 1)) },
+        async finish() {},
+      }
+    },
+  })
+  assert.equal(providerConfig.dashscopeWorkspaceId, 'ws_demo')
+  assert.equal(providerConfig.dashscopeRegion, 'cn-beijing')
+})
+
 test('synthesizeNarration reports the actual local provider', async () => {
   const { report } = await synthesizeNarration({
     text: '本机测试。',

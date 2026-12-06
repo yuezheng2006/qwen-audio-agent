@@ -13,6 +13,15 @@ export const SERVICE_CREDENTIALS = Object.freeze([
     applyLabel: '去申请并开通',
   },
   {
+    key: 'ARK_API_KEY',
+    group: '语音与合成',
+    label: '火山方舟',
+    product: 'Seed Audio 1.5',
+    detail: '文生音频、参考音频生成、分轨与视频翻配',
+    applyUrl: 'https://console.volcengine.com/ark/region:cn-beijing/apiKey',
+    applyLabel: '去火山方舟管理',
+  },
+  {
     key: 'FISH_API_KEY',
     group: '语音与合成',
     label: 'Fish Audio',

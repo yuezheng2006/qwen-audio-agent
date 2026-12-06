@@ -36,6 +36,8 @@ const ENGLISH = {
   '留空使用服务默认音色': 'Leave blank to use the service default voice',
   'StepAudio 3 Realtime · 阶跃星辰': 'StepAudio 3 Realtime · StepFun',
   'Qwen Realtime · DashScope 兼容协议': 'Qwen Realtime · DashScope-compatible API',
+  'Qwen Audio Live · 北京 ¥0.003330/秒，最低 3 秒，静音计费': 'Qwen Audio Live · Beijing ¥0.003330/sec, 3-second minimum; silence is billed',
+  '留空复用现有 DASHSCOPE_API_KEY': 'Leave blank to reuse the existing DASHSCOPE_API_KEY',
   '访问令牌': 'Access token',
   '可选，用于 Bearer 认证': 'Optional, for Bearer authentication',
   'Speech-to-Speech · Hugging Face · 需单独启动本地服务': 'Speech-to-Speech · Hugging Face · Requires a separately started local service',
