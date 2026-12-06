@@ -11,6 +11,7 @@ export {
   DASHSCOPE_AUDIO_30_REALTIME_MODEL,
   DASHSCOPE_AUDIO_31_REALTIME_MODEL,
   DASHSCOPE_AUDIO_31_FLASH_REALTIME_MODEL,
+  DASHSCOPE_AUDIO_31_LIVE_MODEL,
   DASHSCOPE_AUDIO_FLASH_REALTIME_MODEL,
   DASHSCOPE_OMNI_38_FLASH_REALTIME_MODEL,
   DASHSCOPE_OMNI_FLASH_REALTIME_MODEL,
@@ -18,7 +19,7 @@ export {
   DASHSCOPE_REALTIME_MODEL_PROFILES,
   DEFAULT_DASHSCOPE_REALTIME_MODEL,
   DEFAULT_DASHSCOPE_REALTIME_VOICE,
-  DEFAULT_GPT_LIVE_REALTIME_MODEL,
+  DEFAULT_OPENAI_REALTIME_MODEL,
   DEFAULT_GPT_LIVE_1_REALTIME_MODEL,
   DEFAULT_GOOGLE_LIVE_REALTIME_MODEL,
   DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_MODEL,
@@ -40,7 +41,7 @@ import {
 export {
   DEFAULT_REALTIME_PROVIDER,
   DEFAULT_DASHSCOPE_REALTIME_URL,
-  DEFAULT_GPT_LIVE_REALTIME_URL,
+  DEFAULT_OPENAI_REALTIME_URL,
   DEFAULT_GPT_LIVE_1_REALTIME_URL,
   DEFAULT_GOOGLE_LIVE_REALTIME_URL,
   DEFAULT_DOUBAO_SEEDUPLEX_REALTIME_URL,
@@ -129,50 +130,7 @@ export function resolveRealtimeFrontendConfiguration(env = process.env, {
   modelCatalogs = BUILTIN_REALTIME_MODEL_CATALOGS,
 } = {}) {
   const provider = normalizeRealtimeProvider(env.QWEN_AUDIO_REALTIME_PROVIDER)
-  if (provider === 'cascade') {
-    const dashscope = resolveRealtimeFrontendConfiguration({
-      ...env,
-      QWEN_AUDIO_REALTIME_PROVIDER: 'dashscope',
-    })
-    const cascadeConfigured = Boolean(
-      dashscope.credential
-      || (
-        clean(env.CASCADE_STT_API_KEY)
-        && clean(env.CASCADE_LLM_API_KEY)
-        && clean(env.CASCADE_TTS_API_KEY || env.FISH_API_KEY)
-      ),
-    )
-    const identity = {
-      provider,
-      endpoint: 'ws://127.0.0.1:0/cascade',
-      model: dashscope.active.model,
-      voice: dashscope.active.voice,
-      credential: dashscope.credential,
-    }
-    const signature = createHash('sha256')
-      .update(JSON.stringify(identity))
-      .digest('hex')
-    return {
-      active: Object.freeze({
-        provider,
-        label: CASCADE_PROVIDER.label,
-        configured: cascadeConfigured,
-        endpoint: identity.endpoint,
-        model: identity.model,
-        voice: identity.voice,
-        credentialConfigured: Boolean(identity.credential),
-        requiredConfiguration: CASCADE_PROVIDER.requiredConfiguration,
-        signature,
-      }),
-      credential: dashscope.credential,
-      missingConfigurationMessage:
-        '缺少 DASHSCOPE_API_KEY（或 CASCADE_*_API_KEY / FISH_API_KEY）。请运行 qwenaudio config 查看配置文件位置。',
-    }
-  }
-  const settings = realtimeSettingsFromEnvironment({
-    ...env,
-    QWEN_AUDIO_REALTIME_PROVIDER: provider,
-  })
+  const settings = realtimeSettingsFromEnvironment(env)
   const connection = realtimeSettingsConnection(settings)
   const runtime = realtimeRuntimeEnvironment(settings)
   const endpoint = withoutTrailing(connection.endpoint, /[/?]+$/)
@@ -191,6 +149,7 @@ export function resolveRealtimeFrontendConfiguration(env = process.env, {
     .digest('hex')
   const active = Object.freeze({
     provider,
+    adapter: modelProfile ? modelProfile.adapter : provider,
     label: PROVIDERS[provider].label,
     configured,
     endpoint,

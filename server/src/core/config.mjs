@@ -425,49 +425,6 @@ export const config = {
   realtimeEndpoint: realtimeFrontend.active.endpoint,
   realtimeModel: realtimeFrontend.active.model,
   realtimeVoice: realtimeFrontend.active.voice,
-  cascade: resolveCascadeConfig(),
-  // User-managed huggingface/speech-to-speech OpenAI Realtime endpoint. The
-  // pipeline owns its STT, LLM, TTS and voice configuration; Gateway only
-  // connects to the endpoint and supplies the shared frontend instructions and
-  // tools for each realtime Session.
-  speechToSpeechRealtimeUrl: realtimeConnections['speech-to-speech'].endpoint,
-  // Do not advertise a local service merely because a default endpoint
-  // exists. It becomes selectable when the user explicitly configures it or
-  // chooses it as the active frontend.
-  speechToSpeechConfigured: Boolean(realtimeSettings.speechToSpeechRealtimeUrl) || realtimeFrontend.active.provider === 'speech-to-speech',
-  // The upstream WebSocket does not require authentication. This optional
-  // credential is useful only when users put it behind an authenticated proxy.
-  speechToSpeechAuthToken: realtimeConnections['speech-to-speech'].credential,
-  // User-managed MiniCPM-o 4.5 audio full-duplex Realtime endpoint.
-  miniCpmORealtimeUrl: realtimeConnections['minicpm-o'].endpoint,
-  miniCpmOAuthToken: realtimeConnections['minicpm-o'].credential,
-  miniCpmOConfigured: Boolean(realtimeSettings.miniCpmORealtimeUrl) || realtimeFrontend.active.provider === 'minicpm-o',
-  audioModel: realtimeConnections['dashscope'].model,
-  audioVoice: realtimeConnections['dashscope'].voice,
-  dashscopeApiKey: realtimeConnections['dashscope'].credential,
-  audioRealtimeBaseUrl: realtimeConnections['dashscope'].endpoint,
-  stepfunApiKey: realtimeConnections['stepfun'].credential,
-  stepfunRealtimeUrl: realtimeConnections['stepfun'].endpoint,
-  stepfunModel: realtimeConnections['stepfun'].model,
-  stepfunVoice: realtimeConnections['stepfun'].voice,
-  openaiApiKey: realtimeConnections['gpt-live'].credential,
-  gptLiveRealtimeUrl: realtimeConnections['gpt-live'].endpoint,
-  gptLiveModel: realtimeConnections['gpt-live'].model,
-  gptLiveVoice: realtimeConnections['gpt-live'].voice,
-  googleApiKey: realtimeConnections['google-live'].credential,
-  googleLiveRealtimeUrl: realtimeConnections['google-live'].endpoint,
-  googleLiveModel: realtimeConnections['google-live'].model,
-  googleLiveVoice: realtimeConnections['google-live'].voice,
-  voiceStudioEnabled: String(process.env.QWEN_AUDIO_VOICE_STUDIO || 'on').toLowerCase() !== 'off',
-  voiceProfileDir: resolve(runtimeEnvironment.configDirectory, 'voice-profiles'),
-  personsDir: resolve(runtimeEnvironment.configDirectory, 'persons'),
-  voicePresetDir: resolve(root, 'config/voice-presets'),
-  doubaoApiKey: realtimeConnections['doubao-seeduplex'].credential,
-  doubaoSeeduplexRealtimeUrl: realtimeConnections['doubao-seeduplex'].endpoint,
-  doubaoSeeduplexModel: realtimeConnections['doubao-seeduplex'].model,
-  doubaoSeeduplexVoice: realtimeConnections['doubao-seeduplex'].voice,
-  // The Responses model GPT-Live 1 delegates reasoning and tool calls to.
-  gptLive1DelegationModel: String(process.env.GPT_LIVE_1_DELEGATION_MODEL || '').trim(),
   gptLive1Timing: resolveGptLive1Timing(),
   webSearchProvider: webSearch.provider,
   webSearchMcpUrl: webSearch.mcpUrl,
@@ -876,9 +833,4 @@ export const config = {
   wakeWordModelDirectory: process.env.QWEN_AUDIO_WAKE_WORD_MODEL_DIR
     ? resolve(process.env.QWEN_AUDIO_WAKE_WORD_MODEL_DIR)
     : resolve(runtimeEnvironment.configDirectory, 'models/wake-word'),
-}
-
-export function realtimeUrl(baseUrl, model) {
-  const separator = baseUrl.includes('?') ? '&' : '?'
-  return `${baseUrl}${separator}model=${encodeURIComponent(model)}`
 }

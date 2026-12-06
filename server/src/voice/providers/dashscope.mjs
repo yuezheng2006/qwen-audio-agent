@@ -1,5 +1,5 @@
 import { providerRuntimeConfiguration } from './runtime-configuration.mjs'
-import { config, realtimeUrl } from '../../core/config.mjs'
+import { config } from '../../core/config.mjs'
 import { PERMISSION_DECISIONS } from '../../../../shared/permission-decisions.mjs'
 import { permissionReference } from '../tools/permission-reference.mjs'
 import {
@@ -17,6 +17,12 @@ import { isRecoverableRealtimeInactivityError, RealtimeConfigurationError } from
 import { openAiCompatibleProtocol } from './openai-compatible-protocol.mjs'
 
 const connection = providerRuntimeConfiguration('dashscope')
+
+function realtimeUrl() {
+  const url = new URL(connection.endpoint)
+  url.searchParams.set('model', connection.model)
+  return url.toString()
+}
 
 function classifyError(message) {
   if (isRecoverableRealtimeInactivityError(message)) return 'inactivity'
@@ -91,7 +97,7 @@ function validateSessionOptions({ sessionOptions = {} } = {}) {
 
 export const dashscopeProvider = {
   key: 'dashscope',
-  label: 'DashScope Realtime',
+  label: 'DashScope',
   aliases: ['qwen'],
   inputSampleRate: 16000,
   outputSampleRate: 24000,
@@ -117,7 +123,7 @@ export const dashscopeProvider = {
   missingConfigurationMessage: '请先选择 dashscope 并配置 QWEN_AUDIO_REALTIME_API_KEY',
   connectTimeoutMessage: '连接 Qwen Audio Realtime 超时',
 
-  url: () => realtimeUrl(connection.endpoint, connection.model),
+  url: realtimeUrl,
   headers: () => ({ Authorization: `Bearer ${connection.credential}` }),
   classifyError,
   validateSessionOptions,

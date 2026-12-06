@@ -1,18 +1,22 @@
 import { config } from '../../core/config.mjs'
 import {
   listDashScopeRealtimeModelProfiles,
+  normalizeRealtimeProvider,
+  realtimeModelCatalog,
+  resolveRealtimeModelProfile,
 } from '../../../../shared/realtime-provider-catalog.mjs'
 import { cascadeProvider } from './cascade.mjs'
 import { dashscopeProvider } from './dashscope.mjs'
-import { gptLiveProvider } from './gpt-live.mjs'
-import { gptLive1Provider } from './gpt-live-1.mjs'
+import { dashscopeLiveProvider } from './dashscope-live.mjs'
+import { openaiRealtimeProvider } from './openai-realtime.mjs'
+import { openaiLiveProvider } from './openai-live.mjs'
 import { googleLiveProvider } from './google-live.mjs'
 import { doubaoSeeduplexProvider } from './doubao-seeduplex.mjs'
 import { qwenAudioLiveProvider } from './qwen-audio-live.mjs'
 import { s2sProvider } from './s2s.mjs'
 import { miniCpmOProvider } from './minicpm-o.mjs'
 import { stepfunProvider } from './stepfun.mjs'
-import { createRealtimeProviderRegistry } from './provider-registry.mjs'
+import { RealtimeProviderRegistry } from './provider-registry.mjs'
 
 export {
   createRealtimeProviderRegistry,
@@ -21,14 +25,34 @@ export {
   validateRealtimeProvider,
 } from './provider-registry.mjs'
 
-export const defaultRealtimeProviderRegistry = createRealtimeProviderRegistry({
+// SDK registries keep their direct key/alias contract. Built-in service selection
+// additionally routes a model to its declared protocol adapter.
+class BuiltinRealtimeProviderRegistry extends RealtimeProviderRegistry {
+  resolve(requested = config.audioProvider) {
+    const adapter = super.resolve(requested)
+    const provider = adapter.provider || adapter.key
+    const catalog = realtimeModelCatalog(provider, config.realtimeModelCatalogs)
+    // Catalog-backed services always use the model's binding, even when the
+    // original adapter shares the service name. Upstream-managed models keep
+    // their direct adapter selection.
+    if (!catalog) return adapter
+    let activeProvider
+    try { activeProvider = normalizeRealtimeProvider(config.audioProvider) } catch { /* custom SDK provider */ }
+    if (activeProvider !== provider && requested !== provider) return adapter
+    const model = activeProvider === provider ? config.realtimeModel : catalog.defaultModel
+    const profile = resolveRealtimeModelProfile(model, provider, config.realtimeModelCatalogs)
+    if (!profile.adapter) throw new Error(`${model} 不属于 ${provider} 支持的模型；请选择列表中的模型`)
+    return super.resolve(profile.adapter)
+  }
+}
+
+export const defaultRealtimeProviderRegistry = new BuiltinRealtimeProviderRegistry({
   providers: [
     dashscopeProvider,
-    qwenAudioLiveProvider,
-    cascadeProvider,
+    dashscopeLiveProvider,
     stepfunProvider,
-    gptLiveProvider,
-    gptLive1Provider,
+    openaiRealtimeProvider,
+    openaiLiveProvider,
     googleLiveProvider,
     doubaoSeeduplexProvider,
     s2sProvider,
@@ -43,8 +67,9 @@ export function resolveRealtimeProvider(requested) {
 }
 
 function providerDescriptor(provider) {
+  const key = provider.provider || provider.key
   return {
-    key: provider.key,
+    key,
     label: provider.label,
     model: provider.model(),
     realtimeModelIds: provider.modelCatalog?.().map(profile => profile.id)
@@ -69,7 +94,8 @@ export function describeActiveRealtime(requested, {
   const provider = registry.resolve(requested || config.audioProvider)
   const modelProfile = provider.modelProfile?.() || null
   return {
-    provider: provider.key,
+    provider: provider.provider || provider.key,
+    adapter: provider.key,
     label: provider.label,
     model: provider.model(),
     modelProfile,
@@ -94,18 +120,16 @@ export function describeActiveRealtime(requested, {
  */
 export const REALTIME_PROVIDERS = Object.freeze({
   dashscope: dashscopeProvider,
-  'qwen-audio-live': qwenAudioLiveProvider,
-  'qwen-live': qwenAudioLiveProvider,
-  'qwen-audio-3.1-live': qwenAudioLiveProvider,
-  cascade: cascadeProvider,
+  'dashscope-live': dashscopeLiveProvider,
   stepfun: stepfunProvider,
-  'gpt-live': gptLiveProvider,
-  openai: gptLiveProvider,
-  gptlive: gptLiveProvider,
-  'gpt-realtime': gptLiveProvider,
-  'gpt-live-1': gptLive1Provider,
-  gptlive1: gptLive1Provider,
-  'openai-live': gptLive1Provider,
+  'openai-realtime': openaiRealtimeProvider,
+  'gpt-live': openaiRealtimeProvider,
+  openai: openaiRealtimeProvider,
+  gptlive: openaiRealtimeProvider,
+  'gpt-realtime': openaiRealtimeProvider,
+  'gpt-live-1': openaiLiveProvider,
+  gptlive1: openaiLiveProvider,
+  'openai-live': openaiLiveProvider,
   'google-live': googleLiveProvider,
   google: googleLiveProvider,
   'gemini-live': googleLiveProvider,

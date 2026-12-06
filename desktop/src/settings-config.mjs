@@ -10,13 +10,12 @@ import {
   resolveOrbSkinId,
 } from '../../shared/orb-skin-catalog.mjs'
 import {
-  normalizeRealtimeProvider,
   assertRealtimeFrontendModel,
   resolveRealtimeFrontendConfiguration,
 } from '../../shared/realtime-provider-catalog.mjs'
 import {
   REALTIME_SETTING_FIELDS,
-  realtimeRuntimeEnvironment, realtimeSettingsValues, realtimeSettingsFromEnvironment, mergeRealtimeEnvironment,
+  realtimeRuntimeEnvironment, realtimeSettingsValues, realtimeSettingsFromEnvironment, mergeRealtimeEnvironment, mergeRealtimeSettings,
 } from '../../shared/realtime-provider-definitions.mjs'
 import { normalizeDesktopLanguage } from './i18n.mjs'
 import { BUILTIN_REALTIME_MODEL_CATALOGS } from '../../shared/realtime-model-catalog.mjs'
@@ -174,32 +173,26 @@ function encoded(value) {
   throw new TypeError('设置值包含无法保存的换行、控制字符或引号组合')
 }
 
-function parseRealtimeSettings(values, fallback, realtimeProvider) {
-  const provider = String(realtimeProvider || '').trim().toLowerCase()
-  return realtimeSettingsFromEnvironment({
-    ...mergeRealtimeEnvironment(fallback, values),
-    QWEN_AUDIO_REALTIME_PROVIDER: provider === 'cascade' ? 'dashscope' : realtimeProvider,
-  })
+function parseRealtimeSettings(values, fallback) {
+  return realtimeSettingsFromEnvironment(mergeRealtimeEnvironment(fallback, values))
 }
 
 export function hasRealtimeSettingsPatch(settings) {
   return REALTIME_SETTING_FIELDS.some(field => settings[field] !== undefined)
 }
 
-function normalizeRealtimeSettings(settings, realtimeProvider) {
-  const values = realtimeSettingsValues({ ...settings, realtimeProvider })
+function normalizeRealtimeSettings(settings) {
+  const values = realtimeSettingsValues(settings)
   return { ...values, realtimeUrl: cleanRealtimeUrl(values.realtimeUrl, '') }
 }
 
-// A connection belongs to one provider. Partial edits preserve its values;
-// changing provider starts from that provider's defaults, never old secrets.
+// Provider and model changes share the connection migration rules used by
+// environment loading and the settings form.
 export function mergeSettingsPatch(current = {}, patch = {}) {
-  const providerChanged = patch.realtimeProvider !== undefined
-    && normalizeRealtimeProvider(patch.realtimeProvider) !== normalizeRealtimeProvider(current.realtimeProvider)
   return {
     ...current,
-    ...(providerChanged ? realtimeSettingsValues({ realtimeProvider: patch.realtimeProvider }) : {}),
     ...patch,
+    ...mergeRealtimeSettings(current, patch),
   }
 }
 
@@ -236,11 +229,6 @@ export function parseSettings(content = '', fallback = {}) {
       fallback[credentialEnvironment] || '',
     ) || '').trim()
     : ''
-  const realtimeProvider = normalizeRealtimeProvider(configured(
-    values,
-    'QWEN_AUDIO_REALTIME_PROVIDER',
-    fallback.QWEN_AUDIO_REALTIME_PROVIDER || DEFAULTS.realtimeProvider,
-  ))
   const configuredOrbStyle = configured(
     values,
     'QWEN_AUDIO_ORB_STYLE',
@@ -293,7 +281,7 @@ export function parseSettings(content = '', fallback = {}) {
         fallback.QWEN_AUDIO_WAKE_WORD_ENABLED || '',
       ),
     ).toLowerCase() === 'true',
-    ...parseRealtimeSettings(values, fallback, realtimeProvider),
+    ...parseRealtimeSettings(values, fallback),
     agentProtocol,
     backendModel: String(configured(
       values,
@@ -317,9 +305,6 @@ export function parseSettings(content = '', fallback = {}) {
 }
 
 export function normalizeSettings(settings = {}) {
-  const realtimeProvider = normalizeRealtimeProvider(
-    settings.realtimeProvider ?? DEFAULTS.realtimeProvider,
-  )
   const agentProtocol = cleanAgentProtocol(
     settings.agentProtocol ?? DEFAULTS.agentProtocol,
   )
@@ -356,12 +341,7 @@ export function normalizeSettings(settings = {}) {
       settings.wakeShortcut ?? DEFAULTS.wakeShortcut,
     ),
     wakeWordEnabled: Boolean(settings.wakeWordEnabled),
-    wakeWordPhrases: normalizeWakeWordPhrases(settings.wakeWordPhrases),
-    wakeWordThreshold: normalizeWakeWordThreshold(settings.wakeWordThreshold),
-    wakeWordKeywordThresholds: normalizeWakeWordKeywordThresholds(settings.wakeWordKeywordThresholds, settings.wakeWordPhrases),
-    wakeWordMaxActivePaths: normalizeWakeWordMaxActivePaths(settings.wakeWordMaxActivePaths),
-    wakeWordDualStream: settings.wakeWordDualStream === true,
-    ...normalizeRealtimeSettings(settings, realtimeProvider),
+    ...normalizeRealtimeSettings(settings),
     agentProtocol,
     backendModel: String(
       settings.backendModel ?? DEFAULTS.backendModel,

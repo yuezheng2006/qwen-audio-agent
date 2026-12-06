@@ -1,6 +1,7 @@
 import {
   buildFrontendContext,
-  composeFrontendPrompt,
+  loadFrontendPrompt,
+  loadLiveFrontendPrompt,
   resolveAssistantProfile,
   resolvePersonaSkill,
 } from '../conversation/frontend-agent-context.mjs'
@@ -164,15 +165,23 @@ export const inputRequestResponseInstructions = [
 ].join(' ')
 
 export function buildFrontendInstructions(agentContext = {}) {
-  const context = frontendToolRegistry.has('memory')
-    ? agentContext
-    : { ...agentContext, memories: [] }
-  const personaSkill = resolvePersonaSkill(context)
-  return [
-    composeFrontendPrompt(context),
+  return composeFrontendInstructions(agentContext, [
+    loadFrontendPrompt(),
     ...optionalFrontendFeatures.filter(feature => feature.entries.some(entry => (
       frontendToolRegistry.isEnabled(entry.definition.function.name, context)
     ))).map(feature => feature.instructions).filter(Boolean),
+  ])
+}
+
+export function buildLiveFrontendInstructions(agentContext = {}) {
+  // Native delegation has no frontend function tools. Context remains shared,
+  // but rules for calling those tools must not enter the Live instructions.
+  return composeFrontendInstructions(agentContext, [loadLiveFrontendPrompt()])
+}
+
+function composeFrontendInstructions(agentContext, instructions) {
+  return [
+    ...instructions,
     '# Assistant Profile',
     '<assistant_profile authority="persona_only">',
     resolveAssistantProfile(context),

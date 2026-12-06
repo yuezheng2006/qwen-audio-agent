@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { normalizeInputParts } from '../../../shared/input-parts.mjs'
 import { GatewayClientEvent, GatewayServerEvent } from '../../../shared/protocol/realtime-events.mjs'
 import { GatewayClientCapability } from '../../../shared/protocol/gateway-client-protocol.mjs'
+import { normalizeAudioPlaybackDiagnostics } from '../../../shared/protocol/gateway-events.mjs'
 import { AnnouncementWindow } from './announcement/announcement-window.mjs'
 import { normalizeClientContext } from '../conversation/frontend-agent-context.mjs'
 import { realtimeEventErrorMessage } from './realtime-provider.mjs'
 import { SessionTaskCoordinator } from '../orchestration/session-task-coordinator.mjs'
+import { NativeDelegationRuntime } from './native-delegation-runtime.mjs'
 import { createRealtimeTaskPresentation } from './realtime-task-presentation.mjs'
 import { recordTaskResult } from '../conversation/task-result-projector.mjs'
 import { ToolCallHandler } from '../frontend/tools/tool-call-handler.mjs'
@@ -42,28 +44,9 @@ const PERMISSION_RESPONSE_GRACE_MS = 800
 const RESPONSE_CONTEXT_CLEANUP_MS = 30000
 const REALTIME_STABLE_CONNECTION_MS = 10000
 
-function voiceMemoryPolicy(profile) {
-  const configured = Array.isArray(profile?.memoryScopes)
-    ? profile.memoryScopes.map(value => String(value || '').trim().toLowerCase()).filter(Boolean)
-    : []
-  if (!configured.length) {
-    return { user: true, memory: true, conversation: true }
-  }
-  const scopes = new Set(configured)
-  return {
-    user: scopes.has('user') || scopes.has('profile') || scopes.has('rules'),
-    memory: scopes.has('memory') || scopes.has('long_term') || scopes.has('facts'),
-    conversation: scopes.has('conversation'),
-  }
-}
-
-function memoriesForVoice(memories, policy) {
-  return memories.filter(memory => {
-    const scope = canonicalScope(memory?.scope)
-    if (scope === 'user') return policy.user
-    if (scope === 'memory') return policy.memory
-    return true
-  })
+function playbackDiagnosticFields(event) {
+  const audioDiagnostics = normalizeAudioPlaybackDiagnostics(event.audioDiagnostics)
+  return audioDiagnostics ? { audioDiagnostics } : {}
 }
 
 function gatewayTurnId() {
@@ -174,6 +157,7 @@ export function createRealtimeSessionRuntime({
     beforeSleep: async () => {
       inputEnabled = false
       realtimeSession.clearPendingAudio()
+      syncProviderInputMute()
     },
     onSleeping: () => enterSleep(),
     onFailure: ({ error }) => connectionLogger.warn('presence.sleep_failed', {
@@ -189,6 +173,15 @@ export function createRealtimeSessionRuntime({
   const transcripts = new TurnTranscripts()
   const turnCitations = new TurnCitations()
   let realtimeSession
+  let nativeDelegations
+  // Only opted-in protocols need a cloud mute for client sleep. Derive their
+  // state from all input gates so wake/unmute event ordering cannot reopen it.
+  const syncProviderInputMute = requestedMuted => {
+    const sleepAware = realtimeSession.provider()?.capabilities?.inputMuteOnSleep === true
+    if (!sleepAware && requestedMuted === undefined) return
+    const muted = sleepAware ? sleeping || inputSuspended || !inputEnabled : requestedMuted
+    if (!sleepAware || muted !== realtimeSession.inputMuted) realtimeSession.setInputMuted(muted)
+  }
   let visualInput
   const clearVisualInput = () => {
     realtimeSession?.clearPendingImage?.()
@@ -281,7 +274,9 @@ export function createRealtimeSessionRuntime({
       getState: () => ({
         ready: realtimeSession?.ready === true,
         outputEnabled, sleeping, waking,
-        notificationDeliverySupported: nonVoiceClient || playbackReceipts,
+        nativeTaskDelivery: realtimeSession?.provider()?.capabilities?.nativeDelegation === true,
+        notificationDeliverySupported: realtimeSession?.frontend?.capabilities?.clientResponses !== false
+          && (nonVoiceClient || playbackReceipts),
         windowBlocked: announcementWindow.isBlocked(),
         busy: turns.userSpeaking || announcementWindow.isBlocked(),
       }),
@@ -320,7 +315,13 @@ export function createRealtimeSessionRuntime({
     onEvent: event => handleEvent(event),
     onDiagnostic: diagnostic => {
       const { event, ...fields } = diagnostic
-      const informational = ['realtime.response_requested', 'realtime.response_started'].includes(event)
+      const delegationUpdate = ['realtime.delegation.update_sent', 'realtime.delegation.update_acknowledged'].includes(event)
+      if (delegationUpdate && fields.updateKind === 'progress') {
+        connectionLogger.debug(event, fields)
+        return
+      }
+      const informational = ['realtime.response_requested', 'realtime.response_started', 'realtime.audio.transport'].includes(event)
+        || delegationUpdate
         || (event === 'realtime.transport_closed' && fields.code === 1000)
       if (informational) connectionLogger.info(event, fields)
       else connectionLogger.warn(event, fields)
@@ -335,6 +336,7 @@ export function createRealtimeSessionRuntime({
       announcements.flush()
     },
     onConnected: () => {
+      nativeDelegations?.syncTaskState()
       taskCoordinator.announcePendingPermissions()
       taskCoordinator.announcePendingInputs()
     },
@@ -345,7 +347,7 @@ export function createRealtimeSessionRuntime({
       emit({
         type: GatewayServerEvent.VOICE_READY,
         inputSampleRate: createdFrontend.provider.inputSampleRate,
-        provider: createdFrontend.provider.key,
+        provider: createdFrontend.provider.provider || createdFrontend.provider.key,
         providerLabel: createdFrontend.provider.label,
         ...(createdFrontend.capabilities?.interruptionPlaysOut ? { interruptionPlaysOut: true } : {}),
         ...(createdFrontend.capabilities?.pacedOutputAudio ? { pacedOutputAudio: true } : {}),
@@ -364,6 +366,7 @@ export function createRealtimeSessionRuntime({
       }
     },
     onDisconnected: () => {
+      nativeDelegations?.detach()
       pendingProviderInputs.clear()
       for (const listener of realtimeEventListeners) listener({ type: 'session.disconnected' })
       taskCoordinator.resetPresentation()
@@ -395,6 +398,23 @@ export function createRealtimeSessionRuntime({
       ? { createFrontend: realtimeFrontendFactory }
       : {}),
   })
+  nativeDelegations = new NativeDelegationRuntime({
+    taskManager, taskOperations, ownerId, sessionId, backendAvailability, inputAssets,
+    getFrontend: () => realtimeSession.frontend,
+    getTurn: () => turns.committed(),
+    getInputContext: itemId => turns.resolveInput(itemId, { fallbackToCurrent: false }),
+    onResult: task => recordTaskResult({ conversationSync, ownerId, sessionId, task }),
+    onPresentRequest: requestId => turns.noteRequest(requestId),
+    onError: (error, fields = {}) => {
+      connectionLogger.warn('realtime.delegation.delivery_failed', { ...fields,
+        ...(typeof error.requestId === 'string' ? { requestId: error.requestId } : {}),
+        ...(typeof error.eventType === 'string' ? { eventType: error.eventType } : {}),
+        ...(typeof error.code === 'string' ? { errorCode: error.code } : {}),
+        ...(Number.isFinite(error.elapsedMs) ? { elapsedMs: error.elapsedMs } : {}),
+        error: error.message })
+      emit({ type: GatewayServerEvent.ERROR, message: `Live 任务消息未确认送达：${error.message}` })
+    },
+  })
   visualInput = new VisualInputBuffer({
     onFrame: image => realtimeSession.appendImage(image),
   })
@@ -415,7 +435,7 @@ export function createRealtimeSessionRuntime({
     if (suspend) {
       // Buffered audio predates the suspension and is no longer wanted.
       realtimeSession.clearPendingAudio()
-      realtimeSession.setInputMuted(true)
+      syncProviderInputMute(true)
       clearVisualInput()
       sleepController?.disable()
       realtimeSession.cancelResponse()
@@ -428,7 +448,7 @@ export function createRealtimeSessionRuntime({
       })
       return
     }
-    if (inputEnabled) realtimeSession.setInputMuted(false)
+    if (inputEnabled) syncProviderInputMute(false)
     emit({ type: GatewayServerEvent.INPUT_RESUME })
   }
   const deactivate = holder => {
@@ -532,7 +552,8 @@ export function createRealtimeSessionRuntime({
         authorizationId,
         error,
       })
-      taskCoordinator.retryPermission(authorizationId)
+      if (realtimeSession.frontend?.capabilities?.nativeDelegation) nativeDelegations.retryPermission(authorizationId)
+      else taskCoordinator.retryPermission(authorizationId)
     },
     onToolResultReady: ({ callId, turnId, toolName, failed, errorCode }) => {
       const timing = toolCallTimings.get(callId)
@@ -665,6 +686,20 @@ export function createRealtimeSessionRuntime({
     send: event => emit(event),
     getFrontend: () => realtimeSession.frontend,
     ensureFrontend: () => realtimeSession.ensure(),
+    submitUserInput: async (parts, context) => {
+      const frontend = realtimeSession.frontend
+      if (!frontend?.capabilities?.nativeDelegation || frontend.capabilities.automaticUserResponses) {
+        return frontend.sendUserInput(parts, context)
+      }
+      // Services without native typed requests leave execution to the local
+      // backend. Mirror context without creating a second cloud delegation.
+      await frontend.appendUserInputContext(parts)
+      if (!nativeDelegations.handleUserInput({ parts, context })) {
+        throw new Error('未受理本次输入，请检查后台任务或连接状态。')
+      }
+      expectResponseFor(context)
+      return { delegated: true }
+    },
     clearResponseCandidate,
     expectResponseFor,
     shouldEnsurePermissionResponse: context => responseTurnCandidate === context,
@@ -748,6 +783,10 @@ export function createRealtimeSessionRuntime({
       if (cancelAutomaticResponse) event.__voiceContext = { ...event.__voiceContext, suppressed: true }
     }
     for (const listener of realtimeEventListeners) listener(event)
+    if (event.type === 'delegation.created') {
+      if (!inputCollecting && !externalInput) nativeDelegations.handle(event)
+      return
+    }
     if (externalInput && inputs.handles(event)) return
     if ((inputCollecting && isResponseActivityEvent(event))
       || (externalInput && event.type === 'response.created' && !event.__voiceContext?.turnId)) {
@@ -990,6 +1029,7 @@ export function createRealtimeSessionRuntime({
     clearVisualInput()
     sleeping = true
     waking = false
+    syncProviderInputMute()
     announcementWindow.reset()
     progressAnnouncements.clear()
     emit({
@@ -1016,8 +1056,12 @@ export function createRealtimeSessionRuntime({
     if (!sleeping || waking) return
     sleeping = false
     waking = false
+    syncProviderInputMute()
     presenceController.wake()
     sleepController.wake()
+    if (realtimeSession.provider()?.capabilities?.inputMuteOnSleep && (inputEnabled || outputEnabled)) {
+      realtimeSession.ensure().catch(reportFrontendError)
+    }
     emit({
       type: GatewayServerEvent.VOICE_SLEEP,
       state: 'awake',
@@ -1222,6 +1266,7 @@ export function createRealtimeSessionRuntime({
           if (negotiatedCapabilities.includes('client.presence')) enterSleep()
           else requestExplicitSleep()
         } else if (inputEnabled || outputEnabled) {
+          syncProviderInputMute()
           realtimeSession.ensure().catch(reportFrontendError)
         }
       }).catch(reportFrontendError)
@@ -1255,7 +1300,7 @@ export function createRealtimeSessionRuntime({
       } else {
         activateVoiceClient()
       }
-      realtimeSession.setInputMuted(false)
+      syncProviderInputMute(false)
       realtimeSession.ensure()
         .then(() => {
           taskCoordinator.announcePendingPermissions()
@@ -1273,7 +1318,7 @@ export function createRealtimeSessionRuntime({
       } else {
         activateVoiceClient()
       }
-      realtimeSession.setInputMuted(false)
+      syncProviderInputMute(false)
       if (sleeping) {
         return
       }
@@ -1361,6 +1406,7 @@ export function createRealtimeSessionRuntime({
           responseId: id,
           turnId: playbackContext?.turnId || '',
           origin: playbackContext?.origin || 'model',
+          ...playbackDiagnosticFields(event),
         })
         realtimeSession.reportPlayback?.(event)
         presentationRuntime.startPlayback(id)
@@ -1372,11 +1418,8 @@ export function createRealtimeSessionRuntime({
         active: voiceAccess.isActive(),
         responseKnown: presentationRuntime.has(id),
       })
-      connectionLogger.info('realtime.playback.ended', { responseId: id, accepted })
-      if (accepted) {
-        realtimeSession.reportPlayback?.(event)
-        presentationRuntime.finishPlayback(id)
-      }
+      connectionLogger.info('realtime.playback.ended', { responseId: id, accepted, ...playbackDiagnosticFields(event) })
+      if (accepted) presentationRuntime.finishPlayback(id)
     } else if (event.type === GatewayClientEvent.PLAYBACK_CANCELLED) {
       const id = String(event.responseId || '')
       const accepted = acceptsPlaybackReceipt({
@@ -1386,6 +1429,7 @@ export function createRealtimeSessionRuntime({
       })
       connectionLogger.info('realtime.playback.cancelled', {
         responseId: id, accepted, reason: String(event.reason || ''),
+        ...playbackDiagnosticFields(event),
       })
       if (accepted) {
         realtimeSession.reportPlayback?.(event)
@@ -1408,7 +1452,7 @@ export function createRealtimeSessionRuntime({
     } else if (event.type === GatewayClientEvent.INPUT_MUTE) {
       inputEnabled = false
       realtimeSession.clearPendingAudio()
-      realtimeSession.setInputMuted(true)
+      syncProviderInputMute(true)
     } else if (event.type === GatewayClientEvent.SLEEP) {
       requestExplicitSleep('client')
     } else if (event.type === GatewayClientEvent.WAKE) {
@@ -1512,6 +1556,7 @@ export function createRealtimeSessionRuntime({
       toolScope.abort(new Error('Client disconnected'))
       releaseVoiceClient()
       taskCoordinator.close()
+      nativeDelegations.close()
       unsubscribeMemory()
       clearResponseCandidate()
       turns.close()
