@@ -95,6 +95,18 @@ test('workspace shortcut selects the declared Live API path and respects explici
   }).active.endpoint, liveEndpoint.replace('/live', '/realtime'))
 })
 
+test('legacy Qwen Live provider value migrates to DashScope Live model and workspace URL', () => {
+  const settings = realtimeSettingsFromEnvironment({
+    QWEN_AUDIO_REALTIME_PROVIDER: 'qwen-audio-live',
+    DASHSCOPE_WORKSPACE_ID: 'workspace-test',
+    DASHSCOPE_API_KEY: 'test-only-key',
+  })
+  assert.equal(settings.realtimeProvider, 'dashscope')
+  assert.equal(settings.realtimeModel, DASHSCOPE_AUDIO_31_LIVE_MODEL)
+  assert.equal(settings.realtimeUrl, liveEndpoint)
+  assert.equal(settings.realtimeApiKey, 'test-only-key')
+})
+
 test('switching DashScope APIs clears the previous voice and routing, while explicit new values win', () => {
   const before = realtimeSettingsFromEnvironment({
     ...liveEnvironment, QWEN_AUDIO_REALTIME_MODEL: 'qwen3.8-omni-flash-realtime',

@@ -66,11 +66,9 @@ export function createRealtimeSettingsForm({ pickerRoot, panel, onChange, openEx
       options: REALTIME_PROVIDERS.map(provider => ({
         value: provider.key, label: translate(provider.displayLabel || provider.label),
         keywords: `${provider.label} ${translate(provider.description)} ${provider.aliases.join(' ')}`,
-        status: translate(provider.key === 'qwen-audio-live'
-          ? (state.profiles[provider.key]?.credential?.trim() && state.profiles[provider.key]?.endpoint?.trim() ? '已配置' : '待配置')
-          : state.profiles[provider.key]?.[realtimeProfileFieldKey(
-            provider.settings.find(field => field.key === provider.requiredConfiguration.field),
-          )]?.trim() ? '已配置' : '待配置'),
+        status: translate(state.profiles[provider.key]?.[realtimeProfileFieldKey(
+          provider.settings.find(field => field.key === provider.requiredConfiguration.field),
+        )]?.trim() ? '已配置' : '待配置'),
       })),
     })
   }

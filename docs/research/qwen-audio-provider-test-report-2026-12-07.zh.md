@@ -21,7 +21,7 @@ Seed Audio 请求分别生成一条音轨，包含模型返回的 request ID、W
 
 ## GUI 与代码验证
 
-- GUI 的实时语音服务列表已加入 Qwen Audio Live 独立入口，可复用现有 `DASHSCOPE_API_KEY`，并使用 Workspace ID 推导北京专属 WebSocket 地址。
+- 当前上游客户端将 Qwen Audio Live 作为 DashScope 的一个模型，通过模型目录选用；复用 `DASHSCOPE_API_KEY`，并从 Workspace ID 推导 Live WebSocket 地址。
 - 媒体工作室已加入 Seed Audio 评测页，支持逐项 / 全量运行、试听和下载；API Key 从服务凭据读取。
 - 本地 provider 协议单测与 TTS 配置传递测试通过。
 - 后端核心相关用例 136 项通过；补充媒体路由与 provider 复测 28 项通过（其中 Qwen / Seed provider 用例重复执行）。
@@ -31,7 +31,7 @@ Seed Audio 请求分别生成一条音轨，包含模型返回的 request ID、W
 
 ## 已知限制
 
-1. 项目当前的 Qwen Audio Live provider 固定使用 `qwen-audio-4.0-realtime-preview` 全双工前台和 Client 委派；Responses 模式本次以直连 API 验证，并未集成到客户端设置流程。
+1. 项目当前沿用上游 Qwen Audio Live adapter，固定使用 `qwen-audio-4.0-realtime-preview` 全双工前台和原生 Client 任务委派；Responses 模式本次以直连 API 验证，客户端尚未提供 Responses 切换项。
 2. 前台函数调用没有从真实服务收到 `session.event`，需要后续继续调整提示词或模型配置并复测；不要把函数调用能力标为已验收。
 3. 全双工音频测试中，服务重复识别了一次输入短句。回复字幕完整且收到语音分片，但长时间维持连接会继续累计会话用量；测试期间观察到 20 秒用量后结束连接。
 4. Seed Audio 的接口成功、文件格式和时长可自动验证；台词准确度、音色自然度、方言和混音主观质量仍需人工试听评分。

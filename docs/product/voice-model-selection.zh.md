@@ -195,12 +195,12 @@
 
 ### Qwen Audio 3.1 Live
 
-- 类别：云端实时语音全双工前台；项目提供独立协议适配。
+- 类别：DashScope 下的云端实时语音全双工模型；项目沿用上游独立协议 adapter 和原生 Client 任务委派。
 - 特点：百炼产品 ID 为 `qwen-audio-3.1-live`；双工 session 使用 `qwen-audio-4.0-realtime-preview`。
 - 适合评估：实时语音对话及项目工具调用。
-- 部署：百炼北京地域业务空间专属 WebSocket 地址及 API Key。
+- 部署：DashScope Provider 下选择该模型；使用百炼业务空间专属 WebSocket 地址及 API Key。
 - 计费：北京 ¥0.003330/秒，最低 3 秒，静音时长计费。
-- 限制：独立于 DashScope Realtime 协议；需要业务空间专属 WebSocket 地址。真实账号已验证 4.0 Preview 前台收发音频、3.1 Realtime Flash 文字请求和 Responses 后台文本生成；前台函数调用尚未验证。
+- 限制：使用不同于 DashScope Realtime 的 Live WebSocket 地址；需要业务空间专属 URL。真实账号已验证 4.0 Preview 前台收发音频、3.1 Realtime Flash 文字请求和 Responses 后台文本生成；前台工具派发仍需真实 Client 任务事件复测。
 - 证据：[官方文档](https://help.aliyun.com/zh/model-studio/qwen-audio-live)；真实 API 复测与覆盖范围见[接入测试报告](../research/qwen-audio-provider-test-report-2026-12-07.zh.md)。
 
 ### Qwen Audio TTS

@@ -165,6 +165,7 @@ export const inputRequestResponseInstructions = [
 ].join(' ')
 
 export function buildFrontendInstructions(agentContext = {}) {
+  const context = agentContext
   return composeFrontendInstructions(agentContext, [
     loadFrontendPrompt(),
     ...optionalFrontendFeatures.filter(feature => feature.entries.some(entry => (
@@ -180,6 +181,8 @@ export function buildLiveFrontendInstructions(agentContext = {}) {
 }
 
 function composeFrontendInstructions(agentContext, instructions) {
+  const context = agentContext
+  const personaSkill = resolvePersonaSkill(context)
   return [
     ...instructions,
     '# Assistant Profile',

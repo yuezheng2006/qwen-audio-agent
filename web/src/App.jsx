@@ -120,7 +120,6 @@ import {
   initialDesktopClientSettings,
 } from './desktop/desktop-client-settings.js'
 import { apiUrl } from './app-paths.js'
-import PermissionActions from './PermissionActions.jsx'
 import ConversationAudioPanel from './ConversationAudioPanel.jsx'
 import ConversationHeaderControls from './ConversationHeaderControls.jsx'
 import { conversationStatus, capturePrimaryAction, hearingFromRms, sessionChip } from './conversation-status.js'

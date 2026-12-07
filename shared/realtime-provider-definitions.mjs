@@ -7,7 +7,6 @@ export { DEFAULT_OPENAI_REALTIME_URL, DEFAULT_GPT_LIVE_1_REALTIME_URL } from './
 
 export const DEFAULT_REALTIME_PROVIDER = 'dashscope'
 export const DEFAULT_DASHSCOPE_REALTIME_URL = 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime'
-export const DEFAULT_QWEN_AUDIO_LIVE_REALTIME_URL = ''
 export const DEFAULT_STEPFUN_REALTIME_URL = 'wss://api.stepfun.com/v1/realtime'
 export const DEFAULT_SPEECH_TO_SPEECH_REALTIME_URL = 'ws://127.0.0.1:8765/v1/realtime'
 export const DEFAULT_MINICPM_O_REALTIME_URL = 'ws://127.0.0.1:8006/v1/realtime?mode=audio'
@@ -46,18 +45,10 @@ function defineProvider({ endpoint, helpUrl, required, fields, ...definition }) 
 
 export const REALTIME_PROVIDERS = Object.freeze([
   defineProvider({
-    key: 'dashscope', label: 'DashScope', aliases: ['qwen'],
+    key: 'dashscope', label: 'DashScope', aliases: ['qwen', 'qwen-audio-live', 'qwen-live', 'qwen-audio-3.1-live'],
     required: 'credential', fields: MODEL_CONNECTION_FIELDS,
     description: 'Qwen Realtime / Live · DashScope',
     endpoint: DEFAULT_DASHSCOPE_REALTIME_URL,
-    helpUrl: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
-  }),
-  defineProvider({
-    key: 'qwen-audio-live', label: 'Qwen Audio Live', aliases: ['qwen-live', 'qwen-audio-3.1-live'],
-    description: 'Qwen Audio Live · 北京 ¥0.003330/秒，最低 3 秒，静音计费',
-    endpoint: DEFAULT_QWEN_AUDIO_LIVE_REALTIME_URL,
-    endpointPlaceholder: 'wss://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api-ws/v1/live',
-    credentialPlaceholder: '留空复用现有 DASHSCOPE_API_KEY',
     helpUrl: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
   }),
   defineProvider({
@@ -160,7 +151,7 @@ export function mergeRealtimeEnvironment(base = {}, overrides = {}) {
   // A higher-priority legacy Omni voice (including blank) overrides a lower
   // canonical voice only for Omni. An explicit canonical value in the same
   // source still wins. Use the merged model when that source only sets voice.
-  if (legacyKey === 'dashscope'
+  if (selected.key === 'dashscope'
     && overrides.QWEN_AUDIO_REALTIME_VOICE === undefined
     && legacyOmniVoiceFromEnvironment(overrides, result.QWEN_AUDIO_REALTIME_MODEL) !== undefined) {
     delete result.QWEN_AUDIO_REALTIME_VOICE

@@ -55,7 +55,7 @@ QWEN_AUDIO_REALTIME_VOICE=
 | Provider | 默认模型 | 默认地址 |
 | --- | --- | --- |
 | `dashscope` | `qwen-audio-3.1-realtime-plus` | `wss://dashscope.aliyuncs.com/api-ws/v1/realtime` |
-| `qwen-audio-live` | `qwen-audio-3.1-live` | 业务空间地址；可由 `DASHSCOPE_WORKSPACE_ID` 自动生成 |
+| `dashscope`（Live 模型） | `qwen-audio-3.1-live` | 业务空间 `/api-ws/v1/live`；可由 `DASHSCOPE_WORKSPACE_ID` 自动生成 |
 | `stepfun` | `stepaudio-3-realtime-preview` | `wss://api.stepfun.com/v1/realtime` |
 | `openai` | `gpt-realtime-2.1` | `wss://api.openai.com/v1/realtime` |
 | `google` | `gemini-3.8-live` | `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent` |
@@ -84,7 +84,7 @@ DashScope 当前内置以下模型档案：
 
 Realtime 档案支持前台工具调用；Live 档案改用原生 Client 委派。模型能否接收视觉帧，还取决于客户端和传输通道，见[视觉输入](../guides/vision.zh.md)。
 
-Qwen Audio Live 使用不同的 `/api-ws/v1/live` 协议，不复用 DashScope Realtime 地址。产品连接模型为 `qwen-audio-3.1-live`，全双工 session 前台模型为 `qwen-audio-4.0-realtime-preview`。请在桌面版选择 `Qwen Audio Live`；它会复用已有 `DASHSCOPE_API_KEY`，并在配置中有 `DASHSCOPE_WORKSPACE_ID` 时自动生成北京业务空间地址，否则需填写专属地址。北京地域价格为 ¥0.003330/秒，最低计费 3 秒，静音时长也计费；开始真实会话会产生百炼用量费用。详见[官方模型说明](https://help.aliyun.com/zh/model-studio/qwen-audio-3-1-live)。
+Qwen Audio Live 属于 DashScope Provider 下的模型，但使用不同于 Realtime 的 `/api-ws/v1/live` 协议。桌面版选择 `dashscope` 后，将模型设为 `qwen-audio-3.1-live`；它会复用已有 `DASHSCOPE_API_KEY`，并在配置中有 `DASHSCOPE_WORKSPACE_ID` 时自动生成业务空间地址，否则需填写专属地址。全双工 session 固定使用 `qwen-audio-4.0-realtime-preview`。北京地域价格为 ¥0.003330/秒，最低计费 3 秒，静音时长也计费；开始真实会话会产生百炼用量费用。详见[官方模型说明](https://help.aliyun.com/zh/model-studio/qwen-audio-3-1-live)。
 
 Audio 3.1 Plus / Flash 复用现有 `dashscope` Provider，默认音色为 `longanqian_v3.1`；
 Audio 3.0 Plus / Flash 保持 `longanqian`。显式配置 `QWEN_AUDIO_REALTIME_VOICE`

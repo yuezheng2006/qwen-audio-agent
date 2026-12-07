@@ -139,9 +139,9 @@ export function resolveRealtimeFrontendConfiguration(env = process.env, {
   const credential = connection.credential
   const required = PROVIDERS[provider].requiredConfiguration
   const configured = Boolean(runtime[required.key])
-  const environmentAliases = PROVIDERS[provider].settings
-    .find(field => field.key === required.field).environment
-    .filter(key => key !== required.key)
+  const environmentAliases = (PROVIDERS[provider].settings || [])
+    .find(field => field.key === required.field)?.environment
+    .filter(key => key !== required.key) || []
   const modelProfile = model ? resolveRealtimeModelProfile(model, provider, modelCatalogs) : null
   const identity = { provider, endpoint, model, voice, credential, modelProfile }
   const signature = createHash('sha256')

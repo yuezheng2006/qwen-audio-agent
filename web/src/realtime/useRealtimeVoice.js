@@ -644,7 +644,11 @@ export default function useRealtimeVoice({
     sendPlaybackEvent(GatewayClientEvent.PLAYBACK_ENDED, responseId)
   }, [sendPlaybackEvent])
 
-  const play = useCallback((base64, sampleRate = OUTPUT_RATE, responseId = '') => {
+  const scheduleAudioItem = useCallback(({
+    samples,
+    sampleRate = OUTPUT_RATE,
+    responseId = '',
+  }) => {
     const context = audioRef.current
     if (!context) {
       failPlayback(responseId, t('语音播放尚未启用'))
@@ -653,30 +657,16 @@ export default function useRealtimeVoice({
     const playback = playbackRef.current
     if (responseId && playback.failedResponses.has(responseId)) return
     if (context.state === 'suspended') {
-      const epoch = playbackEpoch.current
-      context.resume().catch(reason => { if (epoch === playbackEpoch.current) failPlayback(responseId, reason) })
+      context.resume().catch(reason => failPlayback(responseId, reason))
     }
     let source
     let start
     try {
-      const samples = decodePcm(base64)
       const buffer = context.createBuffer(1, samples.length, sampleRate)
       buffer.copyToChannel(samples, 0)
       source = context.createBufferSource()
       source.buffer = buffer
-      let analyser = waveformAnalysers.current.output
-      if (!analyser || analyser.context !== context) {
-        analyser = context.createAnalyser()
-        analyser.fftSize = 256
-        analyser.connect(context.destination)
-        waveformAnalysers.current.output = analyser
-      }
-      source.connect(analyser)
-      if (sampleRate === OUTPUT_RATE) {
-        for (const listener of outputPcmListeners.current) {
-          try { listener(samples) } catch { /* avatar spectrum must not stop playback */ }
-        }
-      }
+      source.connect(context.destination)
       // Remote playback has already accumulated real PCM in its jitter queue.
       // This small Web Audio lead is only for stable source scheduling.
       const leadSeconds = audioSchedulingLeadSeconds()
@@ -699,6 +689,7 @@ export default function useRealtimeVoice({
     }
     if (
       responseId
+      && !playback.startedResponses.has(responseId)
       && !playback.startTimers.has(responseId)
     ) {
       const checkStarted = () => {
@@ -714,12 +705,6 @@ export default function useRealtimeVoice({
           responseId,
           id => sendPlaybackEvent(GatewayClientEvent.PLAYBACK_STARTED, id),
         )
-        // A later chunk of an already acknowledged response can start after
-        // a silent gap. Its audio activity still needs a new start check.
-        const timer = current.startTimers.get(responseId)
-        if (timer !== undefined) clearTimeout(timer)
-        current.startTimers.delete(responseId)
-        setOutputActive(current.sources.length > 0)
       }
       const delay = Math.max(0, (start - context.currentTime) * 1000)
       const timer = setTimeout(checkStarted, delay)
@@ -728,7 +713,6 @@ export default function useRealtimeVoice({
     source.onended = () => {
       const current = playbackRef.current
       current.sources = current.sources.filter(item => item !== source)
-      if (!current.sources.length) setOutputActive(false)
       if (responseId && current.sourceCounts.has(responseId)) {
         // Web Audio can keep rendering while Electron throttles renderer
         // timers. Reaching onended proves that this tracked source traversed
@@ -788,9 +772,10 @@ export default function useRealtimeVoice({
       })
     }
     playback.queue.push(item, {
-      timelineAheadSeconds: Math.max(0, playbackCursorOn(playback, context) - context.currentTime),
+      timelineAheadSeconds: Math.max(0, playback.cursor - context.currentTime),
     })
   }, [failPlayback, scheduleAudioItem])
+
   useEffect(() => {
     if (!suspended) return
     dispatchClientState({

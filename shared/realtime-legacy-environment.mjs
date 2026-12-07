@@ -1,6 +1,6 @@
 // Read-only compatibility at the config boundary. New settings are always
 // written with the shared REALTIME_* names; legacy names are not runtime fields.
-import { resolveDashScopeRealtimeModelProfile, resolveRealtimeModelProfile } from './realtime-model-catalog.mjs'
+import { DASHSCOPE_AUDIO_31_LIVE_MODEL, resolveDashScopeRealtimeModelProfile, resolveRealtimeModelProfile } from './realtime-model-catalog.mjs'
 import { DEFAULT_OPENAI_REALTIME_MODEL, DEFAULT_GPT_LIVE_1_REALTIME_MODEL } from './realtime-models/openai.mjs'
 
 const LEGACY_OPENAI_MODELS = Object.freeze({
@@ -13,16 +13,20 @@ const LEGACY_OPENAI_MODELS = Object.freeze({
   gptlive1: DEFAULT_GPT_LIVE_1_REALTIME_MODEL,
 })
 
+const LEGACY_DASHSCOPE_MODELS = Object.freeze({
+  'qwen-audio-live': DASHSCOPE_AUDIO_31_LIVE_MODEL,
+  'qwen-live': DASHSCOPE_AUDIO_31_LIVE_MODEL,
+  'qwen-audio-3.1-live': DASHSCOPE_AUDIO_31_LIVE_MODEL,
+})
+
 export function legacyRealtimeModel(provider) {
-  return LEGACY_OPENAI_MODELS[String(provider || '').trim().toLowerCase()]
+  const name = String(provider || '').trim().toLowerCase()
+  return LEGACY_OPENAI_MODELS[name] || LEGACY_DASHSCOPE_MODELS[name]
 }
 
 const LEGACY_FIELDS = {
   dashscope: {
     API_KEY: ['DASHSCOPE_API_KEY'], URL: ['QWEN_AUDIO_REALTIME_BASE_URL', 'QWEN_AUDIO_REALTIME_ENDPOINT'],
-  },
-  'qwen-audio-live': {
-    API_KEY: ['DASHSCOPE_API_KEY'],
   },
   stepfun: {
     API_KEY: ['STEPFUN_API_KEY'], URL: ['STEPFUN_REALTIME_URL'],
@@ -68,11 +72,6 @@ export function legacyRealtimeEnvironment(env, provider, { deferModelVoice = fal
     const key = 'QWEN_AUDIO_REALTIME_' + suffix
     const source = [key, ...(fields?.[suffix] || [])].find(name => env[name] !== undefined)
     if (source) result[key] = env[source]
-  }
-  if (provider === 'qwen-audio-live' && !String(result.QWEN_AUDIO_REALTIME_URL || '').trim()
-    && String(env.DASHSCOPE_WORKSPACE_ID || '').trim()) {
-    result.QWEN_AUDIO_REALTIME_URL = 'wss://' + String(env.DASHSCOPE_WORKSPACE_ID).trim()
-      + '.cn-beijing.maas.aliyuncs.com/api-ws/v1/live'
   }
   if (provider === 'dashscope') {
     if (result.QWEN_AUDIO_REALTIME_URL === undefined && String(env.DASHSCOPE_WORKSPACE_ID || '').trim()) {
