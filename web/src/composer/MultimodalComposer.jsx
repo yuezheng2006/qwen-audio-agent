@@ -155,19 +155,21 @@ export default function MultimodalComposer({
       }}
     />}
     <div className="composer-row">
-      <button
-        className="composer-attach"
-        ref={resourceTrigger}
-        disabled={sending}
-        type="button"
-        title="添加图片、文件或本机资源"
-        aria-label={t('添加图片或文件')}
-        onClick={() => setResourceOpen(true)}
-      ><Plus size={18} strokeWidth={1.8} aria-hidden="true" /></button>
-      <button className="composer-photo" type="button" disabled={sending} title={t('拍照')} aria-label={t('拍照')}
-        onClick={() => setPhotoOpen(true)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l2-3h4l2 3h4v15H4V6z" /><circle cx="12" cy="13" r="4" /></svg>
-      </button>
+      <div className="composer-tools" role="group" aria-label={t('添加内容')}>
+        <button
+          className="composer-attach"
+          ref={resourceTrigger}
+          disabled={sending}
+          type="button"
+          title={t('添加图片、文件或本机资源')}
+          aria-label={t('添加图片、文件或本机资源')}
+          onClick={() => setResourceOpen(true)}
+        ><Plus size={18} strokeWidth={1.8} aria-hidden="true" /></button>
+        <button className="composer-photo" type="button" disabled={sending} title={t('拍照')} aria-label={t('拍照')}
+          onClick={() => setPhotoOpen(true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l2-3h4l2 3h4v15H4V6z" /><circle cx="12" cy="13" r="4" /></svg>
+        </button>
+      </div>
       <input
         ref={picker}
         type="file"

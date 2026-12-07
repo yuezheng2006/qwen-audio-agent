@@ -14,6 +14,14 @@ const SEARCH_HTML = `<html><ol id="b_results">
 <li class="b_footerItems_icp"><h2><a href="https://footer.example/">footer</a></h2></li>
 </ol></html>`
 
+test('decodes HTML entities once and preserves unknown named entities', () => {
+  const html = SEARCH_HTML.replace(
+    'First</strong>',
+    'First &amp;lt; &unknown;</strong>',
+  )
+  assert.equal(parseBingHtmlResults(html)[0].title, 'First &lt; &unknown; & current')
+})
+
 test('prefers the HTML web search page and parses b_algo results', async () => {
   const requests = []
   const provider = new BingWebSearchProvider({

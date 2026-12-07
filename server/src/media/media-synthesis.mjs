@@ -33,6 +33,7 @@ export function createSegmentSynthesisAdapter({
       if (!profile) throw new TypeError('voiceProfileId is required')
       const outputs = []
       for (const [index, segment] of source.entries()) {
+        options.signal?.throwIfAborted()
         const result = await synthesize({
           ...options,
           segment: { ...segment },
@@ -41,7 +42,10 @@ export function createSegmentSynthesisAdapter({
           outputRef: `${String(outputDir).replace(/\/+$/, '')}/synth-${index + 1}.wav`,
         })
         const audioRef = typeof result === 'string' ? result : result?.audioRef
-        outputs.push(normalizeAudioSegment(segment, audioRef, index))
+        outputs.push({ ...normalizeAudioSegment(segment, audioRef, index),
+          ...(Number.isFinite(result?.audioDurationMs) && result.audioDurationMs > 0
+            ? { audioDurationMs: result.audioDurationMs } : {}),
+        })
       }
       return {
         artifactId: 'synthesized_segments',

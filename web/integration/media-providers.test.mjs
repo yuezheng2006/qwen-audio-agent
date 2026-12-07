@@ -127,3 +127,31 @@ test('studio dubbing: result fetch recovers and exports a local blob instead of 
   await link.click()
   assert.equal((await downloaded).suggestedFilename(), '配音结果.wav')
 })
+
+test('studio dubbing: failed timing report edits and regenerates one segment', { timeout: 90000 }, async t => {
+  const fixture = await browserFixture(t)
+  const p = await fixture.browser.newPage({ viewport: { width: 640, height: 800 } })
+  const errors = []
+  p.on('pageerror', error => errors.push(error.message))
+  await p.route('**/api/voice/profiles', r => r.fulfill({ json: { profiles: [] } }))
+  await p.route('**/api/media/assets', r => r.fulfill({ json: { source_ref: '/tmp/mock.wav' } }))
+  await p.route('**/api/media/jobs', r => r.fulfill({ json: { job: {
+    id: 'timing-job', status: 'failed', error: '配音超出片段时长', review: {},
+    quality: [{ segmentId: 's1', text: '很长的译文', startMs: 0, endMs: 1000, audioDurationMs: 2000, targetDurationMs: 1000, status: 'overflow', refinement: 'unchanged' }],
+  } } }))
+  let request
+  await p.route('**/api/media/jobs/timing-job/segments/s1/regenerate', r => {
+    request = r.request().postDataJSON()
+    return r.fulfill({ json: { job: { id: 'revised-job', status: 'failed', error: '测试重生成任务已提交' } } })
+  })
+  await openStudio(p, fixture.url)
+  await openStudioView(p, '视频配音')
+  await p.getByLabel('选择配音媒体').setInputFiles({ name: 'sample.wav', mimeType: 'audio/wav', buffer: Buffer.from('mock') })
+  await p.getByRole('button', { name: '开始配音', exact: true }).click()
+  await p.getByText('超出可用时长，请精简译文', { exact: false }).waitFor()
+  await p.getByLabel('修改此片段译文').fill('短译文')
+  await p.getByRole('button', { name: '仅重新生成此片段并合成', exact: true }).click()
+  await p.getByText('测试重生成任务已提交', { exact: true }).waitFor()
+  assert.deepEqual(request, { text: '短译文' })
+  assert.deepEqual(errors, [])
+})

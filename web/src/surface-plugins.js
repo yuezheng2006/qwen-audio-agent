@@ -16,6 +16,7 @@ const BUILTIN_SURFACE_PLUGINS = [
   { id: 'catalogue', label: '模型与配置', description: '本机模型与服务。', icon: 'faders', placement: 'rail', view: 'catalogue', defaultEnabled: true },
   { id: 'podcast', label: '播客', description: '单人、栏目和有声内容。', icon: 'waveform', placement: 'rail', view: 'podcast', defaultEnabled: true },
   { id: 'transcribe', label: '转录', description: '音频转文字。', icon: 'file', placement: 'rail', view: 'transcribe', defaultEnabled: false },
+  { id: 'idea-inbox', label: '口喷需求', description: '从语音整理开发需求卡。', icon: 'notes', placement: 'rail', view: 'idea-inbox', defaultEnabled: true },
   { id: 'translate', label: '翻译', description: '实时翻译。', icon: 'translate', placement: 'rail', view: 'translate', defaultEnabled: false },
   { id: 'singing', label: '音乐创作', description: '从灵感、歌词到歌曲。', icon: 'music', placement: 'rail', view: 'singing', defaultEnabled: true },
   { id: 'library', label: '资料', description: '知识与人格资料。', icon: 'list', placement: 'footer', view: null, defaultEnabled: true },

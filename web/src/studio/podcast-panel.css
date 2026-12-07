@@ -2,7 +2,7 @@
 #root .voice-studio-app .voice-studio-stage > [role="tabpanel"] > .podcast-panel,
 #root .podcast-panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   align-content: start;
   gap: 0;
   min-width: 0;

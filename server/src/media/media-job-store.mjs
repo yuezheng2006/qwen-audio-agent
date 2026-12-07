@@ -5,9 +5,9 @@ import { randomUUID } from 'node:crypto'
 const TERMINAL = new Set(['completed', 'failed', 'cancelled'])
 const STATUSES = new Set([...TERMINAL, 'queued', 'running', 'paused'])
 const ID = /^media_[a-zA-Z0-9_-]+$/
-const FIELDS = ['id', 'status', 'mode', 'currentPhase', 'sourceRef', 'sourceLanguage', 'targetLanguage', 'phases', 'artifacts', 'error', 'errorCode', 'createdAt', 'updatedAt', 'transcript', 'outputRef', 'filename']
+const FIELDS = ['id', 'status', 'mode', 'currentPhase', 'sourceRef', 'sourceLanguage', 'targetLanguage', 'phases', 'artifacts', 'error', 'errorCode', 'createdAt', 'updatedAt', 'transcript', 'outputRef', 'filename', 'quality', 'review']
 
-// Persist results and ownership, never request credentials or executable retry input.
+// Persist results and ownership, never credentials or arbitrary request options.
 function snapshot(job) {
   return JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.filter(key => job[key] !== undefined).map(key => [key, job[key]]))))
 }

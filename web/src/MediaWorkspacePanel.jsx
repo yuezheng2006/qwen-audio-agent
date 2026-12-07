@@ -45,6 +45,7 @@ export default function MediaWorkspacePanel({ open }) {
   const submittedName = useRef('')
   useEffect(() => () => { if (outputHref.current) URL.revokeObjectURL(outputHref.current) }, [])
   const [outputAttempt, setOutputAttempt] = useState(0)
+  const [segmentEdits, setSegmentEdits] = useState({})
   const compatibleProfiles = profiles.filter(profile => profile.provider === ttsProvider)
   const selectedVoiceId = ['macos-say', 'piper'].includes(ttsProvider) ? 'system-default' : compatibleProfiles.some(profile => profile.id === voiceProfileId) ? voiceProfileId : compatibleProfiles[0]?.id || ''
   const taskActive = busy || ['queued', 'running'].includes(job?.status)
@@ -105,6 +106,22 @@ export default function MediaWorkspacePanel({ open }) {
     setBusy(true); setError('')
     try { const result = await readJson(await fetch(apiUrl(`media/jobs/${encodeURIComponent(job.id)}/cancel`), { method: 'POST', signal: AbortSignal.timeout(15000) })); if (!result.job?.id || !result.job.status) throw new Error('服务没有返回有效取消状态'); epoch.current += 1; setJob(result.job) }
     catch (reason) { setError(`取消尚未确认：${reason.message}`) }
+    finally { setBusy(false) }
+  }
+
+  const regenerate = async item => {
+    if (taskActive || !job?.id) return
+    setBusy(true); setError('')
+    try {
+      const result = await readJson(await fetch(apiUrl(`media/jobs/${encodeURIComponent(job.id)}/segments/${encodeURIComponent(item.segmentId)}/regenerate`), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: segmentEdits[`${job.id}:${item.segmentId}`] ?? item.text }),
+        signal: AbortSignal.timeout(45000),
+      }))
+      if (!result.job?.id || !result.job.status) throw new Error('服务没有返回有效配音任务。')
+      epoch.current += 1
+      setJob(result.job)
+    } catch (reason) { setError(reason.message) }
     finally { setBusy(false) }
   }
 
@@ -210,6 +227,24 @@ export default function MediaWorkspacePanel({ open }) {
         <div className="media-phase-list">
           {(job.phases || []).map(phase => <div key={phase.name} className={`media-phase ${phase.status}`}><i />{PHASE_LABELS[phase.name] || phase.name}<span>{phase.status === 'completed' ? '完成' : phase.status === 'running' ? '进行中' : phase.status === 'failed' ? '失败' : '等待'}</span></div>)}
         </div>
+        {job.quality?.length > 0 && <details open={job.status === 'failed'}>
+          <summary>片段质量（{job.quality.length}）</summary>
+          <p>语速调整限制为 0.85–1.25 倍；较短语音保留尾部静音，超长语音停止输出以避免截断。</p>
+          <ol>{job.quality.map((item, index) => <li key={item.segmentId || index}>
+            <strong>{(item.startMs / 1000).toFixed(1)}–{(item.endMs / 1000).toFixed(1)} 秒</strong>
+            <p>{item.text}</p>
+            {job.review && ['completed', 'failed'].includes(job.status) && <div>
+              <label>修改此片段译文<textarea maxLength={5000} disabled={taskActive}
+                value={segmentEdits[`${job.id}:${item.segmentId}`] ?? item.text ?? ''}
+                onChange={event => setSegmentEdits(current => ({ ...current, [`${job.id}:${item.segmentId}`]: event.target.value }))} /></label>
+              <button type="button" disabled={taskActive || !(segmentEdits[`${job.id}:${item.segmentId}`] ?? item.text ?? '').trim()} onClick={() => regenerate(item)}>仅重新生成此片段并合成</button>
+            </div>}
+            <p>{({ overflow: '超出可用时长，请精简译文', padded: '已补尾部静音', ok: '时长适配完成', failed: '时长处理失败' }[item.status] || '已检查')}
+              {item.refinement === 'selected' ? ' · 已采用精简译文' : item.refinement === 'failed' ? ' · 自动精简未成功' : ''}
+              {` · 生成 ${(item.audioDurationMs / 1000).toFixed(2)} 秒 / 目标 ${(item.targetDurationMs / 1000).toFixed(2)} 秒`}</p>
+          </li>)}</ol>
+          <p>时长适配不代表翻译准确，仍需试听核对。</p>
+        </details>}
         {outputLoading && <p role="status">正在读取配音结果，请稍候…</p>}
         {job.status === 'completed' && output?.jobId !== job.id && !outputLoading && <button type="button" className="studio-quiet-button" onClick={() => setOutputAttempt(value => value + 1)}>重新获取配音结果</button>}
       </section>}

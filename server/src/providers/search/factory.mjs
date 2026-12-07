@@ -14,7 +14,7 @@ export function createWebSearchProvider(config, options = {}) {
   if (provider === 'so360' || provider === 'ddgs') {
     return new So360WebSearchProvider(options)
   }
-  if (provider === 'mcp' || provider === 'bailian') {
+  if (provider === 'mcp' || provider === 'bailian' || provider === 'keenable' || provider === 'parallel') {
     return new McpWebSearchProvider({
       url: config.webSearchMcpUrl,
       token: config.webSearchMcpToken,
@@ -25,6 +25,16 @@ export function createWebSearchProvider(config, options = {}) {
             label: 'Bailian Web Search MCP',
             requiresToken: true,
           }
+        : {}),
+      ...(provider === 'keenable'
+        ? {
+            key: 'keenable-mcp',
+            label: 'Keenable Web Search MCP',
+            toolArguments: { output_format: 'json', snippet_max_length: 1200 },
+          }
+        : {}),
+      ...(provider === 'parallel'
+        ? { key: 'parallel-mcp', label: 'Parallel Web Search MCP' }
         : {}),
       ...options,
     })

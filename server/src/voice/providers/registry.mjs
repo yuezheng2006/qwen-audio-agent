@@ -47,6 +47,7 @@ class BuiltinRealtimeProviderRegistry extends RealtimeProviderRegistry {
 
 export const defaultRealtimeProviderRegistry = new BuiltinRealtimeProviderRegistry({
   providers: [
+    cascadeProvider,
     dashscopeProvider,
     dashscopeLiveProvider,
     stepfunProvider,
@@ -118,6 +119,7 @@ export function describeActiveRealtime(requested, {
  * Runtime extensions belong in a RealtimeProviderRegistry instance instead.
  */
 export const REALTIME_PROVIDERS = Object.freeze({
+  cascade: cascadeProvider,
   dashscope: dashscopeProvider,
   'dashscope-live': dashscopeLiveProvider,
   stepfun: stepfunProvider,

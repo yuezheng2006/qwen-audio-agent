@@ -666,7 +666,19 @@ export default function useRealtimeVoice({
       buffer.copyToChannel(samples, 0)
       source = context.createBufferSource()
       source.buffer = buffer
-      source.connect(context.destination)
+      let analyser = waveformAnalysers.current.output
+      if (!analyser || analyser.context !== context) {
+        analyser = context.createAnalyser()
+        analyser.fftSize = 256
+        analyser.connect(context.destination)
+        waveformAnalysers.current.output = analyser
+      }
+      source.connect(analyser)
+      if (sampleRate === OUTPUT_RATE) {
+        for (const listener of outputPcmListeners.current) {
+          try { listener(samples) } catch { /* avatar spectrum must not stop playback */ }
+        }
+      }
       // Remote playback has already accumulated real PCM in its jitter queue.
       // This small Web Audio lead is only for stable source scheduling.
       const leadSeconds = audioSchedulingLeadSeconds()

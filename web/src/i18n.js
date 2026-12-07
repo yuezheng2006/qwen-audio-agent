@@ -166,6 +166,8 @@ const translations = {
   '“帮我查一下今天的 AI 新闻，并整理成三点摘要。”': '"Look up today\'s AI news and summarize it in three points."',
   '输入文字，或粘贴、拖入图片和文件': 'Type a message, or paste and drop images and files',
   '输入文字或图片': 'Type text or add an image',
+  '添加内容': 'Add content',
+  '添加图片、文件或本机资源': 'Add images, files, or local resources',
   '添加图片或文件': 'Add images or files',
   '移除附件': 'Remove attachment',
   '发送': 'Send',

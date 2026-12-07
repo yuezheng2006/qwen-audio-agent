@@ -4,6 +4,15 @@
  */
 export const SERVICE_CREDENTIALS = Object.freeze([
   {
+    key: 'LING_STUDIO_API_KEY',
+    group: '语音理解',
+    label: 'Ling Studio',
+    product: 'Ming-3.0-audio-flash',
+    detail: '语音理解与口述需求整理；音频上传至蚂蚁百灵 API',
+    applyUrl: 'https://chat.ant-ling.com',
+    applyLabel: '去 Ling Studio 开通',
+  },
+  {
     key: 'DASHSCOPE_API_KEY',
     group: '语音与合成',
     label: '阿里云百炼',

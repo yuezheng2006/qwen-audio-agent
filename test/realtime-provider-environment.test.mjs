@@ -88,11 +88,21 @@ for (const provider of REALTIME_PROVIDERS) {
 }
 
 test('legacy credential fallback never borrows another provider key', () => {
-  for (const provider of REALTIME_PROVIDERS.filter(item => item.key !== 'dashscope')) {
+  for (const provider of REALTIME_PROVIDERS.filter(item => !['dashscope', 'qwen-audio-live'].includes(item.key))) {
     assert.equal(resolveRealtimeFrontendConfiguration({
       QWEN_AUDIO_REALTIME_PROVIDER: provider.key, DASHSCOPE_API_KEY: 'dash-only',
     }).credential, '')
   }
+  assert.equal(resolveRealtimeFrontendConfiguration({
+    QWEN_AUDIO_REALTIME_PROVIDER: 'qwen-audio-live', DASHSCOPE_API_KEY: 'dash-only',
+  }).credential, 'dash-only')
+})
+
+test('Qwen Audio Live derives its workspace endpoint from the existing Workspace ID', () => {
+  const active = resolveRealtimeFrontendConfiguration({
+    QWEN_AUDIO_REALTIME_PROVIDER: 'qwen-audio-live', DASHSCOPE_WORKSPACE_ID: 'workspace-test',
+  }).active
+  assert.equal(active.endpoint, 'wss://workspace-test.cn-beijing.maas.aliyuncs.com/api-ws/v1/live')
 })
 
 test('DashScope audio and both Omni APIs use one explicit voice setting', () => {

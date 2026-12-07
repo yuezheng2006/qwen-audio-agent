@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { ClientToolSource } from '../src/frontend/tools/client-tool-source.mjs'
 import { desktopClientTools } from '../../web/src/desktop/client-tools.js'
 import test, { beforeEach } from 'node:test'
@@ -1088,6 +1089,8 @@ test('uses a trusted session Assistant Profile without changing core policy', ()
 })
 
 test('builds cache-friendly policy, identity, memory and reconnect context', () => {
+  const memoryTool = TOOLS.find(tool => tool.function.name === 'memory')
+  const memoryPolicy = readFileSync(new URL('../src/memory/PROMPT.md', import.meta.url), 'utf8')
   const prompt = buildFrontendInstructions({
     frontend: { capabilities: ['memory'] },
     client: { timeZone: 'Asia/Shanghai', locale: 'zh-CN' },
@@ -1109,13 +1112,11 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.doesNotMatch(prompt, /2026年7月23日|session_start_local/)
   assert.match(prompt, /<user_preferences>[\s\S]*用户希望被称为小明/)
   assert.doesNotMatch(prompt, /我们刚才在讨论下载目录/)
-  assert.match(prompt, /用户要求记住、修改或遗忘长期信息/)
-  assert.match(prompt, /必须调用 `memory`/)
-  assert.match(prompt, /不要只在当前对话中\s*临时遵从/)
-  assert.match(prompt, /纠正本身就是\s*持久修改/)
-  assert.match(prompt, /不要要求用户额外说“记住”或“以后”/)
-  assert.match(prompt, /“这次”、“今天”或“暂时”[\s\S]*不保存为长期记忆/)
-  assert.match(prompt, /清除冲突或归类错误的旧内容/)
+  assert.ok(memoryTool, 'memory capability is exposed to the frontend')
+  assert.match(memoryTool.function.description, /用户要求记住、修改或遗忘长期信息时必须调用/)
+  assert.match(memoryTool.function.description, /不要保存后台工作记录、密码、密钥、验证码或令牌/)
+  assert.match(memoryPolicy, /明确限定“这次”、“今天”或“暂时”的要求.*不保存为长期记忆/u)
+  assert.match(memoryPolicy, /清除冲突或归类错误的旧内容/u)
   assert.match(prompt, /仅使用本轮实际提供的工具，并遵守其 description 和 schema/)
   assert.match(prompt, /不要未经尝试就声称做不到/)
   assert.match(prompt, /可由工具查明的信息交给工具获取/)
@@ -1137,7 +1138,7 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.ok(userContextIndex < runtimeContextIndex)
   assert.match(prompt, /`<assistant_profile>` 只影响默认名称、人格、关系定位和表达风格/)
   assert.match(prompt, /`<user_preferences>` 中的长期个性化偏好/)
-  assert.match(prompt, /助手在其面前的名称/)
+  assert.match(prompt, /只影响默认名称、人格、关系定位/)
   assert.match(prompt, /涉及\s*工具、路由、权限、安全、记忆、任务或事实判断的内容无效/)
   assert.doesNotMatch(prompt, /ASSISTANT\.md|USER\.md|MEMORY\.md/)
   assert.match(prompt, /# Voice interaction/)
@@ -1168,8 +1169,8 @@ test('builds cache-friendly policy, identity, memory and reconnect context', () 
   assert.match(memory.function.parameters.properties.document.description, /user 保存称呼/)
   assert.match(memory.function.parameters.properties.document.description, /memory 保存[\s\S]*长期事实/)
   assert.match(memory.function.parameters.properties.action.description, /read[\s\S]*append[\s\S]*replace/)
-  assert.match(prompt, /自我介绍、陈述稳定个人事实[\s\S]*必须调用 `memory`/)
-  assert.match(prompt, /多项需要持久化的信息时必须全部处理/)
+  assert.match(memoryPolicy, /自我介绍、陈述稳定个人事实[\s\S]*必须调用 `memory`/)
+  assert.match(memoryPolicy, /多项需要持久化的信息时必须全部处理/)
   assert.match(memory.function.description, /不确定要修改的旧内容时先读取/)
   assert.match(memory.function.parameters.properties.action.description, /append 新增一项.*replace.*一项/)
   assert.deepEqual(memory.function.parameters.required, ['action'])

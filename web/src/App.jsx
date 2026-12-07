@@ -6,7 +6,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { APP_RAIL_CORE, APP_RAIL_FOOTER, APP_RAIL_VERTICALS, conversationMicChromeVisible, railItemIsActive } from './app-rail.js'
+import { conversationMicChromeVisible } from './app-rail.js'
+import WorkspaceSidebar from './workspace/WorkspaceSidebar.jsx'
 import { readSurfaceEnabled, writeSurfaceEnabled } from './surface-plugins.js'
 import { Icon } from './ui/icons.jsx'
 import { TiltPressButton } from './ui/index.js'
@@ -51,21 +52,6 @@ import {
 } from './desktop-bridge.js'
 
 installNativeGatewayTransport()
-
-const RAIL_ICONS = {
-  home: 'home',
-  conversation: 'chat',
-  podcast: 'waveform',
-  gallery: 'books',
-  design: 'wand',
-  clone: 'fingerprint',
-  transcribe: 'file',
-  translate: 'translate',
-  singing: 'music',
-  catalogue: 'faders',
-  library: 'list',
-  settings: 'gear',
-}
 
 import {
   isBuiltinOrbSkin,
@@ -121,6 +107,7 @@ import {
 } from './desktop/desktop-client-settings.js'
 import { apiUrl } from './app-paths.js'
 import ConversationAudioPanel from './ConversationAudioPanel.jsx'
+import ConversationSessionInspector from './ConversationSessionInspector.jsx'
 import ConversationHeaderControls from './ConversationHeaderControls.jsx'
 import { conversationStatus, capturePrimaryAction, hearingFromRms, sessionChip } from './conversation-status.js'
 import AudioOrb from './audio-ui/AudioOrb.jsx'
@@ -1786,7 +1773,7 @@ export default function App() {
         )}
       </div>
       <div className="topbar-actions">
-        {desktopOrbMode && <div className="status">
+        {desktopOrbMode && conversation.phase !== 'occupied' && <div className="status">
           <i className={headerOrbVisualState} /><span>{showVoiceStudio ? ({ idle: '待命', listening: '正在听', processing: '处理中', speaking: '正在说', working: '任务处理中', starting: '启动中', error: '连接异常' }[headerOrbVisualState] || '待命') : (conversation.caption || conversation.label)}</span>
         </div>}
       {desktopOrbMode && realtimeProviders.length > 1 && <select
@@ -1808,7 +1795,7 @@ export default function App() {
         title={desktopOrbMode ? t('新会话') : undefined}
       ><span className="action-icon" aria-hidden="true">＋</span><span className="action-label">{t('新会话')}</span></button>
       {!desktopOrbMode && <ConversationHistory currentId={sessionId} onOpen={openConversation} onNew={resetSession} />}
-      {!desktopOrbMode && !showVoiceStudio && !showDomainLibrary && !showSettings && (
+      {!desktopOrbMode && !showVoiceStudio && !showDomainLibrary && !showSettings && conversation.phase !== 'occupied' && (
         <span className="conversation-status-chip" data-tone={voiceChip.tone} role="status">
           <i aria-hidden="true" />
           {voiceChip.label}
@@ -1856,71 +1843,13 @@ export default function App() {
       </div>
     </header>
 
-    {!desktopOrbMode && <aside className="app-rail" aria-label={t('工作区导航')}>
-      <nav className="rail-nav">
-        <div className="rail-group">
-          {APP_RAIL_CORE.map(item => {
-            const active = railItemIsActive(item.id, workspaceState)
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`rail-item${active ? ' active' : ''}`}
-                aria-label={item.label}
-                title={item.label}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => openWorkspace(item.id, item.view)}
-              >
-                <Icon name={RAIL_ICONS[item.id]} size={24} />
-              </button>
-            )
-          })}
-        </div>
-        <div className="rail-group rail-vertical-group rail-vertical">
-          {APP_RAIL_VERTICALS.filter(item => enabledSurfaces.has(item.id)).map(item => {
-            const active = railItemIsActive(item.id, workspaceState)
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`rail-item rail-vertical${active ? ' active' : ''}`}
-                aria-label={item.label}
-                title={item.label}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => openWorkspace(item.id, item.view)}
-              >
-                <Icon name={RAIL_ICONS[item.id]} size={24} />
-              </button>
-            )
-          })}
-        </div>
-      </nav>
-      <div className="rail-group rail-end">
-        {APP_RAIL_FOOTER.filter(item => item.id === 'settings' || enabledSurfaces.has(item.id)).map(item => {
-          const active = railItemIsActive(item.id, workspaceState)
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`rail-item${item.id === 'settings' ? ' rail-settings' : ''}${active ? ' active' : ''}`}
-              aria-label={item.label}
-              title={item.label}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => openWorkspace(item.id, item.view)}
-            >
-              <Icon name={RAIL_ICONS[item.id]} size={24} />
-            </button>
-          )
-        })}
-      </div>
-      <div className="rail-footer">
-        <span
-          className={`rail-health${healthValidated ? ' ready' : ''}`}
-          aria-label={healthValidated ? t('本地已连接') : t('正在连接')}
-          title={backend?.label || '本地 Agent'}
-        />
-      </div>
-    </aside>}
+    {!desktopOrbMode && <WorkspaceSidebar
+      enabledSurfaces={enabledSurfaces}
+      workspaceState={workspaceState}
+      onNavigate={openWorkspace}
+      healthValidated={healthValidated}
+      backendLabel={backend?.label}
+    />}
 
     <OnboardingDialog
       open={onboarding.open}
@@ -2002,6 +1931,19 @@ export default function App() {
         enabledSurfaces={enabledSurfaces}
       />
       <div className={`conversation-canvas${showTranscript ? ' is-transcript' : ''}`}>
+      {!turns.length && !desktopOrbMode && <div className="conversation-opening">
+        <AgentExperiencePanel
+          gatewayReady={healthValidated}
+          backend={backend}
+          voiceConnectionState={conversation.phase === 'occupied' || voice.connectionBlocked ? 'occupied' : voice.connectionState}
+          memory={runtimeSnapshot?.frontendMemory}
+          listening={conversation.chrome === 'listening'}
+          speaking={conversation.chrome === 'speaking'}
+          onExample={text => setComposerDraft({ id: crypto.randomUUID(), text })}
+          onTakeover={() => voice.takeoverConnection()}
+          onOpenCatalogue={() => { setStudioInitialView('catalogue'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }}
+        />
+      </div>}
       <div
         className="messages"
         ref={messagesRef}
@@ -2021,16 +1963,6 @@ export default function App() {
             readSamples={voice.readAudioSamples}
           />
         )}
-        {!turns.length && !desktopOrbMode && <AgentExperiencePanel
-          gatewayReady={healthValidated}
-          backend={backend}
-          voiceConnectionState={voice.connectionBlocked ? 'occupied' : voice.connectionState}
-          memory={runtimeSnapshot?.frontendMemory}
-          listening={conversation.chrome === 'listening'}
-          speaking={conversation.chrome === 'speaking'}
-          onExample={text => setComposerDraft({ id: crypto.randomUUID(), text })}
-          onOpenCatalogue={() => { setStudioInitialView('catalogue'); setShowSettings(false); setShowVoiceStudio(true); setShowDomainLibrary(false) }}
-        />}
         {turns.map(turn => <section
           key={turn.id}
           className={`conversation-turn${turn.standalone ? ' standalone' : ''}`}
@@ -2040,7 +1972,7 @@ export default function App() {
           {turn.afterActivities.map(renderMessage)}
         </section>)}
       </div>
-      <ConversationAudioPanel digitalHumanMock={digitalHumanMock} avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} subscribeOutputPcm={voice.subscribeOutputPcm} transcriptOpen={showTranscript} onToggleTranscript={() => setShowTranscript(visible => !visible)} onHangup={disableVoice} onAction={() => {
+      <ConversationAudioPanel digitalHumanMock={digitalHumanMock} avatar={!desktopOrbMode ? voice.avatar : undefined} avatarMuted={voice.avatarMuted} onStartAvatar={voice.startAvatar} onStopAvatar={voice.stopAvatar} onAvatarReady={voice.avatarReady} status={conversation} microphoneEnabled={voiceEnabled} microphoneReady={voiceEnabled && voice.inputReady} outputActive={voice.outputActive} outputMuted={false} waitingForReply={conversation.chrome === 'thinking'} onStopPlayback={() => voice.interrupt()} readSamples={voice.readAudioSamples} subscribeOutputPcm={voice.subscribeOutputPcm} transcriptOpen={showTranscript} onToggleTranscript={() => setShowTranscript(visible => !visible)} blockingNoticeInWelcome={!turns.length && !desktopOrbMode} onHangup={disableVoice} onAction={() => {
         const action = capturePrimaryAction(conversation, {
           outputActive: voice.outputActive,
           voiceEnabled,
@@ -2079,28 +2011,15 @@ export default function App() {
       />}
 
       </div>
-      <aside className="session-inspector" aria-label={t('会话信息')}>
-        <div className="inspector-heading">
-          <span className="eyebrow">{t('当前会话')}</span>
-          <span className="inspector-state"><i className={healthValidated ? 'ready' : ''} />{healthValidated ? '网关已连接' : '网关连接中'}</span>
-        </div>
-        <div className="inspector-block">
-          <small>{t('实时前台')}</small>
-          <strong>{frontend.label || t('默认前台')}</strong>
-          <span title={modelStatus.id || undefined}>{modelStatus.metadataStatus === 'current' ? (modelStatus.label || t('当前语音栈')) : t('能力摘要不可用')}</span>
-        </div>
-        <div className="inspector-block">
-          <small>{t('语音状态')}</small>
-          <strong>{conversation.caption || conversation.chrome}</strong>
-        </div>
-        <div className="inspector-block">
-          <small>{t('会话 ID')}</small>
-          <code>{sessionId.slice(0, 8)}</code>
-        </div>
-        <div className="inspector-note">
-          <p>声音负责交流，本地 Agent 执行任务。所选模型可能通过云端推理。</p>
-        </div>
-      </aside>
+      <ConversationSessionInspector
+        gatewayReady={healthValidated}
+        frontend={frontend}
+        modelStatus={modelStatus}
+        conversation={conversation}
+        sessionId={sessionId}
+        speakerName={speakerName}
+        onExample={text => setComposerDraft({ id: crypto.randomUUID(), text })}
+      />
 
     </section>
     <DemoLibraryPanel open={showDemos} onOpenChange={setShowDemos}

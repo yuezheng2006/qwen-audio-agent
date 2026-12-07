@@ -38,6 +38,18 @@
 .dictation-example { font-size: 24px; font-weight: 500; letter-spacing: .02em; }
 .dictation-example span { color: var(--color-text-secondary, #566477); padding: 0 6px; }
 .dictation-retry { margin-top: 18px; }
+.dictation-history { margin-top: 18px; border-top: 1px solid var(--dictation-line); }
+.dictation-history > summary { display: flex; align-items: center; min-height: 38px; color: var(--color-text-secondary, #566477); }
+.dictation-history-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
+.dictation-history-actions span { flex: 1 1 220px; color: var(--color-text-secondary, #566477); font-size: 12px; }
+.dictation-history-actions button, .dictation-history-remove { border: 1px solid var(--dictation-line); border-radius: 8px; padding: 4px 9px; background: transparent; color: inherit; font-size: 12px; }
+.dictation-history ul { display: grid; gap: 6px; max-height: 240px; overflow: auto; padding: 0; margin: 0; list-style: none; }
+.dictation-history li { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.dictation-history-entry { display: grid; flex: 1; min-width: 0; gap: 3px; border: 1px solid var(--dictation-line); border-radius: 8px; padding: 8px 10px; background: transparent; color: inherit; text-align: left; }
+.dictation-history-entry time { color: var(--color-text-secondary, #566477); font-size: 11px; }
+.dictation-history-entry span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.dictation-history-remove { align-self: center; white-space: nowrap; }
+.dictation-history-empty { margin: 0 0 10px; color: var(--color-text-secondary, #566477); font-size: 12px; }
 .dictation-panel :is(button, input, textarea, summary):focus-visible { outline: 2px solid var(--color-focus-ring, #387b78); outline-offset: 3px; }
 .dictation-panel button { min-height: 36px; cursor: pointer; }
 .dictation-panel button:disabled { cursor: not-allowed; opacity: .55; }

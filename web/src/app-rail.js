@@ -10,6 +10,7 @@ export const APP_RAIL_VERTICALS = [
   { id: 'design', label: '声音设计', view: 'design' },
   { id: 'clone', label: '声音克隆', view: 'clone' },
   { id: 'transcribe', label: '转录', view: 'transcribe' },
+  { id: 'idea-inbox', label: '口述需求', view: 'idea-inbox' },
   { id: 'translate', label: '翻译', view: 'translate' },
   { id: 'singing', label: '歌曲', view: 'singing' },
   { id: 'catalogue', label: '模型与配置', view: 'catalogue' },

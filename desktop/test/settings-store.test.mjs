@@ -153,6 +153,9 @@ test('the unified form persists Gateway settings and desktop preferences separat
   const saved = store.save({
     realtimeApiKey: 'sk-local', gatewayUrl: 'https://gateway.example',
     orbSkin: 'goo', language: 'en', wakeWordEnabled: true,
+    wakeWordPhrases: '小峰小峰,Hey Agent', wakeWordThreshold: 0.3,
+    wakeWordKeywordThresholds: '小峰小峰=0.2,Hey Agent=0.35',
+    wakeWordMaxActivePaths: 8, wakeWordDualStream: true,
     autoHideSeconds: 300, wakeShortcut: 'CommandOrControl+Shift+Space',
   })
   const gateway = readFileSync(store.path, 'utf8')
@@ -161,8 +164,15 @@ test('the unified form persists Gateway settings and desktop preferences separat
   assert.doesNotMatch(gateway, /ORB_|DESKTOP_|WAKE_|QWEN_AUDIO_AGENT_URL/)
   assert.doesNotMatch(client, /REALTIME_|AGENT_PROTOCOL/)
   assert.match(client, /QWEN_AUDIO_WAKE_WORD_ENABLED=true/)
+  assert.match(client, /QWEN_AUDIO_WAKE_WORD_PHRASES="小峰小峰,Hey Agent"/)
+  assert.match(client, /QWEN_AUDIO_WAKE_WORD_KEYWORD_THRESHOLDS="小峰小峰=0.2,Hey Agent=0.35"/)
+  assert.match(client, /QWEN_AUDIO_WAKE_WORD_MAX_ACTIVE_PATHS=8/)
+  assert.match(client, /QWEN_AUDIO_WAKE_WORD_DUAL_STREAM=true/)
   assert.match(client, /QWEN_AUDIO_AGENT_URL=https:\/\/gateway.example/)
-  assert.deepEqual(createSettingsStore({ ...options, env: {} }).load(), saved)
+  const restartedSettings = createSettingsStore({ ...options, env: {} }).load()
+  assert.deepEqual(restartedSettings, saved)
+  assert.equal(restartedSettings.wakeWordPhrases, '小峰小峰,Hey Agent')
+  assert.equal(restartedSettings.wakeWordThreshold, 0.3)
   if (process.platform !== 'win32') {
     assert.equal(statSync(store.clientSettingsPath).mode & 0o777, 0o600)
   }

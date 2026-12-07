@@ -25,7 +25,7 @@ export function createMediaTimingAdapter({
 } = {}) {
   if (typeof runCommand !== 'function') throw new TypeError('runCommand function is required')
   return {
-    async fitSegment({ segment, audioRef, outputRef, audioDurationMs } = {}) {
+    async fitSegment({ segment, audioRef, outputRef, audioDurationMs, signal } = {}) {
       const source = clean(audioRef)
       const output = clean(outputRef)
       const startMs = Number(segment?.startMs)
@@ -40,14 +40,27 @@ export function createMediaTimingAdapter({
         throw new TypeError('audioDurationMs must be positive')
       }
       const targetDurationMs = endMs - startMs
-      const tempo = duration / targetDurationMs
+      const requestedTempo = duration / targetDurationMs
+      const tempo = Math.max(0.85, Math.min(1.25, requestedTempo))
+      const quality = {
+        segmentId: clean(segment?.id), text: clean(segment?.text || segment?.targetText),
+        startMs, endMs, audioDurationMs: duration, targetDurationMs,
+        requestedTempo, tempo,
+        status: requestedTempo > 1.25 ? 'overflow' : requestedTempo < 0.85 ? 'padded' : 'ok',
+      }
+      if (quality.status === 'overflow') {
+        throw Object.assign(new Error('配音超出片段时长，已停止以避免截断语音。请精简译文后重新生成。'), {
+          code: 'media_timing_overflow', quality,
+        })
+      }
+      signal?.throwIfAborted()
       await runCommand(ffmpegPath, [
         '-y', '-i', source,
-        '-filter:a', atempoFilter(tempo),
+        '-filter:a', `${atempoFilter(tempo)},apad`,
         '-t', (targetDurationMs / 1_000).toFixed(6),
         '-c:a', 'pcm_s16le',
         output,
-      ])
+      ], { signal })
       return {
         artifactId: `timed_${clean(segment?.id, 'segment')}`,
         kind: 'audio.timed',
@@ -56,6 +69,7 @@ export function createMediaTimingAdapter({
         startMs: Math.round(startMs),
         endMs: Math.round(endMs),
         durationMs: targetDurationMs,
+        quality,
       }
     },
   }

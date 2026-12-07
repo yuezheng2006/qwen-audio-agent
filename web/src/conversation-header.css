@@ -195,7 +195,7 @@
  .app:not(.desktop-conversation-panel) .client-header .session-action, .app:not(.desktop-conversation-panel) .client-header .header-mic, .app:not(.desktop-conversation-panel) .client-header .conversation-history-trigger { width: var(--control-height-primary); height: var(--control-height-primary); min-width: var(--control-height-primary); padding: 0; }
 }
 /* Shared workspace shell: navigation never changes width or identity between tabs. */
-.app:not(.desktop-conversation-panel) { background: var(--color-chat-page); color: var(--color-chat-ink); }
+.app:not(.desktop-conversation-panel) { --studio-rail-width: 216px; background: var(--color-chat-page); color: var(--color-chat-ink); }
 .app:not(.desktop-conversation-panel) > .app-rail { display: flex; flex-direction: column; align-items: center; position: fixed; inset: var(--layout-app-header-height) auto 0 0; width: var(--studio-rail-width); padding: var(--space-4) var(--space-3); background: var(--color-chat-page); border-right: 1px solid var(--color-chat-rule); z-index: var(--z-rail); }
 .app:not(.desktop-conversation-panel) .app-rail .rail-nav { display: flex; flex-direction: column; gap: var(--layout-section-gap); min-width: 0; min-height: 0; flex: 1; overflow-x: hidden; overflow-y: auto; align-items: center; }
 .app:not(.desktop-conversation-panel) .app-rail .rail-group { display: flex; flex-direction: column; gap: var(--layout-cluster-gap); min-width: 0; align-items: center; }
@@ -231,7 +231,7 @@
 .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library) { grid-template-columns: minmax(0,1fr); }
 @media (min-width: 1200px) {
   .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library):not(.workspace-settings) {
-    grid-template-columns: minmax(0, 1fr) 224px;
+    grid-template-columns: minmax(0, 1fr) 264px;
   }
   .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library):not(.workspace-settings) > .conversation-canvas { grid-column: 1; grid-row: 1; min-height: 0; }
   .app.conversation-workspace:not(.voice-studio-app) > .workspace:not(.workspace-library):not(.workspace-settings) > .session-inspector { display: block; grid-column: 2; grid-row: 1; }

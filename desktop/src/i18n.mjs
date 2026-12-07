@@ -82,6 +82,7 @@ const ENGLISH = {
 
   '休眠后说出下方任一唤醒词；首次启用需下载模型，随后离线识别': 'Say any phrase below while sleeping; the model downloads once, then runs offline',
   '支持中文和常见英文词，最多 8 个，用逗号分隔；建议 3–6 个汉字。生僻字、英文人名及多音字请实际试读验证。': 'Up to 8 Chinese or common English phrases, separated by commas. Verify names and ambiguous pronunciations by speaking them.',
+  '这是当前桌面安装的全局设置；应用后，本机所有语音会话共用这些唤醒词。其他设备需分别配置。': 'These are global settings for this desktop installation. All voice sessions on this device use these phrases; configure other devices separately.',
   '默认 0.25；调高可减少误唤醒，调低更容易触发。保存后自动重载。': 'Default: 0.25. Higher reduces false activations; lower triggers more easily. Reloads after saving.',
   '唤醒引擎未启用': 'Wake engine disabled',
   '正在准备本地唤醒模型…': 'Preparing local wake model…',

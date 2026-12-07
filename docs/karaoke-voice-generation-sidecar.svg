@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="570" viewBox="0 0 1120 570" role="img" aria-labelledby="title desc">
+<title id="title">Drama 3 语音生成与数字人旁路</title>
+<desc id="desc">独立于 K 歌 ASR 的语音生成链路：脚本和参考音色进入 NVIDIA CUDA 上的 ComfyUI Drama 3，输出多角色语音并可交给数字人或视频口型合成。标注 8GB 显存口径。</desc>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8293a7" stroke-width="1.4"/></marker><style>
+text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;fill:#e7edf4}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}.eyebrow{font-size:10px;font-weight:600;letter-spacing:.16em;fill:#8d9db1}.title{font-size:24px;font-weight:650}.sub{font-size:12px;fill:#9eacbd}.box{fill:#202a36;stroke:#74859a;stroke-width:1.2}.green{fill:#202a32;stroke:#75c9a0;stroke-width:1.3}.accent{fill:#282a30;stroke:#f2a66f;stroke-width:1.5}.panel{fill:#1b222c;stroke:#536174;stroke-width:1.2;stroke-dasharray:7 5}.tag{font-size:10px;font-weight:650;letter-spacing:.08em;fill:#91d9b4}.orange{fill:#ffc18c}.label{font-size:14px;font-weight:620}.body{font-size:12px;fill:#aab7c6}.small{font-size:10px;fill:#92a2b5}.line{fill:none;stroke:#8293a7;stroke-width:1.35;marker-end:url(#a)}
+</style></defs>
+<rect width="1120" height="570" fill="#171d25"/>
+<text x="40" y="42" class="eyebrow mono">SEPARATE SIDECAR · SPEECH GENERATION / DIGITAL HUMAN</text>
+<text x="40" y="78" class="title">Drama 3：生成语音支线</text>
+<text x="40" y="102" class="sub">给数字人 / 对话视频制作配音；不接入嘈杂 K 歌 ASR 前处理链。</text>
+<rect x="45" y="147" width="250" height="112" rx="8" class="box"/>
+<text x="65" y="172" class="tag">INPUTS</text><text x="170" y="198" text-anchor="middle" class="label">台词 / 对话脚本</text><text x="170" y="222" text-anchor="middle" class="body">角色标签 · 情绪 / 语气提示</text><text x="170" y="244" text-anchor="middle" class="small">参考音频 + 校对稿用于音色克隆</text>
+<path d="M295 203H365" class="line"/>
+<rect x="365" y="133" width="370" height="140" rx="9" class="green"/>
+<text x="390" y="159" class="tag">NVIDIA CUDA · COMFYUI</text><text x="550" y="189" text-anchor="middle" class="label">ComfyUI-Drama3</text><text x="550" y="215" text-anchor="middle" class="body">Drama 3 TTS · 克隆 / 多角色 / 语气控制</text><text x="550" y="239" text-anchor="middle" class="body">可选 Qwen3-ASR 转写参考音频</text><text x="550" y="260" text-anchor="middle" class="small">ASR 是辅助节点，不等于 K 歌嘈杂语音识别方案</text>
+<path d="M735 203H805" class="line"/>
+<rect x="805" y="147" width="270" height="112" rx="8" class="accent"/>
+<text x="825" y="172" class="tag orange">OUTPUT</text><text x="940" y="198" text-anchor="middle" class="label">生成语音 / 多人对白</text><text x="940" y="222" text-anchor="middle" class="body">导入数字人或视频时间线</text><text x="940" y="244" text-anchor="middle" class="small">口型同步是下游任务，需独立评测</text>
+<rect x="45" y="311" width="1030" height="202" rx="9" class="panel"/>
+<text x="70" y="339" class="tag">8 GB VRAM CLAIM · READ THE MEMORY BOUNDARY</text>
+<text x="80" y="373" class="label">8GB 可运行的条件</text><text x="80" y="399" class="body">专家权重放系统内存，GPU 显存只缓存活跃专家；不是 35B 模型完整塞进 8GB 显存。</text><text x="80" y="425" class="body">系统 RAM：W4A8 约 32GB；FP8 约 48GB。量化、磁盘空间、CPU 和 CUDA kernel 都会影响体验。</text>
+<line x1="70" y1="444" x2="1050" y2="444" stroke="#394554"/>
+<text x="80" y="472" class="small">仓库报告：RTX 3090 / 4090 实测；8GB 与 12GB 显存占用是在 3090 上限额模拟。帖子提到的 16GB 4080 是作者个人报告，未列入仓库测试矩阵。</text>
+<text x="80" y="494" class="small">硬件边界：NVIDIA CUDA 工作流，不是 Apple Silicon Mac 本地路线。代码 / 权重许可不同，权重与输出需遵守 Fish Audio Community License。</text>
+<text x="40" y="546" class="small mono">KARAOKE ASR: noisy mic → enhancement → ASR → intent / slots　　|　　THIS SIDECAR: script + voice ref → TTS → digital human</text>
+</svg>

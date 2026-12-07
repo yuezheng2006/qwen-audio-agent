@@ -236,10 +236,10 @@
 }
 #root .clone-capture-tabs {
   display: inline-flex;
-  display: flex;
   flex: 0 0 auto;
   gap: var(--space-1);
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   padding: var(--space-1);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-text-primary) 8%, var(--color-bg-surface));
@@ -262,7 +262,8 @@
   font-weight: var(--font-weight-medium);
   line-height: var(--control-line-height);
   white-space: nowrap;
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  min-width: 112px;
   justify-content: center;
 }
 #root .clone-capture-tabs [role="tab"]:hover:not(:disabled) {
@@ -1088,6 +1089,16 @@
 }
 @media (prefers-reduced-motion: reduce) { #root .clone-sample-card[data-recording="true"] .clone-sample-symbol { animation: none; } }
 #root .clone-live-recording { margin-block-start: var(--space-4); color: var(--color-accent); }
+
+@media (min-width: 1100px) and (min-height: 760px) {
+  #root .clone-workbench .voice-recorder { gap: var(--space-3); padding: var(--space-3); }
+  #root .clone-reference-layout .clone-capture-panel { grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); gap: var(--space-3); }
+  #root .clone-reference-layout .clone-reading-script { grid-column: 1; padding: var(--space-4); }
+  #root .clone-reference-layout .clone-reading-script p { font-size: 16px; line-height: 1.55; }
+  #root .clone-reference-layout .clone-capture-tips { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: var(--space-1); padding: var(--space-2); }
+  #root .clone-reference-layout .clone-capture-tips li { display: grid; grid-template-columns: var(--control-height-sm) minmax(0, 1fr); gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2); }
+  #root .clone-reference-layout .clone-capture-toolbar { grid-column: 1 / -1; padding-top: var(--space-1); }
+}
 #root .clone-live-waveform { width: 100%; min-width: 0; color: var(--color-accent); }
 #root .clone-elapsed-clock { text-align: center; font-size: 32px; line-height: 1.3; font-variant-numeric: tabular-nums; margin-block: var(--space-3); }
 #root .clone-capture:has(.clone-live-recording) .clone-capture-toolbar { display: block; }

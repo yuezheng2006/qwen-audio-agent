@@ -1,0 +1,80 @@
+.capability-matrix {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  min-width: 0;
+}
+.capability-matrix-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.capability-matrix h1,
+.capability-matrix h2,
+.capability-matrix p { margin: 0; }
+.capability-matrix h1 { font-size: var(--font-size-title); }
+.capability-matrix h2 { font-size: var(--font-size-ui); }
+.capability-matrix-head p:last-child,
+.capability-matrix td { color: var(--color-text-secondary); }
+.capability-topology {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.capability-topology li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+.capability-topology span { color: var(--color-text-tertiary); font-size: var(--font-size-caption); }
+.capability-counts { display: flex; gap: var(--space-3); font-size: var(--font-size-caption); }
+.capability-matrix table { width: 100%; border-collapse: collapse; }
+.capability-matrix th,
+.capability-matrix td {
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+.capability-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+.capability-status.is-ready { color: var(--color-text-primary); background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+.capability-status.is-partial { color: var(--color-text-secondary); background: var(--color-bg-surface); border: 1px solid var(--color-border); }
+.capability-status.is-missing { color: var(--color-text-tertiary); }
+.capability-atoms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.capability-atoms li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+.capability-atoms-conversation {
+  justify-content: center;
+}
+@media (max-width: 800px) {
+  .capability-matrix-head { flex-direction: column; }
+  .capability-topology { grid-template-columns: 1fr; }
+}

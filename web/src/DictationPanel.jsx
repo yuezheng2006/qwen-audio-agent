@@ -7,8 +7,29 @@ import { DEFAULT_DICTATION_TERMS, parseDictationTerms } from '../../shared/dicta
 import './dictation-panel.css'
 
 const STORAGE = 'lingora.dictation.preferences.v1'
+const HISTORY_STORAGE = 'lingora.dictation.history.v1'
+const HISTORY_LIMIT = 30
 function preferences() {
   try { const value = JSON.parse(localStorage.getItem(STORAGE) || '{}'); return { glossary: typeof value.glossary === 'string' ? value.glossary : DEFAULT_DICTATION_TERMS, instruction: typeof value.instruction === 'string' ? value.instruction : '' } } catch { return { glossary: DEFAULT_DICTATION_TERMS, instruction: '' } }
+}
+function readHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(HISTORY_STORAGE) || '[]')
+    return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string' && typeof item.text === 'string').slice(0, HISTORY_LIMIT).map(item => ({
+      id: item.id,
+      createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
+      text: item.text,
+      raw: typeof item.raw === 'string' ? item.raw : '',
+      mode: ['raw', 'terms', 'polish'].includes(item.mode) ? item.mode : 'terms',
+      totalMs: Number(item.totalMs) || 0,
+      polished: Boolean(item.polished),
+      changes: Array.isArray(item.changes) ? item.changes : [],
+      warning: typeof item.warning === 'string' ? item.warning : '',
+    })) : []
+  } catch { return [] }
+}
+function saveHistory(items) {
+  try { localStorage.setItem(HISTORY_STORAGE, JSON.stringify(items)); return true } catch { return false }
 }
 async function json(response) {
   const result = await response.json().catch(() => ({}))
@@ -32,6 +53,7 @@ export default function DictationPanel({ open }) {
   const [audio, setAudio] = useState(null)
   const [result, setResult] = useState(null)
   const [text, setText] = useState('')
+  const [history, setHistory] = useState(readHistory)
   const active = useRef({ epoch: 0, open, recorder: null, stream: null, controller: null, timer: null, checkController: null })
   active.current.open = open
   active.current.processing = busy || recording
@@ -93,9 +115,46 @@ export default function DictationPanel({ open }) {
       const data = await json(await fetch(apiUrl('dictation/transcribe'), { method: 'POST', body: form, signal: controller.signal }))
       if (current.epoch !== epoch || !current.open) return
       setResult(data); setText(data.text)
+      const item = {
+        id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        createdAt: new Date().toISOString(),
+        text: data.text,
+        raw: data.raw || '',
+        mode: data.mode || settings.mode,
+        totalMs: Number(data.totalMs) || 0,
+        polished: Boolean(data.polished),
+        changes: Array.isArray(data.changes) ? data.changes : [],
+        warning: data.warning || '',
+      }
+      const nextHistory = [item, ...history.filter(entry => entry.id !== item.id)].slice(0, HISTORY_LIMIT)
+      setHistory(nextHistory)
+      if (!saveHistory(nextHistory)) setNotice('本机历史空间不足；本次结果仍可使用，但未保存到历史')
+      else setNotice('结果已保存在此浏览器的本机历史')
       if (!data.text) setNotice('未识别到文字，请检查录音后重试')
     } catch (reason) { if (current.epoch === epoch && reason.name !== 'AbortError') setError(reason.message) }
     finally { if (current.epoch === epoch) { setBusy(false); setPhase('idle'); current.controller = null } }
+  }
+  const restoreHistory = item => {
+    setResult(item); setText(item.text); setMode(item.mode || 'terms'); setAudio(null); setError(''); setNotice('已从本机历史恢复结果')
+  }
+  const removeHistoryItem = id => {
+    const nextHistory = history.filter(item => item.id !== id)
+    setHistory(nextHistory)
+    saveHistory(nextHistory)
+  }
+  const clearHistory = () => {
+    if (!history.length || !window.confirm('清除保存在此浏览器中的全部听写历史？')) return
+    setHistory([])
+    saveHistory([])
+    setNotice('本机听写历史已清除')
+  }
+  const exportHistory = () => {
+    if (!history.length) return
+    const content = history.map(({ id, createdAt, text: transcript, raw, mode: entryMode, totalMs, polished, changes }) => JSON.stringify({ id, createdAt, text: transcript, raw, mode: entryMode, totalMs, polished, changes })).join('\n')
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/x-ndjson;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url; link.download = `lingora-dictation-${new Date().toISOString().slice(0, 10)}.jsonl`; link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   const start = async () => {
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) { setError('当前环境不支持录音，请导入音频文件'); return }
@@ -155,6 +214,13 @@ export default function DictationPanel({ open }) {
         {notice && <p role="status">{notice}</p>}
         {result ? <><textarea className="dictation-text" aria-label="专业语音输入结果" value={text} onChange={event => setText(event.target.value)} /><div className="dictation-result-actions"><button type="button" className="voice-primary-btn" disabled={!text} onClick={async () => { try { await navigator.clipboard.writeText(text); setNotice('文字已复制') } catch { setError('复制失败，请选中文字手动复制') } }}><Copy size={16} />复制文字</button><span>{(result.totalMs / 1000).toFixed(1)} 秒 · {result.polished ? '已本地润色' : result.mode === 'raw' ? '原始转写' : '已处理术语'}</span></div>{result.warning && <p role="status">{result.warning}</p>}<details><summary>查看原始转写与术语变化</summary><p className="dictation-original">{result.raw || '无识别文字'}</p>{result.changes.map((change, index) => <p key={index}>{change.from} → {change.to}</p>)}{!result.changes.length && <p>没有额外替换的术语。</p>}<button type="button" onClick={() => setText(result.raw)}>恢复原始转写</button></details></> : <div className="dictation-empty"><FileExample /><p>例如：“用 MLX 跑 Qwen，通过 Ollama 整理 RAG 的会议笔记。”</p><small>结果可编辑、复制，并随时对照原始转写。</small></div>}
         {audio && !busy && !recording && <button type="button" className="dictation-retry" onClick={() => void submit(audio)}>用当前设置重新处理</button>}
+        <details className="dictation-history">
+          <summary>本机历史 · {history.length}</summary>
+          {history.length > 0 ? <>
+            <div className="dictation-history-actions"><span>仅保存文字和处理信息，不保存录音</span><button type="button" onClick={exportHistory}>导出 JSONL</button><button type="button" onClick={clearHistory}>清除</button></div>
+            <ul>{history.map(item => <li key={item.id}><button type="button" className="dictation-history-entry" onClick={() => restoreHistory(item)}><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time><span>{item.text || '无识别文字'}</span></button><button type="button" className="dictation-history-remove" aria-label="删除这条听写历史" onClick={() => removeHistoryItem(item.id)}>删除</button></li>)}</ul>
+          </> : <p className="dictation-history-empty">完成一次本地听写后，结果会保存在此浏览器。</p>}
+        </details>
       </div>
     </div>
   </section>

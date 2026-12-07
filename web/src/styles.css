@@ -2648,7 +2648,7 @@ header select.frontend-provider option {
 
 /* VoiceStudio reference layout: dense rail + global bar + full workbench. */
 .voice-studio-app {
-  --studio-rail-width: 64px;
+  --studio-rail-width: 216px;
   --studio-canvas: var(--color-bg-canvas);
   --studio-chrome: var(--color-bg-canvas);
   --studio-fg: var(--color-text-primary);
@@ -2691,23 +2691,51 @@ header select.frontend-provider option {
   position: absolute;
   inset: var(--layout-app-header-height) auto 0 0;
   width: var(--studio-rail-width);
-  padding: var(--space-4) var(--space-3);
+  padding: var(--space-4) 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   border-right: 1px solid var(--color-border);
   background: var(--studio-chrome);
   box-shadow: none;
 }
 .voice-studio-app .rail-kicker,
-.voice-studio-app .rail-item span:last-child,
-.voice-studio-app .rail-footer small,
-.voice-studio-app .rail-footer-copy { display: none; }
-.voice-studio-app .rail-nav { gap: var(--layout-section-gap); }
+.voice-studio-app .rail-footer-copy { display: block; }
+.voice-studio-app .rail-kicker {
+  margin: 4px 12px 6px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+.voice-studio-app .rail-nav {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--layout-section-gap);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.voice-studio-app .rail-group { display: grid; gap: 4px; }
+.voice-studio-app .rail-end { flex: 0 0 auto; padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
 .voice-studio-app .rail-item {
-  width: 40px;
-  min-height: 40px;
-  justify-content: center;
-  padding: 0;
+  width: 100%;
+  min-height: 32px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 12px;
   border-radius: var(--control-radius);
   color: var(--color-text-tertiary);
+  text-align: left;
+}
+.voice-studio-app .rail-item span:last-child {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: var(--font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .voice-studio-app .rail-item:hover,
 .voice-studio-app .rail-item.active {
@@ -2717,7 +2745,15 @@ header select.frontend-provider option {
 }
 .voice-studio-app .rail-item svg { width: var(--icon-size-xl); height: var(--icon-size-xl); fill: currentColor; stroke: none; }
 .voice-studio-app .rail-glyph { font-size: 18px; }
-.voice-studio-app .rail-footer { justify-content: center; padding: 0; }
+.voice-studio-app .rail-footer {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) 4px 0;
+  border-top: 1px solid var(--color-border);
+}
+.voice-studio-app .rail-footer-copy { min-width: 0; display: grid; gap: 2px; }
+.voice-studio-app .rail-footer-copy strong { overflow: hidden; color: var(--color-text-secondary); font-size: var(--font-size-caption); font-weight: var(--font-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.voice-studio-app .rail-footer-copy small { overflow: hidden; color: var(--color-text-tertiary); font-size: var(--font-size-caption); text-overflow: ellipsis; white-space: nowrap; }
 
 .voice-studio-app .workspace-voice-studio {
   width: calc(100% - var(--studio-rail-width)) !important;
@@ -3402,12 +3438,17 @@ header select.frontend-provider option {
     inset: auto 0 0;
     width: 100%;
     height: 52px;
-    padding: 5px 12px;
+    padding: 5px 8px;
     border-top: 1px solid var(--color-border);
     border-right: 0;
     justify-content: center;
   }
-  .voice-studio-app .rail-nav { display: flex; gap: 24px; }
+  .voice-studio-app .rail-nav { display: flex; flex: 1 1 auto; flex-direction: row; gap: 8px; overflow-x: auto; overflow-y: hidden; }
+  .voice-studio-app .rail-group { display: contents; }
+  .voice-studio-app .rail-kicker,
+  .voice-studio-app .rail-item span:last-child { display: none; }
+  .voice-studio-app .rail-item { flex: 0 0 40px; width: 40px; min-height: 40px; justify-content: center; padding: 0; }
+  .voice-studio-app .rail-end { flex: 0 0 auto; padding: 0; border: 0; }
   .voice-studio-app .rail-footer { display: none; }
   .voice-studio-app .workspace-voice-studio { height: calc(100dvh - 112px); }
 }

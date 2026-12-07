@@ -16,6 +16,17 @@ const SEARCH_HTML = `<html><ol id="main">
 <li class="res-ad"><h3 class="res-title"><a href="https://ad.example/">ad</a></h3></li>
 </ol></html>`
 
+test('decodes HTML entities once and preserves unknown named entities', () => {
+  const html = SEARCH_HTML.replace(
+    '<em>王力宏</em>摔倒受伤',
+    '<em>王力宏</em>&amp;lt; &unknown;摔倒受伤',
+  )
+  assert.equal(
+    parseSo360Results(html)[0].title,
+    '王力宏&lt; &unknown;摔倒受伤|王力宏_新浪新闻',
+  )
+})
+
 test('parses 360 result blocks and prefers data-mdurl over the redirect href', async () => {
   const requests = []
   const provider = new So360WebSearchProvider({

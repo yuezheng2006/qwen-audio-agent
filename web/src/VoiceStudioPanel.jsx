@@ -12,19 +12,13 @@ import { cloneCallHint, cloneSampleFilename, CLONE_GUIDE_TIPS, CLONE_RECORDING_S
 import { Button, CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, Icon, Select, ToggleGroupItem, ToggleGroupRoot } from './ui/index.js'
 import VoiceDesignPanel from './VoiceDesignPanel.jsx'
 import MediaPanel from './studio/MediaPanel.jsx'
+import IdeaInboxPanel from './IdeaInboxPanel.jsx'
 import LiveTranslatePanel from './LiveTranslatePanel.jsx'
 import SingingPanel from './SingingPanel.jsx'
 import StudioOverview from './StudioOverview.jsx'
 import CapabilityMatrix from './CapabilityMatrix.jsx'
 import NativeSamplePreview from './NativeSamplePreview.jsx'
-import { isLocalClientSurface, isNativeClient } from './desktop-bridge.js'
-import {
-  localCloneNeedsTranscript,
-  pickInstalledCloneModel,
-  readLocalModels,
-  registerRecordedLocalClone,
-  transcribeLocalReference,
-} from './local-model-api.js'
+import { isNativeClient } from './desktop-bridge.js'
 import { acquireMicrophoneStream } from './audio-devices.js'
 import ModelCataloguePanel from './ModelCataloguePanel.jsx'
 import {
@@ -50,6 +44,7 @@ const STUDIO_TABS = [
   ['design', '声音设计', 'wand'],
   ['clone', '声音克隆', 'fingerprint'],
   ['transcribe', '转录', 'file'],
+  ['idea-inbox', '口喷需求', 'notes'],
   ['translate', '实时翻译', 'translate'],
   ['singing', '歌曲创作', 'music'],
   ['catalogue', '模型与配置', 'faders'],
@@ -440,7 +435,6 @@ function RecordingClipEditor({ open, disabled = false, blockReason = '', onSampl
 function ClonePage({
   open,
   onOpenGallery,
-  onOpenModels,
   nativeEnvironment,
   serviceReady = true,
   runtime,
@@ -461,8 +455,6 @@ function ClonePage({
   const [createdProfile, setCreatedProfile] = useState(null)
   const [label, setLabel] = useState('我的声音')
   const [showOptions, setShowOptions] = useState(true)
-  const [localModel, setLocalModel] = useState(null)
-  const [localModelsReady, setLocalModelsReady] = useState(false)
 
   const refreshCaps = useCallback(async () => {
     const res = await fetch(apiUrl('voice/capabilities'))
@@ -486,22 +478,6 @@ function ClonePage({
       }
     })
   }, [])
-
-  useEffect(() => {
-    if (!open || !serviceReady || !isLocalClientSurface()) return undefined
-    let cancelled = false
-    setLocalModelsReady(false)
-    readLocalModels().then(models => {
-      if (cancelled) return
-      setLocalModel(pickInstalledCloneModel(models))
-      setLocalModelsReady(true)
-    }).catch(err => {
-      if (!cancelled) setError(err.message)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [open, serviceReady])
 
   useEffect(() => {
     if (!open || !serviceReady) return undefined
@@ -591,24 +567,6 @@ function ClonePage({
     setPendingAction('clone')
     setSuccess('')
     await run(async () => {
-      if (useLocalClone) {
-        const transcript = localCloneNeedsTranscript(localModel)
-          ? await transcribeLocalReference(sampleBlob)
-          : ''
-        const result = await registerRecordedLocalClone({
-          label,
-          dataUrl: await blobToDataUrl(sampleBlob),
-          model: localModel,
-          transcript,
-        })
-        setSampleReady(false)
-        setSampleDuration(0)
-        if (result.profile) {
-          setCreatedProfile(result.profile)
-          setSuccess(`音色已保存在本机：${result.profile.label || label}。录音不会离开这台电脑。`)
-        }
-        return
-      }
       const sample = await blobToDataUrl(sampleBlob)
       const result = await readJson(await fetch(apiUrl('voice/clone'), {
         method: 'POST',
@@ -632,34 +590,22 @@ function ClonePage({
   }
 
   const providerInfo = cloneProviderInfo(ttsDraft.provider, nativeEnvironment?.services)
-  const localSurface = isLocalClientSurface()
   const cloudNeedsPublicUrl = activeProvider?.sample_transport === 'public_url_required'
-  const cloudCanTakeSample = Boolean(activeProvider?.can_enroll) && !cloudNeedsPublicUrl && providerInfo.configured !== false
-  const useLocalClone = localSurface && localModelsReady && !cloudCanTakeSample
-  const sampleHints = useLocalClone
-    ? { min_sec: 3, max_sec: 30 }
-    : activeProvider?.sample_hints
-  const localModelName = localModel?.name || localModel?.label || localModel?.id || ''
-  const cloneSummary = useLocalClone
-    ? '录音只保存在这台电脑上，用来创建本机音色。'
-    : sampleHints?.min_sec && sampleHints?.max_sec
+  const sampleHints = activeProvider?.sample_hints
+  const cloneSummary = sampleHints?.min_sec && sampleHints?.max_sec
       ? `仅需 ${sampleHints.min_sec}–${sampleHints.max_sec} 秒音频即可创建逼真的音色克隆。`
       : '准备一段清晰人声，即可创建逼真的音色克隆。'
-  const optionsSummary = useLocalClone
-    ? (localModelName ? `本机 · ${localModelName}` : '本机')
-    : `${providerInfo.label}${ttsDraft.model ? ` · ${cloneModelLabel(ttsDraft.provider, ttsDraft.model)}` : ''}`
+  const optionsSummary = `${providerInfo.label}${ttsDraft.model ? ` · ${cloneModelLabel(ttsDraft.provider, ttsDraft.model)}` : ''}`
   const modelOptions = cloneModelOptions(ttsDraft.provider, ttsDraft.model)
   const minSampleSeconds = Number(sampleHints?.min_sec || 0)
   const maxSampleSeconds = Number(sampleHints?.max_sec || Infinity)
   const sampleDurationValid = sampleDuration > 0 && sampleDuration >= minSampleSeconds && sampleDuration <= maxSampleSeconds
-  const cloneBlockReason = useLocalClone
-    ? (localModel ? '' : '请先安装支持参考音频的本机模型，例如 Qwen3-TTS Base。录音只保存在这台电脑上。')
-    : providerInfo.configured === false
+  const cloneBlockReason = providerInfo.configured === false
       ? '当前语音服务尚未配置，请到设置 → 账号与密钥完成配置。'
       : cloudNeedsPublicUrl
-        ? '当前服务尚未配置录音传输，暂时无法提取音色。可展开选项切换服务，或导入已有音色 ID。'
+      ? '当前服务需要公网录音地址才能提取音色。请配置 VOICE_SAMPLE_PUBLIC_BASE_URL，或切换服务 / 导入已有音色 ID。'
         : ''
-  const cloneDisabled = Boolean(cloneBlockReason) || busy || captureBusy || !label.trim() || !sampleReady || !sampleBlob || !sampleDurationValid || (useLocalClone ? !localModel : (!activeProvider?.can_enroll || (ttsDraft.provider === 'gemini' && !consentBlob)))
+  const cloneDisabled = Boolean(cloneBlockReason) || busy || captureBusy || !label.trim() || !sampleReady || !sampleBlob || !sampleDurationValid || !activeProvider?.can_enroll || (ttsDraft.provider === 'gemini' && !consentBlob)
 
   return (
     <StudioPage className="voice-clone-body clone-reference-layout">
@@ -711,22 +657,9 @@ function ClonePage({
                 options={modelOptions}
               />
             </div>
-            {useLocalClone && (
-              <p className="voice-field-hint" role="status">
-                <Icon name="info" size={14} />{localModelName ? `使用本机模型 ${localModelName}。` : '等待本机模型。'}录音保存在本机模型目录，不会上传。
-              </p>
-            )}
-            {!useLocalClone && providerInfo.configured === false && (
-              <small className="voice-field-hint"><Icon name="info" size={14} />到设置 → 账号与密钥申请开通后再提取。</small>
-            )}
-            {!useLocalClone && activeProvider?.leaves_device && (
+            {activeProvider?.leaves_device && (
               <p className="voice-field-hint" role="status">
                 <Icon name="info" size={14} />{dataBoundaryCopy(activeProvider.data_boundary).label}。配音和朗读可改用本机 Piper / 系统语音。
-              </p>
-            )}
-            {!useLocalClone && cloudNeedsPublicUrl && (
-              <p className="voice-field-hint" role="status">
-                <Icon name="info" size={14} />需要公网录音地址，请设置 <code>VOICE_SAMPLE_PUBLIC_BASE_URL</code>。
               </p>
             )}
             {!!tips.length && (
@@ -771,28 +704,28 @@ function ClonePage({
             variant="primary"
             className="voice-clone-submit"
             disabled={cloneDisabled}
-            title={!sampleReady ? '请先录音或上传音频' : !sampleDurationValid ? `音频时长需为 ${minSampleSeconds}–${maxSampleSeconds} 秒` : !useLocalClone && ttsDraft.provider === 'gemini' && !consentBlob ? '请先上传同一说话人的 Consent 授权音频' : undefined}
+            title={!sampleReady ? '请先录音或上传音频' : !sampleDurationValid ? `音频时长需为 ${minSampleSeconds}–${maxSampleSeconds} 秒` : ttsDraft.provider === 'gemini' && !consentBlob ? '请先上传同一说话人的 Consent 授权音频' : undefined}
             onClick={cloneRecordedVoice}
           >
-            {pendingAction === 'clone' ? '提取中…' : !useLocalClone && cloneDisabled && ttsDraft.provider === 'gemini' && !consentBlob ? '上传授权音频后提取' : useLocalClone ? '保存到本机' : '开始提取音色'}
+            {pendingAction === 'clone' ? '提取中…' : cloneDisabled && ttsDraft.provider === 'gemini' && !consentBlob ? '上传授权音频后提取' : '开始提取音色'}
           </Button>
-          {cloneBlockReason && <p className="voice-field-hint voice-clone-action-hint" role="status">{cloneBlockReason}{useLocalClone && onOpenModels && <button type="button" className="voice-text-btn" onClick={onOpenModels}>去安装本机模型</button>}</p>}
+          {cloneBlockReason && <p className="voice-field-hint voice-clone-action-hint" role="status">{cloneBlockReason}</p>}
           {!cloneBlockReason && !sampleReady && <p className="voice-field-hint voice-clone-action-hint">先录制或上传一段清晰人声，再为它取个名字。生成后可试听并设为对话音色。</p>}
           {sampleReady && !sampleDurationValid && (
             <small className="voice-field-hint voice-clone-action-hint" role="status">
               {sampleDuration > 0 ? `参考音频需 ${minSampleSeconds}–${maxSampleSeconds} 秒，当前 ${sampleDuration.toFixed(1)} 秒。请重新录制或上传。` : '正在读取音频时长…'}
             </small>
           )}
-          {!useLocalClone && ttsDraft.provider === 'gemini' && !consentBlob && (
+          {ttsDraft.provider === 'gemini' && !consentBlob && (
             <small className="voice-field-hint voice-clone-action-hint" role="status">
               Gemini 需要先上传同一说话人的 Consent 授权音频，按钮会在上传后启用。
             </small>
           )}
-          {!useLocalClone && !activeProvider && <small className="voice-field-hint">当前服务无法克隆，请换一个。</small>}
-          {!useLocalClone && activeProvider && !activeProvider.can_enroll && (
+          {!activeProvider && <small className="voice-field-hint">当前服务无法克隆，请换一个。</small>}
+          {activeProvider && !activeProvider.can_enroll && (
             <small className="voice-field-hint">此服务只支持导入音色 ID。</small>
           )}
-          {!useLocalClone && ttsDraft.provider === 'gemini' && (
+          {ttsDraft.provider === 'gemini' && (
             <label className="voice-field-hint">
               <span>Consent 音频（同一说话人朗读授权声明）</span>
               <input type="file" accept="audio/wav,audio/*" disabled={busy} onChange={event => setConsentBlob(event.target.files?.[0] || null)} />
@@ -993,7 +926,6 @@ export default function VoiceStudioPanel({
         {surfaceOn('design') && <section role="tabpanel" id="studio-panel-design" aria-labelledby="studio-tab-design" hidden={view !== 'design'}><VoiceCreationWorkspace purpose="design" open={open && view === 'design'} onOpenModels={() => setView('catalogue')}><VoiceDesignPanel open={open && view === 'design'} onUseVoice={profile => { setPreferredProfile(profile); setView('launchpad') }} /></VoiceCreationWorkspace></section>}
         {surfaceOn('clone') && <section role="tabpanel" id="studio-panel-clone" aria-labelledby="studio-tab-clone" hidden={view !== 'clone'}>
           <VoiceCreationWorkspace purpose="clone" open={open && view === 'clone'} onOpenModels={() => setView('catalogue')}><ClonePage
-            onOpenModels={() => setView('catalogue')}
             onOpenGallery={() => setView('gallery')}
             nativeEnvironment={nativeEnvironment}
             open={open && view === 'clone'}
@@ -1013,6 +945,7 @@ export default function VoiceStudioPanel({
             onOpenSettings={onOpenSettings}
           />
         </section>}
+        {surfaceOn('idea-inbox') && <section role="tabpanel" id="studio-panel-idea-inbox" aria-labelledby="studio-tab-idea-inbox" hidden={view !== 'idea-inbox'}><IdeaInboxPanel onOpenSettings={onOpenSettings} /></section>}
         {surfaceOn('translate') && <section role="tabpanel" id="studio-panel-translate" aria-labelledby="studio-tab-translate" hidden={view !== 'translate'}><LiveTranslatePanel open={open && view === 'translate'} /></section>}
         {surfaceOn('singing') && <section role="tabpanel" id="studio-panel-singing" aria-labelledby="studio-tab-singing" hidden={view !== 'singing'}><SingingPanel open={open && view === 'singing'} onOpenSettings={onOpenSettings || (() => setView('catalogue'))} /></section>}
         {surfaceOn('catalogue') && <section role="tabpanel" id="studio-panel-catalogue" aria-labelledby="studio-tab-catalogue" hidden={view !== 'catalogue'}>

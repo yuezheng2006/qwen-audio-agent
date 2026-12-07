@@ -3,6 +3,7 @@ import { studioEngineFor } from '../voice/studio/tts-config.mjs'
 import { composeTtsStyle } from '../../../shared/tts-style.mjs'
 import { synthesizeNarration } from '../voice/studio/narrate.mjs'
 import { buildVoiceCapabilityManifest } from '../../../shared/voice-capability-manifest.mjs'
+import express from 'express'
 
 function localOnly(req, res, next) {
   if (req.identity?.access !== 'local') {
@@ -41,7 +42,49 @@ export function registerSpeechRoutes(app, {
   platform = process.platform,
   getStudioTts = () => ({}),
   synthesizeNarrationFn = synthesizeNarration,
+  getLingStudioApiKey = () => process.env.LING_STUDIO_API_KEY || '',
+  fetchImpl = globalThis.fetch,
 } = {}) {
+  app.post('/api/speech/idea-inbox', localOnly, express.raw({ type: ['audio/wav', 'audio/mpeg', 'audio/mp3'], limit: '24mb' }), route(async (req, res) => {
+    const mime = String(req.headers['content-type'] || '').split(';')[0].toLowerCase()
+    if (!['audio/wav', 'audio/mpeg', 'audio/mp3'].includes(mime) || !Buffer.isBuffer(req.body) || !req.body.length) {
+      return res.status(400).json({ error: '请上传 WAV 或 MP3 音频。', error_code: 'audio_required' })
+    }
+    const apiKey = String(getLingStudioApiKey() || '').trim()
+    if (!apiKey) return res.status(503).json({ error: '请先在「设置 → 服务」配置 Ling Studio API Key。', error_code: 'ling_studio_unconfigured' })
+    const base64 = req.body.toString('base64')
+    const mimeType = mime === 'audio/mp3' ? 'audio/mpeg' : mime
+    const response = await fetchImpl('https://api.ant-ling.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: 'Ming-3.0-audio-flash',
+        stream: false,
+        max_completion_tokens: 8192,
+        messages: [
+          { role: 'system', content: `你是口述需求整理助手。先尽量忠实转录音频，再根据说话者最后明确表达的决定整理需求。必须遵守改口、否定、暂缓和边界；不得把提问、假设、犹豫或后来撤回的内容写成本次待办。不要替用户决定未确定事项。仅输出 JSON 对象，字段为 transcript（完整转录，听不清处标记[听不清]，专有名词保持原样或注明待核对）、summary、in_scope（本次明确要做的事项数组）、deferred（暂缓/本次不做数组）、boundaries（明确禁止或不修改的边界数组）、future_ideas（未来想法数组）、open_questions（待确认事项数组）、evidence（关键判断数组，每项包含 quote、decision、reason）。每项尽量引用原话；没有内容时返回空数组。` },
+          { role: 'user', content: [
+            { type: 'audio_url', audio_url: { url: `data:${mimeType};base64,${base64}` } },
+            { type: 'text', text: '请整理这段口述，并严格区分本次待办、暂缓事项、修改边界、未来灵感和待确认事项。' },
+          ] },
+        ],
+      }),
+      signal: AbortSignal.timeout(90_000),
+    })
+    const payload = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const message = payload?.error?.message || payload?.message || `Ling Studio 请求失败（${response.status}）`
+      return res.status(response.status === 429 ? 429 : 502).json({ error: String(message).slice(0, 500), error_code: 'ling_studio_request_failed' })
+    }
+    const content = payload?.choices?.[0]?.message?.content
+    const text = typeof content === 'string' ? content : Array.isArray(content) ? content.map(part => part?.text || '').join('') : ''
+    if (!text.trim()) return res.status(502).json({ error: 'Ming 没有返回需求整理结果。', error_code: 'ling_studio_empty_response' })
+    const jsonText = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+    let result
+    try { result = JSON.parse(jsonText) } catch { return res.status(502).json({ error: 'Ming 返回内容不是有效 JSON。', error_code: 'ling_studio_invalid_result', raw: text.slice(0, 20000) }) }
+    return res.json({ status: 'ok', provider: 'ling-studio', model: 'Ming-3.0-audio-flash', result })
+  }))
+
   app.get('/api/speech/capabilities', route(async (req, res) => {
     const service = voiceStudioService?.capabilities?.() || {}
     res.json({

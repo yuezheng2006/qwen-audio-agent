@@ -493,3 +493,114 @@
 #root .voice-creation-workspace > .voice-design-page,
 #root .voice-creation-workspace > .voice-clone-body { height: auto; max-height: none; overflow: visible; padding: 0; }
 #root .catalogue-unified-search { margin-bottom: 20px; }
+
+/* VoiceStudio workspace sidebar: one labeled navigation model across every page. */
+#root .app:not(.desktop-conversation-panel) > .workspace-sidebar {
+  box-sizing: border-box;
+  align-items: stretch;
+  width: var(--studio-rail-width);
+  padding: var(--space-4) 12px;
+  gap: var(--space-3);
+  background: var(--color-bg-surface);
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-nav {
+  align-items: stretch;
+  gap: var(--space-4);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-group {
+  align-items: stretch;
+  gap: 4px;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-kicker,
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer-copy {
+  display: block;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-kicker {
+  margin: 4px 12px 6px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-item {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  text-align: start;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-item span:last-child {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: var(--font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-item.active {
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+  background: var(--color-bg-raised);
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-end {
+  flex: 0 0 auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) 4px 0;
+  border-top: 1px solid var(--color-border);
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer-copy strong,
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer-copy strong { color: var(--color-text-secondary); font-size: var(--font-size-caption); font-weight: var(--font-weight-medium); }
+#root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer-copy small { color: var(--color-text-tertiary); font-size: var(--font-size-caption); }
+
+@media (max-width: 860px) {
+  #root .app:not(.desktop-conversation-panel) { --studio-rail-width: 0px; }
+  #root .app:not(.desktop-conversation-panel) > .workspace-sidebar {
+    align-items: center;
+    width: 100%;
+    height: 52px;
+    padding: 5px 8px;
+    gap: 0;
+  }
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-nav {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-group { display: contents; }
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-kicker,
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-item span:last-child,
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-footer { display: none; }
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-item {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+  #root .app:not(.desktop-conversation-panel) .workspace-sidebar .rail-end { padding: 0; border: 0; }
+}

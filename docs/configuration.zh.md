@@ -84,7 +84,7 @@ CLI 启动的 Gateway 默认使用 `state/`；桌面代管的 Gateway 使用 `st
 - Windows：`%APPDATA%/Qwen Audio Agent`
 - Linux：`$XDG_CONFIG_HOME/Qwen Audio Agent`，默认 `~/.config/Qwen Audio Agent`
 
-其中 `settings.env` 保存 Gateway 连接地址、语言、外观与唤醒偏好；
+其中 `settings.env` 保存 Gateway 连接地址、语言、外观与唤醒偏好。唤醒词是当前桌面安装的全局客户端配置，重启后继续生效；同一 Gateway 上的其他设备各自保存和应用自己的唤醒设置；
 `ui-state.json` 保存窗口位置和客户端会话标识。连接凭据、`skins/`、
 `cache/`（包括唤醒模型）和 `logs/` 也归客户端，Electron 自行管理浏览器存储。
 设置页中的语音服务和后台 Agent 配置仍写入网关的 `config.env`。

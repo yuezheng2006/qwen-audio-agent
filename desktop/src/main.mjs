@@ -212,10 +212,9 @@ const fallbackPage = resolve(here, 'orb-unavailable.html')
 const fallbackUrl = pathToFileURL(fallbackPage).href
 const settingsPage = resolve(here, 'settings.html')
 const webRoot = resolve(sourceRoot, 'web/dist')
-const initialSettings = parseSettings(
-  readFileSync(runtimeEnvironment.configPath, 'utf8'),
-  process.env,
-)
+// Client preferences (including wake-word settings) are stored separately
+// from Gateway config and must survive a desktop restart.
+const initialSettings = desktopSettingsStore.load()
 let desktopLanguage = initialSettings.language
 let desktopWakeWordEnabled = initialSettings.wakeWordEnabled
 const desktopText = (text, params) => desktopTranslator(
@@ -1328,15 +1327,13 @@ ipcMain.handle('qwen-audio-agent:settings-save', async (event, settings) => {
     throw new Error('这个显示快捷键已被其他应用占用，请选择另一个')
   }
   try {
-    writeFileSync(runtimeEnvironment.configPath, content, {
-      encoding: 'utf8',
-      mode: 0o600,
-    })
+    // Persist Gateway configuration and this desktop install's global client
+    // preferences through their respective config files.
+    desktopSettingsStore.save(settings)
   } catch (error) {
     if (wakeShortcutChanged) desktopPresence.registerShortcut(previous.wakeShortcut)
     throw error
   }
-  chmodSync(runtimeEnvironment.configPath, 0o600)
   desktopLanguage = normalized.language
   desktopWakeWordEnabled = normalized.wakeWordEnabled
   desktopWakeWord.configure({ phrases: normalized.wakeWordPhrases, threshold: normalized.wakeWordThreshold,

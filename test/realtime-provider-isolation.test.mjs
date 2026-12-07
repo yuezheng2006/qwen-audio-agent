@@ -41,6 +41,19 @@ test('canonical frontend credential is independent of a different backend creden
   assert.equal(resolveRealtimeFrontendConfiguration(result).credential, 'frontend-value')
 })
 
+test('Qwen Audio Live reuses the existing DashScope key and workspace id read-only', () => {
+  const input = {
+    QWEN_AUDIO_REALTIME_PROVIDER: 'qwen-audio-live',
+    DASHSCOPE_API_KEY: 'existing-dashscope-key',
+    DASHSCOPE_WORKSPACE_ID: 'workspace-test',
+  }
+  const result = migrateRealtimeFileEnvironment(input)
+  assert.equal(result.QWEN_AUDIO_REALTIME_API_KEY, 'existing-dashscope-key')
+  assert.equal(result.QWEN_AUDIO_REALTIME_URL, 'wss://workspace-test.cn-beijing.maas.aliyuncs.com/api-ws/v1/live')
+  assert.equal(input.QWEN_AUDIO_REALTIME_API_KEY, undefined)
+  assert.equal(input.DASHSCOPE_API_KEY, 'existing-dashscope-key')
+})
+
 test('serialization emits only the five active settings', () => {
   const input = {
     DASHSCOPE_API_KEY: 'dash-key', STEPFUN_API_KEY: 'step-key',

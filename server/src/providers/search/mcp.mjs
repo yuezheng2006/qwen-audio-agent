@@ -3,8 +3,9 @@ import {
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { PACKAGE_VERSION } from '../../core/package-version.mjs'
+import { listMcpTools } from '../../frontend/mcp-tool-discovery.mjs'
 
-const MAX_TOOL_TEXT_LENGTH = 24_000
+const MAX_TOOL_TEXT_LENGTH = 64 * 1024
 const QUERY_FIELDS = ['query', 'q', 'search_query']
 const LIMIT_FIELDS = ['limit', 'count', 'top_k', 'max_results']
 const RESULT_KEYS = [
@@ -89,7 +90,8 @@ function projectResult(item) {
   const url = clean(item.url || item.link || item.href)
   if (!url) return null
   const snippet = clean(
-    item.snippet || item.description || item.content || item.text,
+    item.snippet || item.description || item.content || item.text
+    || (Array.isArray(item.excerpts) ? item.excerpts.join('\n') : ''),
   )
   const source = clean(
     item.source
@@ -99,7 +101,8 @@ function projectResult(item) {
     || item.domain,
   )
   const publishedAt = clean(
-    item.publishedAt || item.published_at || item.published_date || item.date,
+    item.publishedAt || item.published_at || item.published_date
+    || item.publish_date || item.date,
   )
   return {
     title: clean(item.title || item.name),
@@ -153,12 +156,17 @@ function normalizeToolResult(result) {
   }
 }
 
-function callArguments(tool, query, limit) {
+function callArguments(tool, query, limit, toolArguments = {}) {
   const properties = tool?.inputSchema?.properties || {}
-  const queryField = QUERY_FIELDS.find(field => field in properties) || 'query'
-  const args = { [queryField]: query }
+  const queryField = QUERY_FIELDS.find(field => field in properties)
+  const args = !queryField && 'objective' in properties && 'search_queries' in properties
+    ? { objective: query, search_queries: [query] }
+    : { [queryField || 'query']: query }
   const limitField = LIMIT_FIELDS.find(field => field in properties)
   if (limitField) args[limitField] = limit
+  for (const [field, value] of Object.entries(toolArguments)) {
+    if (field in properties && !(field in args)) args[field] = value
+  }
   return args
 }
 
@@ -178,6 +186,7 @@ export class McpWebSearchProvider {
     key = 'mcp',
     label = 'MCP Web Search',
     requiresToken = false,
+    toolArguments = {},
     clientFactory = defaultClientFactory,
     transportFactory = defaultTransportFactory,
   } = {}) {
@@ -187,6 +196,7 @@ export class McpWebSearchProvider {
     this.key = clean(key) || 'mcp'
     this.label = clean(label) || 'MCP Web Search'
     this.requiresToken = Boolean(requiresToken)
+    this.toolArguments = { ...toolArguments }
     this.clientFactory = clientFactory
     this.transportFactory = transportFactory
   }
@@ -224,15 +234,16 @@ export class McpWebSearchProvider {
     const boundedLimit = Math.max(1, Math.min(8, Math.trunc(Number(limit) || 5)))
     const url = validateEndpoint(this.url, { hasToken: Boolean(this.token) })
     const client = this.clientFactory()
-    const headers = this.token
-      ? { authorization: `Bearer ${this.token}` }
-      : undefined
+    const headers = {
+      'User-Agent': `qwen-audio-agent/${PACKAGE_VERSION}`,
+      ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
+    }
     const transport = this.transportFactory(url, {
-      ...(headers ? { requestInit: { headers } } : {}),
+      requestInit: { headers },
     })
     try {
       await client.connect(transport, { signal })
-      const { tools = [] } = await client.listTools(undefined, { signal })
+      const tools = await listMcpTools(client, { signal })
       const tool = tools.find(item => item.name === this.toolName)
       if (!tool) {
         throw new McpWebSearchError(
@@ -242,7 +253,7 @@ export class McpWebSearchProvider {
       }
       const result = await client.callTool({
         name: this.toolName,
-        arguments: callArguments(tool, normalizedQuery, boundedLimit),
+        arguments: callArguments(tool, normalizedQuery, boundedLimit, this.toolArguments),
       }, undefined, { signal })
       return normalizeToolResult(result)
     } catch (error) {

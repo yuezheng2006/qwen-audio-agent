@@ -34,7 +34,7 @@ export function resolveVoiceStudioView(requested) {
   if (requested === 'environment') return 'catalogue'
   if (podcastFormFromView(requested) || requested === 'podcast') return 'podcast'
   if (mediaFormFromView(requested) || requested === 'transcribe') return 'transcribe'
-  const allowed = new Set(['overview', 'gallery', 'design', 'clone', 'translate', 'singing', 'catalogue', 'coverage'])
+  const allowed = new Set(['overview', 'gallery', 'design', 'clone', 'idea-inbox', 'translate', 'singing', 'catalogue', 'coverage'])
   return allowed.has(requested) ? requested : 'overview'
 }
 

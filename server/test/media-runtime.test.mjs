@@ -46,6 +46,7 @@ test('default media runtime keeps STT, translation, and TTS replaceable', async 
   assert.equal(translation.segments[0].targetText, '你好')
   const synthesis = await runtime.adapters.synthesis.synthesizeSegments({ segments: translation.segments, voiceProfileId: 'voice-1', ownerId: 'local', outputDir })
   assert.equal(synthesis.segments[0].audioRef, output)
+  assert.equal(synthesis.segments[0].audioDurationMs, 33)
   assert.equal((await readFile(output)).subarray(0, 4).toString(), 'RIFF')
 })
 
@@ -116,4 +117,27 @@ test('configured media transcription aborts pending recognition and rejects late
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(sends, phase === 'start' ? 0 : 1)
   }
+})
+
+
+test('duration refinement sends original text, existing translation, timing and cancellation to LLM', async () => {
+  let request
+  const controller = new AbortController()
+  const runtime = createDefaultMediaRuntime({ config, streamChatImpl: async (_config, input) => {
+    request = input
+    return { text: '["短译文"]' }
+  } })
+  const result = await runtime.adapters.translation.translateSegments({
+    segments: [{ id: 's1', startMs: 0, endMs: 1000, text: 'original source', targetText: 'existing translation' }],
+    sourceLanguage: 'en', targetLanguage: 'zh', durationRefinement: { targetDurationMs: 1000, actualDurationMs: 2000 }, signal: controller.signal,
+  })
+  assert.equal(result.segments[0].targetText, '短译文')
+  assert.equal(request.signal, controller.signal)
+  const payload = JSON.parse(request.messages[1].content)
+  assert.deepEqual(payload.segments, [{ sourceText: 'original source', currentTranslation: 'existing translation' }])
+  assert.equal(payload.durationRefinement.actualDurationMs, 2000)
+  controller.abort()
+  await assert.rejects(runtime.adapters.translation.translateSegments({
+    segments: [{ id: 's1', startMs: 0, endMs: 1000, text: 'source' }], sourceLanguage: 'en', targetLanguage: 'zh', signal: controller.signal,
+  }), { name: 'AbortError' })
 })

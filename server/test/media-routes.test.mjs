@@ -189,3 +189,55 @@ test('transcription preflight route passes current config without exposing crede
   assert.equal(res.payload.canSubmit, false)
   assert.equal(JSON.stringify(res.payload).includes('private-key'), false)
 })
+
+test('segment regeneration uses owner-scoped persisted artifacts and a new job directory', async t => {
+  const { rm } = await import('node:fs/promises')
+  const directory = await mkdtemp(join(tmpdir(), 'media-regenerate-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const seen = []
+  const app = fakeApp()
+  const options = { mediaDirectory: directory, mediaOrchestrator: { execute: async input => {
+    seen.push(input)
+    return { job: { id: input.jobId, status: 'completed', sourceRef: input.sourceRef, targetLanguage: 'zh', sourceLanguage: 'en',
+      quality: [{ segmentId: 's1', status: 'ok' }], review: {
+        voiceProfileId: 'voice-1', synthesisOptions: { ttsProvider: 'piper' },
+        artifacts: { synthesis: { segments: [{ id: 's1', audioRef: '/trusted/original.wav' }] }, translation: { segments: [{ id: 's1', targetText: 'hello' }] } },
+      } } }
+  } } }
+  const originalRoutes = registerMediaRoutes(app, options)
+  const created = response()
+  await app.routes.get('POST /api/media/jobs')({ identity: { ownerId: 'alice' }, body: {
+    source_ref: '/trusted/video.mp4', target_language: 'zh', voice_profile_id: 'voice-1',
+    resumeArtifacts: { synthesis: 'untrusted' }, retrySegmentId: 's1', retryText: 'untrusted',
+  } }, created)
+  await new Promise(resolve => setImmediate(resolve))
+  await originalRoutes.flush()
+  assert.equal(seen[0].resumeArtifacts, undefined)
+  assert.equal(seen[0].retrySegmentId, undefined)
+  await originalRoutes.close()
+  const recoveredApp = fakeApp()
+  const recovered = registerMediaRoutes(recoveredApp, options)
+  await recovered.ready
+  t.after(() => recovered.close())
+  const retry = recoveredApp.routes.get('POST /api/media/jobs/:id/segments/:segmentId/regenerate')
+  const params = { id: created.payload.job.id, segmentId: 's1' }
+  const denied = response()
+  await retry({ identity: { ownerId: 'bob' }, params, body: { text: 'edit' } }, denied)
+  assert.equal(denied.statusCode, 404)
+  const invalid = response()
+  await retry({ identity: { ownerId: 'alice' }, params, body: { text: '' } }, invalid)
+  assert.equal(invalid.statusCode, 400)
+  const edited = response()
+  await retry({ identity: { ownerId: 'alice' }, params, body: { text: 'new text', resumeArtifacts: 'untrusted', voice_profile_id: 'wrong' } }, edited)
+  assert.equal(edited.statusCode, 202)
+  assert.notEqual(edited.payload.job.id, params.id)
+  await new Promise(resolve => setImmediate(resolve))
+  await recovered.flush()
+  assert.equal(seen.length, 2)
+  assert.equal(seen[1].retryText, 'new text')
+  assert.equal(seen[1].ownerId, 'alice')
+  assert.equal(seen[1].voiceProfileId, 'voice-1')
+  assert.equal(seen[1].resumeArtifacts.synthesis.segments[0].audioRef, '/trusted/original.wav')
+  assert.notEqual(seen[0].outputDir, seen[1].outputDir)
+  assert.equal(recovered.jobs.get(params.id).quality[0].status, 'ok')
+})

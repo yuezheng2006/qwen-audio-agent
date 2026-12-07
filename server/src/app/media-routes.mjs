@@ -188,7 +188,7 @@ export function registerMediaRoutes(app, {
     }
   })
 
-  app.post('/api/media/jobs', async (req, res) => {
+  const submitJob = async (req, res, retry = null) => {
     if (!mediaOrchestrator || closing) return unavailable(res)
     if (!await storageAvailable(res)) return
     const sourceRef = clean(req.body?.source_ref)
@@ -225,6 +225,9 @@ export function registerMediaRoutes(app, {
     controllers.set(jobId, controller)
     void Promise.resolve().then(() => mediaOrchestrator.execute({
       ...req.body,
+      resumeArtifacts: retry?.artifacts,
+      retrySegmentId: retry?.segmentId,
+      retryText: retry?.text,
       jobId,
       mode,
       ownerId: req.identity?.ownerId || 'local',
@@ -241,7 +244,7 @@ export function registerMediaRoutes(app, {
         if (controller.signal.aborted) return
         const outputRef = clean(event.artifact?.outputRef)
         const finalOutput = event.type === 'media.phase.completed' && event.phase === 'remux' ? outputRef : ''
-        void saveSnapshot(jobId, event.phase === 'transcribe_aligned' && event.type === 'media.phase.completed' ? { ...event.job, transcript: event.artifact } : event.job, finalOutput).catch(() => controller.abort())
+        void saveSnapshot(jobId, event.type === 'media.segment.quality' ? { ...event.job, quality: event.quality } : event.phase === 'transcribe_aligned' && event.type === 'media.phase.completed' ? { ...event.job, transcript: event.artifact } : event.job, finalOutput).catch(() => controller.abort())
       },
     })).then(async result => {
       if (controller.signal.aborted) return
@@ -252,6 +255,30 @@ export function registerMediaRoutes(app, {
       await saveSnapshot(jobId, error.job || { status: 'failed', error: error.message }).catch(() => controller.abort())
     }).finally(() => controllers.delete(jobId))
     return res.status(202).json({ status: 'queued', job: initial })
+  }
+  app.post('/api/media/jobs', (req, res) => submitJob(req, res))
+
+  app.post('/api/media/jobs/:id/segments/:segmentId/regenerate', async (req, res) => {
+    if (!await storageAvailable(res)) return
+    const id = clean(req.params.id)
+    if (!accessible(req, id)) return res.status(404).json({ error: '媒体任务不存在。' })
+    const job = jobs.get(id)
+    if (!['completed', 'failed'].includes(job.status) || !job.review?.artifacts?.synthesis) {
+      return res.status(409).json({ error: '当前任务没有可重新生成的片段。' })
+    }
+    const segmentId = clean(req.params.segmentId)
+    const text = clean(req.body?.text)
+    if (!text || text.length > 5000 || !job.review.artifacts.translation?.segments?.some(segment => segment.id === segmentId)) {
+      return res.status(400).json({ error: '请选择有效片段并填写不超过 5000 字的译文。' })
+    }
+    // Resume only from the authenticated owner's stored artifacts. Request
+    // bodies cannot supply paths, cached artifacts, or executable retry options.
+    return submitJob({ identity: req.identity, body: {
+      source_ref: job.sourceRef, source_language: job.sourceLanguage,
+      target_language: job.targetLanguage, filename: job.filename,
+      voice_profile_id: job.review.voiceProfileId,
+      synthesis_options: job.review.synthesisOptions,
+    } }, res, { artifacts: job.review.artifacts, segmentId, text })
   })
 
   app.get('/api/media/jobs', async (req, res) => {

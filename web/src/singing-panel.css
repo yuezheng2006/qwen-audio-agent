@@ -580,3 +580,89 @@
 .singing-preflight li[data-state=blocked] > span { color:var(--color-danger); font-weight:700; }
 .singing-preflight p { margin:4px 0; }
 .singing-preflight small { display:block; color:var(--color-text-secondary); line-height:1.6; }
+
+/* Compact song workspace: keep the complete creation flow visible at desktop sizes. */
+#root .singing-panel {
+  gap: 10px;
+  padding: 14px 18px;
+}
+#root .singing-heading h2 { margin: 0; font-size: 21px; line-height: 1.2; }
+#root .singing-heading p { font-size: 12px; line-height: 1.4; }
+#root .singing-panel .singing-capability {
+  max-height: none;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+#root .music-setup {
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--control-radius);
+}
+#root .music-project-toolbar { gap: 8px 10px; }
+#root .music-project-toolbar label { flex: 1 1 200px; }
+#root .music-project-toolbar > small { flex: 0 1 auto; font-size: 11px; }
+#root .music-engine-row { gap: 8px; }
+#root .music-engine-row .singing-modes,
+#root .singing-advanced .singing-modes { gap: 6px; }
+#root .singing-panel button,
+#root .music-engine-row .singing-modes button,
+#root .singing-advanced .singing-modes button,
+#root .music-style-tags button,
+#root .music-sections button,
+#root .music-lyrics-heading button,
+#root .music-version-list button {
+  min-height: 30px;
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 12px;
+}
+#root .music-setup-links { gap: 10px; }
+#root .music-apply-bar { gap: 10px; }
+#root .music-setup .singing-advanced { padding-top: 8px; }
+#root .singing-advanced .singing-modes { margin-top: 7px; }
+#root .singing-grid {
+  grid-template-columns: minmax(0, 1.45fr) minmax(270px, .75fr);
+  gap: 12px;
+}
+#root .singing-panel .singing-form,
+#root .singing-panel .singing-result { padding: 12px; border-radius: var(--control-radius); }
+#root .singing-panel .singing-result { min-height: 0; }
+#root .singing-panel .singing-form fieldset { gap: 12px; }
+#root .music-field-group { gap: 8px; }
+#root .singing-panel label { gap: 6px; }
+#root .music-brief-card { gap: 8px; padding: 10px 12px; border-radius: var(--control-radius); }
+#root .music-brief-card .music-title { flex-basis: 180px; height: 32px; min-height: 32px; }
+#root .music-brief-card textarea { min-height: 54px; resize: vertical; }
+#root .music-brief-header { gap: 8px; }
+#root .music-brief-footer { gap: 8px; }
+#root .music-brief-footer > button { flex: 0 0 auto; }
+#root .singing-panel .music-style-tags button,
+#root .singing-panel .music-sections button { border-radius: var(--radius-pill); }
+#root .singing-panel .music-lyrics-heading > div { gap: 4px; padding: 3px; }
+#root .singing-panel .singing-lyrics { gap: 4px; }
+#root .singing-panel .singing-lyrics textarea { min-height: 112px; resize: vertical; }
+#root .singing-panel .singing-form-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  gap: 10px;
+  align-items: center;
+}
+#root .singing-form-footer .singing-hint { font-size: 11px; line-height: 1.4; }
+#root .singing-form-footer .singing-submit { width: auto; min-height: 34px; height: 34px; padding-inline: 14px; white-space: nowrap; }
+#root .singing-actions { gap: 6px; }
+#root .singing-empty-stage,
+#root .singing-live-stage,
+#root .singing-track { gap: 8px; padding: 10px; }
+#root .music-version-list { margin-top: 10px; padding-top: 10px; }
+#root .music-version-list article { padding-block: 8px; }
+@media (max-width: 900px) {
+  #root .singing-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  #root .singing-panel { padding: 10px; gap: 8px; }
+  #root .singing-panel .singing-form,
+  #root .singing-panel .singing-result,
+  #root .music-brief-card { padding: 10px; }
+  #root .singing-form-footer .singing-submit { width: 100%; }
+}

@@ -121,6 +121,20 @@ test('compares an explicitly requested model with health profile identity', () =
   }, DEFAULT_FRONTEND_ENV))
 })
 
+test('does not compare Cascade frontend model with its internal ASR stage', () => {
+  const env = {
+    DASHSCOPE_API_KEY: 'key',
+    QWEN_AUDIO_REALTIME_PROVIDER: 'cascade',
+    QWEN_AUDIO_REALTIME_MODEL: 'qwen-audio-3.1-realtime-plus',
+  }
+  const frontend = resolveRealtimeFrontendConfiguration(env)
+  assert.doesNotThrow(() => assertRealtimeGatewayCompatibility({
+    realtimeProvider: 'cascade',
+    realtimeConfigurationSignature: frontend.active.signature,
+    realtimeModelProfile: { id: 'qwen-audio-3.1-asr-flash-streaming' },
+  }, env))
+})
+
 test('compares the selected provider through the provider-owned runtime model field', () => {
   const env = {
     QWEN_AUDIO_REALTIME_PROVIDER: 'stepfun',

@@ -56,6 +56,15 @@ body { background: #08090d; }
 .mobile-runtime .app > header { flex: 0 0 68px; }
 .mobile-runtime .workspace { height: auto; flex: 1; }
 .mobile-runtime .hero small { overflow-wrap: anywhere; }
+.mobile-runtime .workspace:has(.conversation-turn) { padding-top: 12px; }
+.mobile-runtime .workspace:has(.conversation-turn) .hero .orb,
+.mobile-runtime .workspace:has(.conversation-turn) .hero p,
+.mobile-runtime .workspace:has(.conversation-turn) .hero h1 { display: none; }
+.mobile-runtime .workspace:has(.conversation-turn) .hero small {
+  margin-top: 0;
+  padding-right: 64px;
+  overflow-wrap: anywhere;
+}
 .mobile-runtime .multimodal-composer { flex-shrink: 0; }
 .mobile-disconnect {
   position: fixed;

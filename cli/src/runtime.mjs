@@ -189,9 +189,13 @@ export function assertGatewayCompatibility(health, backend) {
 
 export function assertRealtimeGatewayCompatibility(health, env = process.env) {
   const expected = resolveRealtimeFrontendConfiguration(env)
+  const isCascade = expected.active.provider === 'cascade'
   const requestedModel = String(expected.active.model || '').trim()
   const actualModel = String(health?.realtimeModelProfile?.id || health?.realtimeModel || '').trim()
-  if (requestedModel && actualModel && requestedModel !== actualModel) {
+  // Cascade's health model is the first internal stage (ASR), whereas the
+  // requested model is its frontend identity. The signature covers the full
+  // cascade configuration, so never compare those unlike model fields.
+  if (!isCascade && requestedModel && actualModel && requestedModel !== actualModel) {
     throw new Error(`现有 Gateway Realtime 模型 ${actualModel} 与请求 ${requestedModel} 不一致；请关闭旧 Gateway 后重试`)
   }
   if (!String(health?.realtimeProvider || '').trim()) {

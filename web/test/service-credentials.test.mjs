@@ -27,6 +27,7 @@ test('browser credentials store keys locally and never echo empty placeholders',
   assert.equal(writeBrowserCredentials({ DASHSCOPE_API_KEY: '   ' }).DASHSCOPE_API_KEY, true)
   assert.equal(readBrowserCredentials().DASHSCOPE_API_KEY, 'sk-test')
   assert.deepEqual(browserServiceFlags(), {
+    LING_STUDIO_API_KEY: false,
     DASHSCOPE_API_KEY: true,
     ARK_API_KEY: false,
     FISH_API_KEY: false,

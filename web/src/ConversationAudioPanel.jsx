@@ -9,7 +9,6 @@ import { avatarSessionOpen, avatarStatusMessage, showLiveAvatarEntry } from './r
 import { captureHint, formatElapsed } from './conversation-status.js'
 import { Icon } from './ui/icons.jsx'
 import { TiltPressButton } from './ui/index.js'
-import CapabilityAtoms from './CapabilityAtoms.jsx'
 
 const CAPTION_PHASES = new Set(['error', 'occupied', 'connecting'])
 
@@ -27,6 +26,7 @@ export default function ConversationAudioPanel({
   onStopPlayback,
   transcriptOpen = true,
   onToggleTranscript,
+  blockingNoticeInWelcome = false,
   avatar,
   digitalHumanMock = false,
   avatarMuted = false,
@@ -101,6 +101,10 @@ export default function ConversationAudioPanel({
           getVolume={() => volume}
         />
       </div>
+      {status.takeover && !blockingNoticeInWelcome && <div className="conversation-blocking-notice conversation-blocking-notice-stage" role="alert">
+        <span className="conversation-blocking-copy"><strong>语音入口正被其他窗口占用</strong><small>切换到此窗口后即可继续使用语音。</small></span>
+        <button type="button" className="ui-structural-button" onClick={onAction}>切换到此窗口</button>
+      </div>}
       <div className="conversation-call-dock">
         <button
           type="button"
@@ -120,14 +124,14 @@ export default function ConversationAudioPanel({
         >
           <Icon name="listLines" size={20} />
         </button>
-        <p className="conversation-call-status conversation-capture-hint" role="status">
+        {!status.takeover && <p className="conversation-call-status conversation-capture-hint" role="status">
           {chrome === 'listening' && !showCaption && (
             <span className="conversation-call-dots" aria-hidden="true">
               <i /><i /><i />
             </span>
           )}
           <strong>{showCaption ? status.label : hint}</strong>
-        </p>
+        </p>}
         {showAvatar && <button
           type="button"
           className="conversation-call-btn live-avatar-toggle ui-structural-button"
@@ -143,7 +147,7 @@ export default function ConversationAudioPanel({
         >
           <Icon name="camera" size={20} />
         </button>}
-        <TiltPressButton
+        {!status.takeover && <TiltPressButton
           className="ui-structural-button conversation-capture conversation-call-btn"
           aria-label={status.takeover ? '麦克风' : captureLabel}
           aria-pressed={inputLive}
@@ -153,7 +157,7 @@ export default function ConversationAudioPanel({
           onClick={onAction}
         >
           <Icon name={inputLive ? 'mic' : 'micOff'} size={20} />
-        </TiltPressButton>
+        </TiltPressButton>}
       </div>
       {showStopPlayback && (
         <div className="conversation-capture-actions">
@@ -169,15 +173,8 @@ export default function ConversationAudioPanel({
           readSamples={readSamples}
         />
       </div>
-      <CapabilityAtoms feature="conversation" />
       {avatarMessage && <p className="conversation-audio-detail" role="status">{avatarMessage}</p>}
       {status.phase === 'error' && status.detail && <p className="conversation-audio-detail" role="alert">{status.detail}</p>}
-      {status.takeover && (
-        <div className="conversation-capture-actions">
-          <button type="button" onClick={onAction}>{status.action}</button>
-          {status.detail && <p className="conversation-audio-detail" role="status">{status.detail}</p>}
-        </div>
-      )}
       {status.phase === 'occupied' && !status.takeover && status.detail && <p className="conversation-audio-detail" role="status">{status.detail}</p>}
     </section>
   )

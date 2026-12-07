@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { AGENT_EXAMPLES, CONVERSATION_LIMITS, agentExperienceStatus } from './agent-experience.js'
 import MemoryControlPanel from './MemoryControlPanel.jsx'
 import { memoryCapabilityView } from './memory-capability.js'
+import ConversationWelcome from './ConversationWelcome.jsx'
 import './agent-experience.css'
 
 export default function AgentExperiencePanel({
@@ -13,6 +14,7 @@ export default function AgentExperiencePanel({
   speaking = false,
   memory,
   onExample,
+  onTakeover,
   onOpenCatalogue,
 }) {
   const status = agentExperienceStatus({ gatewayReady, backend, voiceConnectionState })
@@ -24,11 +26,15 @@ export default function AgentExperiencePanel({
     setGuideOpen(false)
   }
   return <section className="agent-experience" aria-label="聆界双 Agent 工作空间">
-    {!speaking && voiceConnectionState !== 'occupied' && (
-      <p className="conversation-live-placeholder">{listening ? '正在听你说' : '点按麦克风开始说话'}</p>
-    )}
     <Dialog.Root open={guideOpen} onOpenChange={open => { setGuideOpen(open); if (!open) setMemoryOpen(false) }}>
-      <Dialog.Trigger className="ui-structural-button agent-experience-guide">说明</Dialog.Trigger>
+      <ConversationWelcome
+        gatewayReady={gatewayReady}
+        voiceConnectionState={voiceConnectionState}
+        listening={listening}
+        speaking={speaking}
+        onTakeover={onTakeover}
+        guideTrigger={<Dialog.Trigger className="conversation-welcome-guide ui-structural-button">了解对话能力 <span aria-hidden="true">↗</span></Dialog.Trigger>}
+      />
       <Dialog.Portal>
         <Dialog.Overlay className="conversation-settings-overlay" />
         <Dialog.Content className="conversation-settings-panel agent-guide-panel" onCloseAutoFocus={event => event.preventDefault()}>
